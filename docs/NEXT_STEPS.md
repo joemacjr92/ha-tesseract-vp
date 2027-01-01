@@ -68,9 +68,9 @@ Home Assistant still separates entities by platform and entity category. Prefixe
 Do not put an entity in Configuration merely because it can write to the device. Classify it by whether it changes a persistent setting or performs a routine operation.
 
 
-## Next feature review: aspect ratio and screen masking
+## Aspect and screen-masking automation support implemented
 
-The user has no physical masking hardware, but wants useful integration support for users who do. Review the documented aspect/mixed-film API and implement approved, hardware-agnostic HA features that expose the information and controls needed for automations. Do not add a motor-specific integration or assume a masking device exists.
+The user has no physical masking hardware, but approved useful integration support for users who do. The first hardware-agnostic feature set is implemented on feature-validation; verify tests and CI before treating it as complete.
 
 Potential scope to validate against the API and current coordinator:
 - A compact Diagnostic aspect/masking status entity, if it adds information beyond the existing Playback Aspect Ratio and detected-bar sensors. Prefer attributes for retained shape/reason and bar measurements rather than many separate entities.
