@@ -236,28 +236,28 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     assert source_entity.unique_id == f"{entry.entry_id}_source"
     assert hass.states.get("sensor.theater_tesseract_playback_source").attributes[
         "friendly_name"
-    ] == "Playback Source"
+    ] == "Theater Tesseract Playback Source"
     assert hass.states.get("sensor.theater_tesseract_input_resolution").attributes[
         "friendly_name"
-    ] == "Input Resolution"
+    ] == "Theater Tesseract Input Resolution"
     assert hass.states.get("sensor.theater_tesseract_output_hdmi_mode").attributes[
         "friendly_name"
-    ] == "Output HDMI Mode"
+    ] == "Theater Tesseract Output HDMI Mode"
     assert hass.states.get("sensor.theater_tesseract_tone_mapping_peak").attributes[
         "friendly_name"
-    ] == "Tone Mapping Peak"
+    ] == "Theater Tesseract Tone Mapping Peak"
     assert hass.states.get(
         "number.theater_tesseract_tone_mapping_adjustment_brightness"
-    ).attributes["friendly_name"] == "Tone Mapping Adjustment Brightness"
+    ).attributes["friendly_name"] == "Theater Tesseract Tone Mapping Adjustment Brightness"
     assert hass.states.get("button.theater_tesseract_navigation_up").attributes[
         "friendly_name"
-    ] == "Navigation Up"
+    ] == "Theater Tesseract Navigation Up"
     assert input_entity.entity_category == EntityCategory.DIAGNOSTIC
     assert hdmi_switch.entity_category == EntityCategory.CONFIG
     assert hdmi_switch.unique_id == f"{entry.entry_id}_hdmi_input"
     assert hass.states.get(
         "switch.theater_tesseract_input_hdmi_video_layer"
-    ).attributes["friendly_name"] == "Input HDMI Video Layer"
+    ).attributes["friendly_name"] == "Theater Tesseract Input HDMI Video Layer"
     assert allm_entity.entity_category == EntityCategory.DIAGNOSTIC
     assert (
         hass.states.get("sensor.theater_tesseract_input_resolution").state
@@ -423,7 +423,7 @@ async def test_output_configuration_selects_write_and_read_back(
     for entity_id in (
         "select.theater_tesseract_output_hdr_mode",
         "select.theater_tesseract_output_frame_rate",
-        "select.theater_tesseract_input_hdmi_range",
+        "select.theater_tesseract_hdmi_input_range",
     ):
         entity = registry.async_get(entity_id)
         assert entity is not None
@@ -451,7 +451,7 @@ async def test_output_configuration_selects_write_and_read_back(
         "select",
         "select_option",
         {
-            "entity_id": "select.theater_tesseract_input_hdmi_range",
+            "entity_id": "select.theater_tesseract_hdmi_input_range",
             "option": "Full",
         },
         blocking=True,
@@ -464,7 +464,7 @@ async def test_output_configuration_selects_write_and_read_back(
         "select.theater_tesseract_output_frame_rate"
     ).state == "Application default"
     assert hass.states.get(
-        "select.theater_tesseract_input_hdmi_range"
+        "select.theater_tesseract_hdmi_input_range"
     ).state == "Full"
     assert TesseractVPApi.set_params.await_args_list == [
         call({"out_hdr": 1}),
@@ -1137,8 +1137,8 @@ async def test_pjlink_and_edid_diagnostic_entities_and_recovery(hass, monkeypatc
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    pjlink_id = "sensor.theater_tesseract_projector_pjlink_status"
-    edid_id = "sensor.theater_tesseract_output_edid_status"
+    pjlink_id = "sensor.theater_tesseract_pjlink_status"
+    edid_id = "sensor.theater_tesseract_edid_status"
     assert hass.states.get(pjlink_id).state == "unknown"
     assert hass.states.get(edid_id).state == "unknown"
 
