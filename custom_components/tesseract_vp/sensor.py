@@ -22,53 +22,53 @@ class TesseractSensorDescription(SensorEntityDescription):
 
 SENSORS = (
     TesseractSensorDescription(
-        key="source", name="Source", state_key="source", icon="mdi:video-input-hdmi"
+        key="source", name="Playback Source", state_key="source", icon="mdi:video-input-hdmi"
     ),
     TesseractSensorDescription(
-        key="hdr_format", name="HDR format", state_key="hdr", icon="mdi:hdr"
+        key="hdr_format", name="Playback HDR Format", state_key="hdr", icon="mdi:hdr"
     ),
     TesseractSensorDescription(
-        key="output_mode", name="Output mode", state_key="output", icon="mdi:video"
+        key="output_mode", name="Playback Output Mode", state_key="output", icon="mdi:video"
     ),
     TesseractSensorDescription(
         key="aspect_ratio",
-        name="Aspect ratio",
+        name="Playback Aspect Ratio",
         state_key="aspect",
         icon="mdi:aspect-ratio",
     ),
     TesseractSensorDescription(
         key="source_resolution",
-        name="Source resolution",
+        name="Playback Source Resolution",
         state_key="res",
         icon="mdi:monitor",
     ),
     TesseractSensorDescription(
-        key="frame_rate", name="Frame rate", state_key="fps", icon="mdi:film"
+        key="frame_rate", name="Playback Frame Rate", state_key="fps", icon="mdi:film"
     ),
 )
 
 # key, name, section, field, unit
 SIGNAL_SENSORS = (
-    ("input_resolution", "Input resolution", "input", "resolution", None),
-    ("input_frame_rate", "Input frame rate", "input", "fps", "fps"),
-    ("input_codec", "Input codec", "input", "codec", None),
-    ("input_decoder", "Input decoder", "input", "decoder", None),
+    ("input_resolution", "Input Resolution", "input", "resolution", None),
+    ("input_frame_rate", "Input Frame Rate", "input", "fps", "fps"),
+    ("input_codec", "Input Codec", "input", "codec", None),
+    ("input_decoder", "Input Decoder", "input", "decoder", None),
     ("input_fel", "Input FEL", "input", "fel", None),
-    ("input_processing", "Input processing", "input", "process", None),
-    ("input_hdr_format", "Input HDR format", "input", "hdr", None),
-    ("input_colour", "Input colour", "input", "colour", None),
-    ("input_gamut", "Input gamut", "input", "gamut", None),
-    ("hdmi_output_mode", "HDMI output mode", "output", "mode", None),
-    ("output_format", "Output format", "output", "format", None),
-    ("output_signal", "Output signal", "output", "signal", None),
-    ("output_colour", "Output colour", "output", "colour", None),
-    ("output_gamut", "Output gamut", "output", "gamut", None),
-    ("output_refresh_rate", "Output refresh rate", "output", "hz", "Hz"),
+    ("input_processing", "Input Processing", "input", "process", None),
+    ("input_hdr_format", "Input HDR Format", "input", "hdr", None),
+    ("input_colour", "Input Colour", "input", "colour", None),
+    ("input_gamut", "Input Gamut", "input", "gamut", None),
+    ("hdmi_output_mode", "Output HDMI Mode", "output", "mode", None),
+    ("output_format", "Output Format", "output", "format", None),
+    ("output_signal", "Output Signal", "output", "signal", None),
+    ("output_colour", "Output Colour", "output", "colour", None),
+    ("output_gamut", "Output Gamut", "output", "gamut", None),
+    ("output_refresh_rate", "Output Refresh Rate", "output", "hz", "Hz"),
     ("output_vic", "Output VIC", "output", "vic", None),
-    ("output_tmds_clock", "Output TMDS clock", "output", "tmds_mhz", "MHz"),
-    ("output_trim", "Output trim", "output", "trim", None),
-    ("output_pq_sink", "Output PQ sink", "output", "pq_sink", None),
-    ("output_mapping", "Output mapping", "output", "map", None),
+    ("output_tmds_clock", "Output TMDS Clock", "output", "tmds_mhz", "MHz"),
+    ("output_trim", "Output Trim", "output", "trim", None),
+    ("output_pq_sink", "Output PQ Sink", "output", "pq_sink", None),
+    ("output_mapping", "Output Mapping", "output", "map", None),
 )
 
 
@@ -96,7 +96,7 @@ async def async_setup_entry(
                 coordinator,
                 entry.entry_id,
                 "raw_peak",
-                "Raw Peak",
+                "Tone Mapping Raw Peak",
                 "raw_peak",
                 "nits",
             ),
@@ -104,7 +104,7 @@ async def async_setup_entry(
                 coordinator,
                 entry.entry_id,
                 "average_highlights",
-                "Average Highlights",
+                "Tone Mapping Average Highlights",
                 "avg_hl",
                 None,
             ),
@@ -112,7 +112,7 @@ async def async_setup_entry(
                 coordinator,
                 entry.entry_id,
                 "scene_target",
-                "Scene Target",
+                "Tone Mapping Scene Target",
                 "scene_target",
                 "nits",
             ),
@@ -120,7 +120,7 @@ async def async_setup_entry(
                 coordinator,
                 entry.entry_id,
                 "target_raw",
-                "Target Raw",
+                "Tone Mapping Target Raw",
                 "target_raw",
                 "nits",
             ),
@@ -128,7 +128,7 @@ async def async_setup_entry(
                 coordinator,
                 entry.entry_id,
                 "cluster_peak",
-                "Cluster Peak",
+                "Tone Mapping Cluster Peak",
                 "cluster_peak",
                 "nits",
             ),
@@ -365,7 +365,7 @@ class TesseractPictureDelaySensor(TesseractVPEntity, SensorEntity):
     """Current HDMI picture-path delay, as reported by /api/hdmi."""
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    _attr_name = "Picture delay"
+    _attr_name = "Synchronization Picture Delay"
     _attr_native_unit_of_measurement = "ms"
     _attr_icon = "mdi:timer-sync"
 
@@ -419,7 +419,7 @@ class TesseractAudioMatchSensor(TesseractVPEntity, SensorEntity):
     """Current Tesseract source audio-match delay from /api/match."""
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    _attr_name = "Audio match delay"
+    _attr_name = "Synchronization Audio Match Delay"
     _attr_native_unit_of_measurement = "ms"
     _attr_icon = "mdi:volume-clock"
 
@@ -451,7 +451,7 @@ class TesseractToneMappingPeakSensor(TesseractVPEntity, SensorEntity):
     """Current tone-mapping curve peak from /api/status."""
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    _attr_name = "Tone mapping peak"
+    _attr_name = "Tone Mapping Peak"
     _attr_native_unit_of_measurement = "nits"
     _attr_icon = "mdi:brightness-6"
 
@@ -509,7 +509,7 @@ class TesseractDTMReasonSensor(TesseractVPEntity, SensorEntity):
     """Explain why DTM is or is not currently active."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_name = "DTM Reason"
+    _attr_name = "Tone Mapping DTM Reason"
     _attr_icon = "mdi:information-outline"
 
     def __init__(self, coordinator, entry_id):
@@ -525,7 +525,7 @@ class TesseractDTMReasonSensor(TesseractVPEntity, SensorEntity):
 class TesseractBlackFloorSensor(TesseractVPEntity, SensorEntity):
     """Automatic black-floor estimate reported by /api/status."""
 
-    _attr_name = "Black floor estimate"
+    _attr_name = "Tone Mapping Black Floor Estimate"
     _attr_icon = "mdi:brightness-4"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
@@ -552,7 +552,7 @@ class TesseractSceneCutsSensor(TesseractVPEntity, SensorEntity):
     """Scene-cut count reported by the processing status endpoint."""
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    _attr_name = "Scene cuts"
+    _attr_name = "Tone Mapping Scene Cuts"
     _attr_icon = "mdi:movie-filter"
 
     def __init__(self, coordinator, entry_id):
@@ -573,7 +573,7 @@ class TesseractBarsSensor(TesseractVPEntity, SensorEntity):
         key = f"detected_{orientation}_bars"
         super().__init__(coordinator, entry_id, key)
         self._orientation = orientation
-        self._attr_name = f"Detected {orientation} bars"
+        self._attr_name = f"Tone Mapping Detected {orientation.title()} Bars"
         self._attr_icon = "mdi:crop"
 
     @property
