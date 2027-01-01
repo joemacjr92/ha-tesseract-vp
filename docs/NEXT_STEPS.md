@@ -2,7 +2,7 @@
 
 **Repository:** https://github.com/joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
-**PJLink/EDID implementation baseline:** `3551b115ad3c5cac4c88c74571a91aa6cc19ab22` (current code/test tip before the documentation update; verify latest Actions on the final docs commit before continuing)  
+**PJLink/EDID implementation baseline:** `3551b115ad3c5cac4c88c74571a91aa6cc19ab22` (current code/test tip before the documentation update; final automatic CI run is still pending)  
 **API contract:** `docs/API-nightly-20261229.md`  
 **Handoff:** `docs/HANDOFF.md`  
 **Previous baseline CI:** [Run #212](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53206284784) passed all four jobs (58 tests, Ruff, Hassfest, JSON). The PJLink/EDID feature's final CI result must be taken from the latest run on the final documentation commit.
