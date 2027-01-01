@@ -177,6 +177,19 @@ async def test_run_scene_uses_query_parameter():
 
 
 @pytest.mark.asyncio
+async def test_get_scenes_uses_read_only_request():
+    session = FakeSession({"saved": True, "scenes": [{"name": "Movie night"}]})
+    api = TesseractVPApi("cube.local", 8090, session)
+
+    result = await api.get_scenes()
+
+    assert result["scenes"][0]["name"] == "Movie night"
+    assert session.calls == [
+        ("GET", "http://cube.local:8090/api/scenes", None, None)
+    ]
+
+
+@pytest.mark.asyncio
 async def test_rejects_non_object_json_response():
     session = FakeSession(["unexpected", "array"])
     api = TesseractVPApi("cube.local", 8090, session)
