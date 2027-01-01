@@ -48,15 +48,15 @@ The integration package is `custom_components/tesseract_vp`.
 
 ### Entity inventory
 
-Current code defines **33 sensors, 6 binary sensors, 1 switch, 6 Number entities, 3 Button entities, and 5 Select entities** per configured device.
+Current code defines **39 sensors, 7 binary sensors, 1 switch, 6 Number entities, 3 DTM recall Button entities plus one per saved scene, and 9 Select entities** per configured device.
 
 **Playback/event sensors (6):** Source, HDR format, Output mode, Aspect ratio, Source resolution, Frame rate.
 
 **Input/output signal sensors (20):** Input resolution, input frame rate, codec, decoder, FEL, processing, HDR format, colour and gamut; HDMI output mode, output format, signal, colour, gamut, refresh rate, VIC, TMDS clock, trim, PQ sink and output mapping.
 
-**Processing/HDMI telemetry sensors (7):** Picture delay, Audio match delay, Tone mapping peak, Scene cuts, Detected vertical bars, Detected horizontal bars, Black Floor Estimate.
+**Processing/HDMI telemetry sensors (13):** Picture delay, Audio match delay, Tone mapping peak, Raw Peak, Average Highlights, Scene Target, Target Raw, Cluster Peak, DTM Reason, Scene cuts, Detected vertical bars, Detected horizontal bars, Black Floor Estimate.
 
-**Binary sensors (6):** Playing, Paused, Watching, ALLM, Dynamic tone mapping, Device problem.
+**Binary sensors (7):** Playing, Paused, Watching, ALLM, Dynamic tone mapping, DTM Held, Device problem.
 
 **Switch (1):** HDMI input.
 
@@ -64,7 +64,7 @@ Current code defines **33 sensors, 6 binary sensors, 1 switch, 6 Number entities
 
 **Buttons (3):** Recall DTM Preset slots 1–3. Slot names are read from `/api/dtm-presets`; the API does not report the active slot, so these are action buttons rather than a stateful Select.
 
-**Selects (5):** Game, HDMI, Film, Video, and SDR source-profile assignments. Options come from `/api/presets`; current mappings come from `/api/profiles`.
+**Selects (9):** Game, HDMI, Film, Video, and SDR source-profile assignments; Output HDR Mode, Output Frame Rate, HDMI Input Range; and action-only Load Preset. Options come from the documented preset/profile APIs.
 
 ### Controls and services
 
