@@ -124,6 +124,26 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
             "ahead": False, "ready": True, "playing": False,
         },
         "get_health": {"problems": []},
+        "get_pjlink": {
+            "host": "192.0.2.30",
+            "ready": True,
+            "last": {"command": "POWR ?", "reply": "0", "ms": 42},
+            "error": "",
+            "black": {"state": 2, "mutes": 1, "skipped": 0},
+        },
+        "get_edid": {
+            "mode": 1,
+            "applied": 1,
+            "msg": "",
+            "avr": "",
+            "now": "",
+            "src": "builder",
+            "label": "Builder",
+            "len": 256,
+            "delay": "told",
+            "delay_ms": 120,
+            "delay_display_ms": 100,
+        },
         "get_dtm_presets": {
             "slots": [
                 {"slot": 1, "name": "Cinema"},
@@ -967,3 +987,102 @@ async def test_disabling_webhook_endpoint_retains_url_for_cube_removal(hass):
 
     assert result["type"] == "create_entry"
     assert result["data"]["webhook_url"] == saved_url
+
+
+
+def _make_test_edid(name: str) -> str:
+    """Build a minimal EDID block with a monitor-name descriptor for parser tests."""
+    raw = bytearray(256)
+    raw[8:10] = (0x4C2D).to_bytes(2, "big")  # SAM vendor ID
+    descriptor = bytearray(18)
+    descriptor[:5] = b"\\x00\\x00\\x00\\xfc\\x00"
+    encoded = name.encode("ascii")[:13]
+    descriptor[5 : 5 + len(encoded)] = encoded
+    raw[54:72] = descriptor
+    return raw.hex()
+
+
+async def test_pjlink_and_edid_diagnostic_entities_and_recovery(hass, monkeypatch):
+    """The new read-only diagnostics are categorized, compact, and recover."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    pjlink_payload = {
+        "ready": True,
+        "last": {"command": "POWR ?", "reply": "0", "ms": 42},
+        "error": "",
+        "black": {"state": 2, "mutes": 1, "skipped": 3},
+    }
+    edid_payload = {
+        "mode": 1,
+        "applied": 1,
+        "msg": "",
+        "avr": _make_test_edid("DRAGON"),
+        "now": _make_test_edid("Cube VP"),
+        "src": "builder",
+        "label": "Builder",
+        "len": 256,
+        "delay": "told",
+        "delay_ms": 120,
+        "delay_display_ms": 100,
+    }
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_pjlink",
+        AsyncMock(side_effect=[
+            TesseractVPConnectionError("PJLink temporarily unavailable"),
+            pjlink_payload,
+        ]),
+    )
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_edid",
+        AsyncMock(side_effect=[
+            TesseractVPConnectionError("EDID temporarily unavailable"),
+            edid_payload,
+        ]),
+    )
+
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    pjlink_id = "sensor.theater_tesseract_pjlink_status"
+    edid_id = "sensor.theater_tesseract_edid_status"
+    assert hass.states.get(pjlink_id).state == "unknown"
+    assert hass.states.get(edid_id).state == "unknown"
+
+    registry = er.async_get(hass)
+    assert registry.async_get(pjlink_id).entity_category == EntityCategory.DIAGNOSTIC
+    assert registry.async_get(edid_id).entity_category == EntityCategory.DIAGNOSTIC
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator._last_pjlink = None
+    coordinator._last_edid = None
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    pjlink = hass.states.get(pjlink_id)
+    assert pjlink.state == "Ready"
+    assert pjlink.attributes["last_command"] == "POWR ?"
+    assert pjlink.attributes["last_reply"] == "0"
+    assert pjlink.attributes["last_response_ms"] == 42
+    assert pjlink.attributes["full_black_state"] == "Picture off now"
+    assert pjlink.attributes["full_black_mutes"] == 1
+    assert pjlink.attributes["full_black_skipped"] == 3
+
+    edid = hass.states.get(edid_id)
+    assert edid.state == "Applied"
+    assert edid.attributes["selected_mode"] == 1
+    assert edid.attributes["source"] == "builder"
+    assert edid.attributes["label"] == "Builder"
+    assert edid.attributes["builder_identity"] == "Cube VP"
+    assert edid.attributes["receiver_identity"] == "DRAGON"
+    assert edid.attributes["generated_edid_length_bytes"] == 256
+    assert edid.attributes["cec_delay_status"] == "told"
+    assert edid.attributes["cec_delay_ms"] == 120
+    assert edid.attributes["cec_delay_display_ms"] == 100
+    assert "now" not in edid.attributes
+    assert "avr" not in edid.attributes
+    assert _make_test_edid("Cube VP") not in str(edid.attributes)
