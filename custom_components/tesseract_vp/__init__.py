@@ -10,6 +10,7 @@ from .api import TesseractVPApi
 from .const import DOMAIN, PLATFORMS
 from .coordinator import TesseractVPCoordinator
 from .services import async_setup_services
+from .webhooks import async_register_endpoint, async_unregister_endpoint
 
 type TesseractVPConfigEntry = ConfigEntry[TesseractVPCoordinator]
 
@@ -33,9 +34,16 @@ async def async_setup_entry(
         hass, api, entry.entry_id, entry.title
     )
     await coordinator.async_config_entry_first_refresh()
+    async_register_endpoint(hass, entry, coordinator)
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+async def _async_update_listener(hass: HomeAssistant, entry: TesseractVPConfigEntry) -> None:
+    """Reload after optional webhook endpoint settings change."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(
@@ -44,5 +52,7 @@ async def async_unload_entry(
     """Unload a configured Tesseract VP."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id)
+        coordinator = hass.data[DOMAIN].pop(entry.entry_id)
+        coordinator.async_stop_webhook_tasks()
+        async_unregister_endpoint(hass, entry)
     return unload_ok
