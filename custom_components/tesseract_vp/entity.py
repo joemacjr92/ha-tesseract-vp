@@ -18,7 +18,7 @@ class TesseractVPEntity(CoordinatorEntity[TesseractVPCoordinator]):
         self._attr_unique_id = f"{entry_id}_{name}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry_id)},
-            name="Tesseract VP",
+            name=coordinator.device_name,
             manufacturer="Tesseract VP",
             model="Fire TV Cube video processor",
             configuration_url=coordinator.api.base_url,
