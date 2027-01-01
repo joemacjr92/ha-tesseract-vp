@@ -27,8 +27,12 @@ class TesseractVPApi:
         self._request_lock = asyncio.Lock()
 
     async def _request(
-        self, method: str, path: str, *, params: dict[str, Any] | None = None,
-        data: dict[str, Any] | None = None
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        data: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Perform one serialized JSON API request."""
         async with self._request_lock:
@@ -75,9 +79,7 @@ class TesseractVPApi:
 
     async def run_scene(self, name: str) -> dict[str, Any]:
         """Run a saved one-tap scene."""
-        return await self._request(
-            "POST", "/api/scenes", params={"run": name}
-        )
+        return await self._request("POST", "/api/scenes", params={"run": name})
 
     async def load_preset(self, name: str) -> dict[str, Any]:
         """Load a complete saved preset."""
@@ -87,9 +89,7 @@ class TesseractVPApi:
 
     async def load_dtm_preset(self, slot: int) -> dict[str, Any]:
         """Load one of the three DTM-only preset slots."""
-        return await self._request(
-            "GET", "/api/preset", params={"dtm": slot}
-        )
+        return await self._request("GET", "/api/preset", params={"dtm": slot})
 
     async def set_profile(self, kind: str, preset: str) -> dict[str, Any]:
         """Assign a saved preset to a source kind."""
