@@ -4,7 +4,7 @@
 **Working branch:** `feature-validation`  
 **Current phase:** Four feature batches are implemented on `feature-validation`, including three documented output-configuration Select entities. Installation is the assumed starting point. New controls have not been live-write-tested.  
 **Output-control implementation commit:** `e583f7cd11aff3cc0ed94e1b8cd26b91743b7087` (followed by this documentation update; inspect the current remote branch head before the next change).  
-**Latest successful CI run:** [Run #115 — 53190829860](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53190829860) (Ruff, pytest: 40 passed, and JSON validation).
+**Latest successful CI run:** [Run #116 — 53190845980](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53190845980) (Ruff, pytest: 40 passed, and JSON validation).
 
 ### New-chat continuity rule
 
@@ -403,7 +403,7 @@ Snapshot: `mode=1`, `applied=1`, empty `msg`, source `builder` / label `Builder`
 - The exposed options are restricted to the explicit API mappings in the reference. For `out_rate`, expose only 0 (Application default) and 1 (Match film), despite the broader numeric limit [0,120].
 - Each selection uses serialized form-encoded `POST /api/params` followed by immediate `GET /api/status` readback. State is never updated optimistically.
 - Added entity translations, README documentation, HA tests for setup/category, write values, readback, unsupported values, and write-error behavior.
-- CI run #115 passed Ruff, all 40 pytest tests, and JSON validation. Run #116 is also validating the same final implementation with the import/style cleanup; its pytest log reports 40 passed and its Ruff/JSON jobs are green, while the workflow is still completing.
+- CI run #116 passed Ruff, all 40 pytest tests, and JSON validation on the final output-control implementation.
 - No live setting writes or device changes were performed.
 
 Deferred: `out_gamut` and `low_latency` remain unexposed because the status snapshot gives only numeric ranges [0,2] and the API reference does not define the meanings/labels of those values. Do not guess. Obtain authoritative enum descriptions before adding controls.
