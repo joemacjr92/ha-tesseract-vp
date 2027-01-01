@@ -671,6 +671,7 @@ async def test_dtm_preset_button_recalls_slot_without_claiming_active_slot(
 
     TesseractVPApi.load_dtm_preset.assert_awaited_once_with(2)
     state = hass.states.get("button.theater_tesseract_recall_dtm_preset_2")
+    assert state is not None
     assert state.attributes["preset_name"] == "Bright"
     assert state.attributes["friendly_name"].endswith(
         "Recall DTM Preset 2: Bright"
