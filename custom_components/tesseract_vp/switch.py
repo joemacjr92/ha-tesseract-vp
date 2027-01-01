@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -26,7 +25,6 @@ class TesseractHDMISwitch(TesseractVPEntity, SwitchEntity):
 
     _attr_name = "Input HDMI Video Layer"
     _attr_icon = "mdi:video-input-hdmi"
-    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, coordinator, entry_id):
         super().__init__(coordinator, entry_id, "hdmi_input")
