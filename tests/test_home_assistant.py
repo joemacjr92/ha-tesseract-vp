@@ -1,0 +1,212 @@
+"""Home Assistant-level tests for the Tesseract VP integration."""
+from __future__ import annotations
+
+from unittest.mock import AsyncMock
+
+import pytest
+from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.helpers import device_registry as dr
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.tesseract_vp.const import DOMAIN
+
+pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
+
+
+def _event_payload(last: int = 1, events: list[dict] | None = None) -> dict:
+    """Return a representative /api/events response."""
+    return {
+        "last": last,
+        "state": {
+            "source": "org.xbmc.kodi",
+            "playing": "yes",
+            "paused": "no",
+            "watching": "yes",
+            "hdr": "HDR10",
+            "output": "2160p24hz",
+            "aspect": "1.78",
+            "dtm": "on",
+            "res": "3840x2160",
+            "fps": 23.976,
+            "allm": "off",
+        },
+        "events": events or [],
+    }
+
+
+async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None:
+    """Mock API methods while keeping real config-entry and entity setup."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    responses = {
+        "get_events": event_response or _event_payload(),
+        "get_info": {
+            "input": {
+                "width": 3840,
+                "height": 2160,
+                "fps": 23.976,
+                "hdr": "HDR10",
+            },
+            "output": {
+                "width": 3840,
+                "height": 2160,
+                "hz": 23.976,
+                "mode": "2160p24hz",
+            },
+        },
+        "get_hdmi": {"on": True},
+        "get_health": {"problems": []},
+    }
+    for method, response in responses.items():
+        monkeypatch.setattr(
+            TesseractVPApi, method, AsyncMock(return_value=response)
+        )
+    for method in (
+        "set_hdmi",
+        "run_scene",
+        "load_preset",
+        "load_dtm_preset",
+        "set_profile",
+    ):
+        monkeypatch.setattr(
+            TesseractVPApi, method, AsyncMock(return_value={"ok": True})
+        )
+
+
+def _entry() -> MockConfigEntry:
+    return MockConfigEntry(
+        domain=DOMAIN,
+        title="Theater Tesseract",
+        data={CONF_HOST: "192.0.2.20", CONF_PORT: 8090},
+    )
+
+
+async def test_config_entry_setup_creates_entities(hass, monkeypatch):
+    """A real HA config-entry setup forwards platforms and creates entities."""
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.theater_tesseract_source") is not None
+    assert hass.states.get("binary_sensor.theater_tesseract_playing") is not None
+    assert hass.states.get("switch.theater_tesseract_hdmi_input") is not None
+    assert (
+        hass.states.get("sensor.theater_tesseract_input_resolution").state
+        == "3840x2160"
+    )
+
+
+async def test_config_entry_unloads_cleanly(hass, monkeypatch):
+    """Unloading removes platforms and the coordinator from integration data."""
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.entry_id not in hass.data[DOMAIN]
+
+
+async def test_config_flow_accepts_valid_device(hass, monkeypatch):
+    """The user config flow validates the API and creates a config entry."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_name",
+        AsyncMock(return_value={"name": "Tesseract"}),
+    )
+    monkeypatch.setattr(
+        TesseractVPApi, "get_events", AsyncMock(return_value=_event_payload())
+    )
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    assert result["type"] == "form"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_HOST: "192.0.2.20", CONF_PORT: 8090},
+    )
+
+    assert result["type"] == "create_entry"
+    assert result["title"] == "Tesseract"
+    assert result["data"][CONF_HOST] == "192.0.2.20"
+
+
+async def test_config_flow_reports_invalid_event_payload(hass, monkeypatch):
+    """An invalid event snapshot is rejected rather than creating an entry."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_name",
+        AsyncMock(return_value={"name": "Tesseract"}),
+    )
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_events",
+        AsyncMock(return_value={"last": "bad"}),
+    )
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_HOST: "192.0.2.20", CONF_PORT: 8090},
+    )
+
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_services_resolve_device_and_call_api(hass, monkeypatch):
+    """Automation services resolve a real HA device and invoke the API."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    device = next(
+        device
+        for device in dr.async_get(hass).devices.values()
+        if (DOMAIN, entry.entry_id) in device.identifiers
+    )
+    await hass.services.async_call(
+        DOMAIN,
+        "run_scene",
+        {"device_id": device.id, "name": "Movie night"},
+        blocking=True,
+    )
+
+    TesseractVPApi.run_scene.assert_awaited_once_with("Movie night")
+
+
+async def test_hdmi_switch_calls_device(hass, monkeypatch):
+    """The exposed HDMI switch invokes the API when toggled."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    await hass.services.async_call(
+        "switch",
+        "turn_off",
+        {"entity_id": "switch.theater_tesseract_hdmi_input"},
+        blocking=True,
+    )
+
+    TesseractVPApi.set_hdmi.assert_awaited_once_with(False)
