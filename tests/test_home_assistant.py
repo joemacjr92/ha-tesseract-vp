@@ -1086,3 +1086,32 @@ async def test_pjlink_and_edid_diagnostic_entities_and_recovery(hass, monkeypatc
     assert "now" not in edid.attributes
     assert "avr" not in edid.attributes
     assert _make_test_edid("Cube VP") not in str(edid.attributes)
+
+    malformed_data = dict(coordinator.data)
+    malformed_data["pjlink"] = {
+        "ready": "indeterminate",
+        "last": [],
+        "error": 42,
+        "black": "invalid",
+    }
+    malformed_data["edid"] = {
+        "mode": [],
+        "applied": "indeterminate",
+        "src": [],
+        "label": None,
+        "now": "not-hex",
+        "avr": {},
+        "len": "invalid",
+        "delay": 12,
+        "delay_ms": "invalid",
+        "delay_display_ms": None,
+    }
+    coordinator.async_set_updated_data(malformed_data)
+    await hass.async_block_till_done()
+    assert hass.states.get(pjlink_id).state == "unknown"
+    assert hass.states.get(edid_id).state == "unknown"
+    assert hass.states.get(pjlink_id).attributes["last_response_ms"] is None
+    assert hass.states.get(pjlink_id).attributes["full_black_state"] is None
+    assert hass.states.get(edid_id).attributes["builder_identity"] is None
+    assert hass.states.get(edid_id).attributes["receiver_identity"] is None
+    assert hass.states.get(edid_id).attributes["generated_edid_length_bytes"] is None
