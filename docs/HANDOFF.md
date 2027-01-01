@@ -2,9 +2,9 @@
 
 **Repository:** joemacjr92/ha-tesseract-vp  
 **Working branch:** feature-validation  
-**Current phase:** Priority 1 monitoring expansion implemented; awaiting CI and live HA validation  
+**Current phase:** Priority 1 monitoring expansion implemented; CI passed; live HA validation pending  
 **Last confirmed implementation commit before this handoff update:** 5c99579b212c6b4202d9bbfce15742157b3a07ac  
-**Latest reported successful CI run:** [53166781806](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53166781806) — pytest, JSON validation, and Ruff; 27 automated tests.
+**Latest successful CI run for Priority 1 code:** [53178073572](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53178073572) — pytest (29 passed), JSON validation, and Ruff.
 
 - [Working branch](https://github.com/joemacjr92/ha-tesseract-vp/tree/feature-validation)
 - [Handoff document](https://github.com/joemacjr92/ha-tesseract-vp/blob/feature-validation/docs/HANDOFF.md)
@@ -47,9 +47,9 @@ The integration does not modify Tesseract webhooks, rules, profiles, scenes, or 
 
 ## 4. Automated validation
 
-The latest reported successful GitHub Actions run is [53166781806](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53166781806):
+The latest successful GitHub Actions run covering the Priority 1 code is [53178073572](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53178073572):
 
-- 27 automated tests passed.
+- 29 automated tests passed.
 - Ruff lint passed.
 - JSON validation passed.
 
@@ -159,7 +159,7 @@ The supplied live `/api/status` snapshot confirmed the mapping distinction: `par
 
 ### Validation status
 - Automated tests were expanded for API GET paths, coordinator polling, and Home Assistant entity states/attributes.
-- GitHub Actions must be checked after the last commit; do not report tests passing until a completed run confirms it.
+- GitHub Actions run 53178073572 completed successfully: 29 tests passed, Ruff passed, and JSON validation passed. This run covered all Priority 1 code and tests; the later handoff-only edit does not change runtime code.
 - Live HA installation and entity validation are still pending for this expansion. The previous integration is already installed; the user will need to copy the updated integration files from `feature-validation` and restart HA before the new entities appear.
 - Existing HDMI switch behavior remains deferred and untouched.
 - HTP-1 automations remain out of scope; the integration only exposes Tesseract VP telemetry.
@@ -190,4 +190,4 @@ The supplied live `/api/status` snapshot confirmed the mapping distinction: `par
 
 ## 10. Current status summary
 
-The native integration is installed and running in the user's actual Home Assistant OS environment. Live playback/signal sensor updates and delivery of `tesseract_vp_event` have been confirmed. Priority 1 monitoring expansion has now been implemented on `feature-validation`, adding Picture Delay, Audio Match Delay, selected processing telemetry, and expanded signal sensors. CI and live HA validation of these changes remain pending. The HDMI switch behavior remains deferred and untouched. No HTP-1 automation changes, PR, merge, tag, or release have been made.
+The native integration is installed and running in the user's actual Home Assistant OS environment. Live playback/signal sensor updates and delivery of `tesseract_vp_event` have been confirmed. Priority 1 monitoring expansion has now been implemented on `feature-validation`, adding Picture Delay, Audio Match Delay, selected processing telemetry, and expanded signal sensors. CI for the Priority 1 code is passing (29 tests, Ruff, JSON validation). Live HA installation and entity validation remain pending. The HDMI switch behavior remains deferred and untouched. No HTP-1 automation changes, PR, merge, tag, or release have been made.
