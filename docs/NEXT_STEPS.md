@@ -2,18 +2,18 @@
 
 **Repository:** https://github.com/joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
-**Documentation baseline:** `43e030784649df2f63880c1b55c259f2ff9cfbc9` (the current remote head when this prompt was refreshed)  
+**PJLink/EDID implementation baseline:** `3551b115ad3c5cac4c88c74571a91aa6cc19ab22` (current code/test tip before the documentation update; verify latest Actions on the final docs commit before continuing)  
 **API contract:** `docs/API-nightly-20261229.md`  
 **Handoff:** `docs/HANDOFF.md`  
-**Latest code CI:** [Run #210](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53205387080) — 58 pytest tests passed; Ruff, Hassfest, and JSON validation passed.
+**Previous baseline CI:** [Run #212](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53206284784) passed all four jobs (58 tests, Ruff, Hassfest, JSON). The PJLink/EDID feature's final CI result must be taken from the latest run on the final documentation commit.
 
 ## Starting assumptions
 
 - Assume the latest `feature-validation` integration is installed and loaded successfully in Home Assistant unless the user reports a problem. Do not begin with installation troubleshooting.
-- Current entity inventory: 39 sensors, 7 binary sensors, 1 HDMI input switch, 6 Number controls, 12 Select entities, 3 DTM recall buttons, plus one button per saved scene.
-- Implemented functionality includes playback/event monitoring, input/output signal parsing, settled Picture Delay, Audio Match Delay, processing/DTM telemetry, named DTM recall buttons, source-profile Selects, output HDR mode/frame-rate/HDMI range Selects, action-only Load Preset, saved-scene buttons, optional opt-in webhooks, and HA entity categories.
+- Current entity inventory: 41 sensors, 7 binary sensors, 1 HDMI input switch, 6 Number controls, 12 Select entities, 3 DTM recall buttons, plus one button per saved scene.
+- Implemented functionality includes playback/event monitoring, input/output signal parsing, settled Picture Delay, Audio Match Delay, processing/DTM telemetry, named DTM recall buttons, source-profile Selects, output HDR mode/frame-rate/HDMI range Selects, action-only Load Preset, saved-scene buttons, optional opt-in webhooks, HA entity categories, read-only PJLink diagnostics (60 s), and compact EDID diagnostics (5 min).
 - DTM preset names are read from `GET /api/dtm-presets`; stable entity IDs remain slot-based. The API does not provide active DTM slot readback. DTM slot saving remains deferred.
-- The latest code commit `a6defaa58506dccc7446e33d06af29e29f8dc37c` passed CI run #210 with 58 tests and all other active checks. Documentation updates after that commit trigger a separate documentation-head CI run; inspect it before further changes.
+- PJLink/EDID implementation code and tests are on `feature-validation`; the code/test tip before this documentation update is `3551b115ad3c5cac4c88c74571a91aa6cc19ab22`. The first intermediate run #222 failed; Ruff findings, malformed-EDID parsing, coordinator cache-test setup, and diagnostics mocks were corrected afterward. Inspect the latest Actions run on the final documentation commit before further work; do not assume an intermediate run is representative.
 - HACS compliance is explicitly on hold. Do not re-add the HACS workflow job or work on license, repository description/topics, or brand artwork unless the user reopens HACS.
 - Remote GitHub is authoritative. Work only on `feature-validation`; `main` remains untouched.
 - Do not create a PR, merge, tag, release, or publish anything without explicit approval.
@@ -25,35 +25,26 @@
 3. Inspect current API client/coordinator/entity/test code before editing. Preserve existing entity IDs, categories, and behavior.
 4. Treat the captured read-only evidence in Sections 13 and 16 of the handoff as the baseline. Do not ask the user to re-paste the same status or EDID snapshots unless a specific question needs a new operating condition.
 
-## Next implementation target: read-only projector and EDID diagnostics
+## Next implementation target: evaluate cached CEC summary
 
-The output-configuration batch is complete. The API audit identified the next useful candidates:
+PJLink and EDID read-only diagnostics are implemented. The next task is an evidence-based evaluation of whether one compact CEC summary sensor adds useful information beyond the existing integration. The API reference states that `GET /api/cec` reads the CEC driver's cached frame log and does not put anything on the bus.
 
-### 1. PJLink status — first candidate
+### 1. Cached CEC summary — evaluate, do not scan
 
-The documented `GET /api/pjlink` response includes projector host, connection readiness, last command/reply/latency, error, and a `black` object with full-black state, mute count, and skipped count.
+Review the documented response fields: generation, own logical/physical address, scan state/age, cached devices, active route, audio volume/mute, route rules, Fire OS behavior, and recent log.
 
-- Inspect the exact payload shape in the API reference and current device evidence if available.
-- Add only read-only API client/coordinator support and tests initially.
-- Consider one Diagnostic sensor with compact state/attributes for readiness, last response latency, last error, and blank state.
-- Confirm that polling does not trigger unwanted connection behavior and choose a conservative refresh interval.
-- Do not add PJLink power, blank, mute, host, or password controls in this batch.
+- Inspect the exact API reference and existing code/test structure before proposing fields.
+- If worthwhile, prefer one Diagnostic summary sensor with a small, stable set of attributes (cached device count/identities, active route, scan age/state, and audio status); avoid per-device entities unless identity stability and entity churn are justified.
+- Use only `GET /api/cec`. Do not call `POST /api/cec?do=scan`; a scan consumes bus time. Do not add CEC power, routing, key, volume, or configuration controls.
+- Choose a conservative refresh interval because the device serializes API requests. Retain last-good data and test initial failure/recovery.
+- Evaluate first and document the recommendation before adding the sensor; do not assume a CEC sensor is automatically useful.
 
-### 2. EDID status — second candidate
+### 2. Picture diagnostics — wait for active-video evidence
 
-The documented `GET /api/edid` response describes builder mode, whether it is applied, receiver EDID, and delay metadata. The captured user snapshot confirms mode 1, applied 1, builder label `Cube VP`, receiver label `DRAGON`, and a 256-byte generated EDID.
+The recorded `GET /api/picture` snapshot was idle (`frame=0`, all measured values zero). It cannot establish active clipping, crush, levels, or picture statistics.
 
-- Inspect the full documented structure and current code before choosing fields.
-- Prefer one compact Diagnostic sensor for selected/applied state, builder/receiver identity, generated EDID length, and CEC delay status/value.
-- Do not copy the full EDID byte array into entity state or attributes.
-- Confirm refresh cost and unavailable/error behavior.
-
-### 3. CEC summary — evaluate after PJLink/EDID
-
-`GET /api/cec` reads a cached driver log and returns scan age/state, devices, active route, audio volume/mute, capabilities, and route data. A single summary sensor may be useful, but avoid dynamic per-device entities until device identity and stability are understood.
-
-- Do not call `POST /api/cec?do=scan`; a scan takes about two seconds of bus time.
-- Do not issue CEC power, route, key, volume, or configuration actions without explicit approval.
+- Obtain a fresh `GET /api/picture` sample while real video is actively playing before designing an entity.
+- Do not poll `/api/picture` routinely or build an entity from the idle sample.
 
 ## Additional API candidates
 
@@ -81,3 +72,21 @@ For each approved read-only entity batch:
 - No PR, merge, tag, release, publication, manual workflow dispatch, or changes to `main` without explicit approval.
 - HACS work remains deferred.
 - Work in coherent batches. Do not pause for routine approval within the already-approved read-only feature-expansion scope; ask only when an unresolved API fact or consequential action truly requires user input.
+
+
+## PJLink/EDID implementation notes
+
+- PJLink status is a connection-readiness sensor, not a projector power-state sensor. Attributes include the documented last command/reply/latency, API error, and full-black state (0 Off, 1 Waiting, 2 Picture off now), mute count, and skipped count.
+- EDID status uses the captured `mode`, `applied`, `src`, `label`, `now`, `avr`, `len`, `delay`, `delay_ms`, `delay_display_ms`, and `msg` fields. It decodes the builder and receiver monitor-name/vendor identity and generated length; raw EDID strings are not entity attributes.
+- Both endpoints are read-only GETs. PJLink refreshes every 60 s; EDID every 5 min. Errors preserve last-good snapshots and leave initial state Unknown until a valid response arrives.
+- Tests cover GET request shape, cache cadence, failure/recovery, HA entities/categories/attributes, malformed payloads, and raw-EDID exclusion.
+
+## Hard boundaries (carry forward)
+
+- Work only on `feature-validation`; `main` remains untouched.
+- No PR, merge, tag, release, publication, or manual workflow dispatch without explicit approval.
+- HACS remains deferred. Do not change repository metadata, license, or branding.
+- No live Cube setting writes, HDMI changes, PJLink commands, CEC controls/scans, calibration/LUT operations, webhook actions, firmware changes, or other device-state changes without explicit approval.
+- Do not investigate or change the HDMI input switch without approval.
+- Do not guess `out_gamut` or `low_latency` enum meanings. DTM slot saving remains deferred.
+- Do not request another idle `/api/picture` sample; only an active-video sample can resolve that question.
