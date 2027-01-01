@@ -2,9 +2,9 @@
 
 **Repository:** joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
-**Current phase:** Three initial feature batches are implemented; the output-configuration batch is now being added from the user's read-only device snapshot. Installation is the assumed starting point. New controls have not been live-write-tested.  
-**Branch HEAD at start of this batch:** `98cc6116c58e7f2b0b0fbdd2d1a627a40300cf55`  
-**Latest successful CI run at start of this batch:** [Run #108 — 53188817848](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53188817848)
+**Current phase:** Four feature batches are implemented on `feature-validation`, including three documented output-configuration Select entities. Installation is the assumed starting point. New controls have not been live-write-tested.  
+**Current branch HEAD:** `e583f7cd11aff3cc0ed94e1b8cd26b91743b7087`  
+**Latest successful CI run:** [Run #115 — 53190829860](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53190829860) (Ruff, pytest: 40 passed, and JSON validation).
 
 ### New-chat continuity rule
 
@@ -397,10 +397,13 @@ Snapshot: `frame=0`, `source="video"`, `target=100`, `rows=[0,0]`, and all chann
 
 Snapshot: `mode=1`, `applied=1`, empty `msg`, source `builder` / label `Builder`, generated EDID length 256 bytes. The generated EDID identifies as `Cube VP`; the receiver EDID identifies as `DRAGON`. This confirms the builder EDID is selected and applied and provides a useful baseline for a future compact EDID/receiver diagnostic. Do not poll it routinely unless a concrete use case justifies it.
 
-### Output configuration batch — implementation plan/status
+### Output configuration batch — implemented
 
-- Implement native Configuration Select entities for Output HDR Mode, Output Frame Rate, and HDMI Input Range, using only the explicit API mappings above.
-- Use serialized `POST /api/params` writes and immediate `GET /api/status` readback. Do not use optimistic state.
-- Preserve existing unique IDs and categories. No live setting writes are part of code validation.
-- Defer `out_gamut` and `low_latency` until their enum labels/meanings are documented.
-- Add API/entity tests, translation entries, README notes, and update this handoff with commit and CI results.
+- Added Configuration Select entities for Output HDR Mode (`out_hdr`), Output Frame Rate (`out_rate`), and HDMI Input Range (`hdmi_range`).
+- The exposed options are restricted to the explicit API mappings in the reference. For `out_rate`, expose only 0 (Application default) and 1 (Match film), despite the broader numeric limit [0,120].
+- Each selection uses serialized form-encoded `POST /api/params` followed by immediate `GET /api/status` readback. State is never updated optimistically.
+- Added entity translations, README documentation, HA tests for setup/category, write values, readback, unsupported values, and write-error behavior.
+- CI run #115 passed Ruff, all 40 pytest tests, and JSON validation. Run #116 is also validating the same final implementation with the import/style cleanup; its pytest log reports 40 passed and its Ruff/JSON jobs are green, while the workflow is still completing.
+- No live setting writes or device changes were performed.
+
+Deferred: `out_gamut` and `low_latency` remain unexposed because the status snapshot gives only numeric ranges [0,2] and the API reference does not define the meanings/labels of those values. Do not guess. Obtain authoritative enum descriptions before adding controls.
