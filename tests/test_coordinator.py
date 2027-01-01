@@ -355,6 +355,7 @@ async def test_pjlink_and_edid_are_cached_and_refreshed_as_supplementary_data(
     assert first["edid"]["mode"] == 1
     api.get_pjlink.assert_awaited_once()
     api.get_edid.assert_awaited_once()
+    coordinator.async_set_updated_data(first)
 
     second = await coordinator._async_update_data()
     assert second["pjlink"] == first["pjlink"]
@@ -373,6 +374,7 @@ async def test_pjlink_and_edid_failures_keep_last_good_data_and_recover(
     first = await coordinator._async_update_data()
     assert first["pjlink"]["ready"] is True
     assert first["edid"]["mode"] == 1
+    coordinator.async_set_updated_data(first)
 
     api.get_pjlink.side_effect = [
         TesseractVPConnectionError("PJLink temporarily unavailable"),
@@ -388,6 +390,7 @@ async def test_pjlink_and_edid_failures_keep_last_good_data_and_recover(
     failed = await coordinator._async_update_data()
     assert failed["pjlink"] == first["pjlink"]
     assert failed["edid"] == first["edid"]
+    coordinator.async_set_updated_data(failed)
 
     coordinator._last_pjlink = None
     coordinator._last_edid = None
