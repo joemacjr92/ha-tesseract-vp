@@ -2,9 +2,9 @@
 
 **Repository:** joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
-**Current phase:** Initial-release feature and code audit completed; roadmap documented; no runtime changes made during this audit.  
-**Current branch HEAD before this handoff update:** `e0067724bebd7de1964740aea0d8ddcdee7184d0`  
-**Latest successful CI run:** [Run #89 — 53178263410](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53178263410)
+**Current phase:** Initial-release monitoring implementation live-verified; Device Problem health-state correction implemented and CI-validated; feature expansion planning underway.  
+**Current branch HEAD before this handoff update:** `611aabdea620dc391197a9ec81040d4d5575a123`  
+**Latest successful CI run:** [Run #92 — 53181741427](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53181741427)
 
 - [Working branch](https://github.com/joemacjr92/ha-tesseract-vp/tree/feature-validation)
 - [Handoff document](https://github.com/joemacjr92/ha-tesseract-vp/blob/feature-validation/docs/HANDOFF.md)
@@ -140,14 +140,14 @@ Do not investigate or modify this behavior unless the user brings it back into s
 
 ## 5. Automated validation
 
-The latest branch head before this handoff-only update was `e0067724bebd7de1964740aea0d8ddcdee7184d0`. GitHub Actions run [#89](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53178263410) completed successfully.
+The current branch head before this handoff update is `611aabdea620dc391197a9ec81040d4d5575a123`. GitHub Actions run [#92](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53181741427) completed successfully. Ruff, pytest, and JSON validation all passed on the latest commit.
 
 The validation workflow currently runs:
 - Ruff lint.
 - Pytest using mocked Home Assistant/API behavior.
 - JSON syntax validation for the integration manifest and translation files.
 
-The preceding Priority 1 run reported 29 passing tests. Coverage includes API request construction, event parsing/cursor recovery, coordinator behavior, signal parsing, HA setup/config flow/entities, service invocation, switch invocation, and diagnostics redaction.
+The latest successful run includes the new Device Problem lifecycle test. Coverage includes API request construction, event parsing/cursor recovery, coordinator behavior, signal parsing, HA setup/config flow/entities, service invocation, switch invocation, diagnostics redaction, and the health-state lifecycle.
 
 Automated tests are not a substitute for live device validation. CI currently does not run Home Assistant Hassfest or HACS validation.
 
@@ -155,13 +155,15 @@ Automated tests are not a substitute for live device validation. CI currently do
 
 The current implementation was reviewed across the API client, config flow, coordinator, entity platforms, services, diagnostics, tests, README, manifest, HACS metadata, and CI workflow.
 
-These are findings and proposed work only; no runtime code was changed during this audit.
+These findings have been updated as work is completed. The Device Problem correction is implemented; the remaining items below are still proposed work unless explicitly approved.
 
-### A. Health sensor can report false OK when health data is missing
+### A. Device Problem sensor — corrected and validated
 
-In `binary_sensor.py`, the Device Problem sensor currently returns `bool(coordinator.data.get("health", {}).get("problems", []))`. If the first health request fails and no snapshot exists, the missing data is treated like an empty problem list, which can make the entity report no problem rather than unknown/unavailable.
+The Device Problem sensor previously treated missing health data as an empty problem list, incorrectly reporting healthy when the first `/api/health` request failed.
 
-**Recommendation:** distinguish a confirmed empty problem list from missing/unavailable health data, and add tests for initial failure, recovery, and a real problem response.
+**Implemented on `feature-validation`:** `is_on` now returns `None` when the health payload or its `problems` list is missing or malformed. A valid empty list remains Off/healthy; a nonempty list remains On/problem detected. Existing entity identity, attributes, and supplementary-endpoint failure behavior are preserved.
+
+Added an HA-level lifecycle test covering initial health failure (Unknown), recovery (Off), a reported problem (On), and clearing the problem (Off). The integration and event-backed playback entities remain available during supplementary health failures.
 
 ### B. Review entity value semantics and metadata
 
@@ -205,14 +207,38 @@ Do not add a release workflow, change versions, tag, or publish without explicit
 This is a proposed plan, not authorization to implement every item. Confirm the next task with the user before editing runtime code.
 
 1. **Resolve release scope.** Agree which sensors, binary sensors, switch, and four services belong in the initial release. Explicitly decide the HDMI switch's status without reopening its deferred investigation unless the user authorizes that.
-2. **Fix correctness issues.** Address the health sensor's unknown-versus-healthy behavior. Confirm the meaning of zero and unavailable signal values. Review entity units, precision, naming, attributes, and state/device classes.
+2. **Fix correctness issues.** Device Problem's unknown-versus-healthy behavior is fixed and covered by an HA lifecycle test. Next confirm the meaning of zero and unavailable signal values. Review entity units, precision, naming, attributes, and state/device classes.
 3. **Complete service coverage.** Confirm API contracts from authoritative documentation and add HA-level tests for all services and failure paths. Keep live write tests approval-gated.
 4. **Harden coordinator and API behavior.** Review reconnects, event gaps/resets, stale supplementary data, endpoint failure/recovery, malformed responses, and polling behavior. Make evidence-based changes only.
 5. **Home Assistant compatibility validation.** Run current Hassfest and HACS validation, verify minimum supported HA version and manifest/translations/diagnostics/config flow conventions, and add these checks to CI if appropriate.
 6. **Documentation.** Correct README feature/limitations statements and document installation, configuration, entities, attributes, services, event behavior, privacy/diagnostics, and known limitations.
 7. **Release preparation.** Agree on initial version, release packaging, changelog, and automation. Only after explicit approval prepare any PR, merge, tag, or publication.
 
-## 8. Explicitly out of scope / do not change
+## 8. Newly requested feature interests — investigation and planning
+
+The user has asked to expand the native HA integration, with particular interest in DTM Preset selection and adjusting peak nits. This is a new feature direction; inspect the live API contract and current device behavior before implementation. Do not change runtime code until the specific implementation plan is approved.
+
+### DTM Preset selection
+
+- The integration already exposes `tesseract_vp.load_dtm_preset` as a service. It accepts slots 1–3 and calls `GET /api/preset?dtm=N`.
+- It does not currently expose a Home Assistant select entity for choosing a DTM preset.
+- Proposed direction: investigate `/api/dtm-presets` for current slot labels and `/api/preset?dtm=N` for loading, then consider a per-device Select entity whose options and displayed current selection reflect the API. Confirm the read endpoint, response schema, slot semantics, and refresh behavior against the actual installed Tesseract version before coding.
+
+### Peak nits adjustment
+
+- The integration currently reads `/api/status`; the Tone mapping peak sensor reports the live `curve_peak` and exposes `peak.nits` plus `peak.key` as attributes. It is read-only today.
+- The Tesseract VP control-page simulator in the upstream repository shows `target_nits` and `target_nits_hdr` in `/api/status` parameters, with limits, and applies parameter updates through `POST /api/params` using form-encoded values. This is useful implementation evidence, but the release `API.md` and actual device version must be checked before treating it as the authoritative write contract.
+- Important distinction: the live measured/curve peak is telemetry; target peak brightness is a user setting. Do not conflate them. HDR and SDR targets may be separate (`target_nits` and `target_nits_hdr`), and the UI may use 0 as an inheritance/automatic value for the HDR-specific target. Confirm exact semantics and valid bounds on the installed firmware.
+- Proposed direction: expose a writable HA Number entity (or a clearly named pair if separate SDR/HDR targets are needed), backed by the documented parameter API, and refresh/read back the setting so HA remains synchronized. Do not issue live write operations during development without explicit approval.
+
+### Suggested feature sequence
+
+1. Confirm the actual API contract for DTM preset listing/loading and target-nits read/write, using the installed device's `API.md` and read-only responses.
+2. Agree on the HA representation: DTM Preset Select, Peak Nits Number (and whether HDR/SDR need separate controls).
+3. Implement only the approved entities/services, preserve existing entity IDs, and add mocked API plus HA lifecycle tests.
+4. After CI passes, perform user-directed live read/write validation with explicit approval before changing Tesseract settings.
+
+## 9. Explicitly out of scope / do not change
 
 - HTP-1 automation, HTP-1 integration, or receiver lip-sync behavior.
 - Existing Home Assistant automations or YAML.
@@ -221,7 +247,7 @@ This is a proposed plan, not authorization to implement every item. Confirm the 
 - CEC, IR, lens memory, aspect-ratio controls, calibration/LUT features, and unrelated advanced controls.
 - Tesseract webhooks, rules, profiles, scenes, or settings during integration setup.
 
-## 9. Working style and approval gate
+## 10. Working style and approval gate
 
 - Inspect current remote code and documentation before proposing code changes; remote GitHub is authoritative.
 - Be concise, technically specific, and evidence-based. Do not speculate when source code, API documentation, tests, or live responses can establish the answer.
@@ -233,10 +259,12 @@ This is a proposed plan, not authorization to implement every item. Confirm the 
 - No PR, merge, tag, release, or edits to `main` without explicit separate approval.
 - At the start of a new chat, read this handoff and inspect the current remote branch/CI state before acting. Present the next recommended task and wait for approval before implementing it.
 
-## 10. Current status summary
+## 11. Current status summary
 
 The integration is installed and running in the user's actual Home Assistant OS environment. The Priority 1 monitoring expansion has been live-verified: Picture Delay matches Tesseract's UI, Audio Match Delay reports its metadata, and processing/signal entities populate. Playback event delivery and playback/signal updates have also been observed live.
 
-The initial-release code audit is complete. The highest-priority concrete correctness issue identified is the Device Problem sensor's handling of missing health data. Other planned work includes entity semantics review, full service tests/API contract confirmation, reliability review, Home Assistant/HACS validation, README correction, and release preparation.
+The initial-release code audit is complete. The Device Problem sensor correction is implemented on `feature-validation`, covered by a Home Assistant lifecycle test, and validated by successful CI run #92. Live Home Assistant verification of this corrected health lifecycle has not yet been performed.
 
-No runtime code changes, Home Assistant configuration changes, PR, merge, tag, or release were made as part of this audit. The next chat should begin by reviewing this handoff and asking the user to approve the first implementation step.
+The user has now requested feature expansion, particularly DTM Preset selection and Peak Nits adjustment. The current DTM preset load service already exists, but there is no Select entity; peak telemetry is read-only and the target-nits setting is not yet exposed. The next step is to verify the exact API contract and propose a tightly scoped implementation. Do not modify runtime code until the user approves that plan.
+
+No Home Assistant configuration changes, PR, merge, tag, or release were made. `main` remains untouched.
