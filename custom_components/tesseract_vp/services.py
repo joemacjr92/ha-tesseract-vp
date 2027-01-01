@@ -1,5 +1,4 @@
 """Home Assistant services for Tesseract VP."""
-import logging
 # ruff: noqa: I001  # Keep the voluptuous import grouped with HA service schemas.
 from __future__ import annotations
 
@@ -12,8 +11,6 @@ from homeassistant.helpers import device_registry as dr
 
 from .api import TesseractVPError
 from .const import DOMAIN
-
-_LOGGER = logging.getLogger(__name__)
 
 
 def _get_coordinator(hass: HomeAssistant, device_id: str):
@@ -74,15 +71,23 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         try:
             current = await coordinator.api.get_webhooks()
             urls = current.get("urls", [])
-            if not isinstance(urls, list) or not all(isinstance(item, str) for item in urls):
-                raise HomeAssistantError("Tesseract returned an invalid webhook URL list")
+            if not isinstance(urls, list) or not all(
+                isinstance(item, str) for item in urls
+            ):
+                raise HomeAssistantError(
+                    "Tesseract returned an invalid webhook URL list"
+                )
             if url not in urls:
                 await coordinator.api.set_webhooks([*urls, url])
             verified = await coordinator.api.get_webhooks()
         except TesseractVPError as err:
-            _raise_service_error("register the webhook without disturbing other URLs", err)
+            _raise_service_error(
+                "register the webhook without disturbing other URLs", err
+            )
         if url not in verified.get("urls", []):
-            raise HomeAssistantError("Tesseract did not confirm the webhook URL after registration")
+            raise HomeAssistantError(
+                "Tesseract did not confirm the webhook URL after registration"
+            )
 
     async def unregister_webhook(call: ServiceCall) -> None:
         """Remove only this integration's URL, preserving every other destination."""
@@ -102,7 +107,9 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         except TesseractVPError as err:
             _raise_service_error("remove the integration webhook URL", err)
         if url in verified.get("urls", []):
-            raise HomeAssistantError("Tesseract still reports the integration webhook URL")
+            raise HomeAssistantError(
+                "Tesseract still reports the integration webhook URL"
+            )
 
     async def test_webhook(call: ServiceCall) -> None:
         """Test one URL and require a receipt at the local HA endpoint."""
@@ -115,10 +122,17 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             result = await coordinator.api.test_webhook(url)
         except TesseractVPError as err:
             _raise_service_error("send the one-URL webhook test", err)
-        if not await coordinator.async_wait_for_webhook(previous_receipts, 1.35):
-            detail = result.get("say") or result.get("note") or "no webhook reached Home Assistant"
+        if not await coordinator.async_wait_for_webhook(
+            previous_receipts, 1.35
+        ):
+            detail = (
+                result.get("say")
+                or result.get("note")
+                or "no webhook reached Home Assistant"
+            )
             raise HomeAssistantError(
-                f"The Cube did not deliver the test to this integration endpoint: {detail}"
+                "The Cube did not deliver the test to this integration "
+                f"endpoint: {detail}"
             )
 
     async def set_profile(call: ServiceCall) -> None:
