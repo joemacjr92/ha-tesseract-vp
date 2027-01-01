@@ -57,6 +57,9 @@ def _api(events: list[dict], *, info_error: Exception | None = None):
         get_profiles=AsyncMock(
             return_value={"kind": "film", "map": {"film": "Cinema"}}
         ),
+        get_scenes=AsyncMock(
+            return_value={"saved": True, "scenes": [{"name": "Movie night", "steps": []}]}
+        ),
     )
 
 
