@@ -87,19 +87,31 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "gap_detected": gap_detected,
             }
 
-            if self._last_info is None or (now - self._last_info).total_seconds() >= INFO_REFRESH_INTERVAL.total_seconds():
+            if (
+                self._last_info is None
+                or (now - self._last_info).total_seconds()
+                >= INFO_REFRESH_INTERVAL.total_seconds()
+            ):
                 data["info"] = await self.api.get_info()
                 self._last_info = now
             else:
                 data["info"] = previous.get("info", {})
 
-            if self._last_hdmi is None or (now - self._last_hdmi).total_seconds() >= HDMI_REFRESH_INTERVAL.total_seconds():
+            if (
+                self._last_hdmi is None
+                or (now - self._last_hdmi).total_seconds()
+                >= HDMI_REFRESH_INTERVAL.total_seconds()
+            ):
                 data["hdmi"] = await self.api.get_hdmi()
                 self._last_hdmi = now
             else:
                 data["hdmi"] = previous.get("hdmi", {})
 
-            if self._last_health is None or (now - self._last_health).total_seconds() >= HEALTH_REFRESH_INTERVAL.total_seconds():
+            if (
+                self._last_health is None
+                or (now - self._last_health).total_seconds()
+                >= HEALTH_REFRESH_INTERVAL.total_seconds()
+            ):
                 data["health"] = await self.api.get_health()
                 self._last_health = now
             else:
