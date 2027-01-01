@@ -26,11 +26,19 @@ async def async_setup_entry(
     """Set up one recall button for each DTM preset slot."""
     coordinator = hass.data["tesseract_vp"][entry.entry_id]
     entities = [
-        TesseractAspectShapeButton(coordinator, entry.entry_id, "follow", "Playback Aspect Follow"),
-        TesseractAspectShapeButton(coordinator, entry.entry_id, "lock", "Playback Aspect Lock"),
-        TesseractAspectShapeButton(coordinator, entry.entry_id, "toggle", "Playback Aspect Toggle Lock"),
-        TesseractNativeButton(coordinator, entry.entry_id, *item)
-        for item in NATIVE_BUTTONS
+        TesseractAspectShapeButton(
+            coordinator, entry.entry_id, "follow", "Playback Aspect Follow"
+        ),
+        TesseractAspectShapeButton(
+            coordinator, entry.entry_id, "lock", "Playback Aspect Lock"
+        ),
+        TesseractAspectShapeButton(
+            coordinator, entry.entry_id, "toggle", "Playback Aspect Toggle Lock"
+        ),
+        *[
+            TesseractNativeButton(coordinator, entry.entry_id, *item)
+            for item in NATIVE_BUTTONS
+        ],
     ]
     entities.extend(
         TesseractDtmPresetButton(coordinator, entry.entry_id, slot)
