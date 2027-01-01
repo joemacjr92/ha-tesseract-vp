@@ -26,6 +26,9 @@ async def async_setup_entry(
     """Set up one recall button for each DTM preset slot."""
     coordinator = hass.data["tesseract_vp"][entry.entry_id]
     entities = [
+        TesseractAspectShapeButton(coordinator, entry.entry_id, "follow", "Playback Aspect Follow"),
+        TesseractAspectShapeButton(coordinator, entry.entry_id, "lock", "Playback Aspect Lock"),
+        TesseractAspectShapeButton(coordinator, entry.entry_id, "toggle", "Playback Aspect Toggle Lock"),
         TesseractNativeButton(coordinator, entry.entry_id, *item)
         for item in NATIVE_BUTTONS
     ]
@@ -186,3 +189,33 @@ class TesseractNativeButton(TesseractVPEntity, ButtonEntity):
                 await self.coordinator.api.send_key(NAVIGATION_CODES[self._action])
         except TesseractVPError as err:
             raise HomeAssistantError(f"Unable to execute {self.name}: {err}") from err
+
+
+
+class TesseractAspectShapeButton(TesseractVPEntity, ButtonEntity):
+    """Apply one of the documented mixed-film aspect shape actions."""
+
+    _attr_icon = "mdi:crop"
+
+    def __init__(self, coordinator, entry_id, action: str, name: str) -> None:
+        super().__init__(coordinator, entry_id, f"playback_aspect_{action}")
+        self._action = action
+        self._attr_name = name
+
+    async def async_press(self) -> None:
+        """Apply the requested shape action and refresh read-only status."""
+        try:
+            await self.coordinator.api.set_aspect_shape(self._action)
+        except TesseractVPError as err:
+            raise HomeAssistantError(
+                f"Unable to execute {self.name}: {err}"
+            ) from err
+        try:
+            await self.coordinator.async_refresh_status()
+        except TesseractVPError as err:
+            _LOGGER.warning(
+                "%s succeeded, but aspect status readback failed: %s",
+                self.name,
+                err,
+            )
+            self.coordinator._last_status = None
