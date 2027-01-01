@@ -215,7 +215,7 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     assert (
         hass.states.get("binary_sensor.theater_tesseract_playback_playing") is not None
     )
-    assert hass.states.get("switch.theater_tesseract_hdmi_input") is not None
+    assert hass.states.get("switch.theater_tesseract_input_hdmi_video_layer") is not None
     entity_registry = er.async_get(hass)
     source_entity = entity_registry.async_get(
         "sensor.theater_tesseract_playback_source"
@@ -223,7 +223,7 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     input_entity = entity_registry.async_get(
         "sensor.theater_tesseract_input_resolution"
     )
-    hdmi_switch = entity_registry.async_get("switch.theater_tesseract_hdmi_input")
+    hdmi_switch = entity_registry.async_get("switch.theater_tesseract_input_hdmi_video_layer")
     allm_entity = entity_registry.async_get(
         "binary_sensor.theater_tesseract_input_allm"
     )
@@ -665,7 +665,7 @@ async def test_hdmi_switch_calls_device(hass, monkeypatch):
     await hass.services.async_call(
         "switch",
         "turn_off",
-        {"entity_id": "switch.theater_tesseract_hdmi_input"},
+        {"entity_id": "switch.theater_tesseract_input_hdmi_video_layer"},
         blocking=True,
     )
 
