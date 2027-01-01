@@ -1,11 +1,13 @@
 """Event-driven state coordinator for Tesseract VP."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
@@ -54,8 +56,63 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_dtm_presets: float | None = None
         self._last_preset_data: float | None = None
         self._last_scenes: float | None = None
+        self.webhook_url: str | None = None
+        self._webhook_receipt_count = 0
+        self._webhook_announced_ids: set[int] = set()
+        self._webhook_last_receipt: float | None = None
+        self._webhook_confirmed = False
+        self._last_webhook_check: float | None = None
+        self._webhook_refresh_cancel = None
         self._picture_delay_signature: tuple[Any, ...] | None = None
         self._picture_delay_retry_until: float | None = None
+
+    def _set_event_poll_interval(self, seconds: int) -> None:
+        """Change the coordinator's event polling cadence."""
+        from datetime import timedelta
+
+        self.update_interval = timedelta(seconds=seconds)
+        reschedule = getattr(self, "_schedule_refresh", None)
+        if callable(reschedule):
+            reschedule()
+
+    def async_handle_webhook(self, event: dict[str, Any]) -> None:
+        """Record a webhook receipt and coalesce its follow-up refresh."""
+        event_type = event.get("type")
+        event_id = event.get("id")
+        if not isinstance(event_type, str):
+            return
+        if event_type != "test" and (
+            isinstance(event_id, bool) or not isinstance(event_id, int)
+        ):
+            return
+        self._webhook_receipt_count += 1
+        self._webhook_last_receipt = time.monotonic()
+        if isinstance(event_id, int) and not isinstance(event_id, bool):
+            self._webhook_announced_ids.add(event_id)
+        self._webhook_confirmed = True
+        self._set_event_poll_interval(15)
+        if self._webhook_refresh_cancel is not None:
+            self._webhook_refresh_cancel()
+        self._webhook_refresh_cancel = async_call_later(
+            self.hass,
+            0.2,
+            lambda _now: self.hass.async_create_task(self.async_request_refresh()),
+        )
+
+    async def async_wait_for_webhook(self, previous_count: int, timeout: float) -> bool:
+        """Wait briefly for a real endpoint receipt, not merely a Cube HTTP 200."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if self._webhook_receipt_count > previous_count:
+                return True
+            await asyncio.sleep(0.05)
+        return self._webhook_receipt_count > previous_count
+
+    def async_stop_webhook_tasks(self) -> None:
+        """Cancel a queued webhook refresh during unload."""
+        if self._webhook_refresh_cancel is not None:
+            self._webhook_refresh_cancel()
+            self._webhook_refresh_cancel = None
 
     async def async_refresh_status(self) -> dict[str, Any]:
         """Refresh status immediately after a user-initiated setting change."""
@@ -92,6 +149,28 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             last = batch.last
             device_restarted = last < previous_cursor
             gap_detected = batch.gap_detected
+
+            new_events = [event for event in events if event["id"] > previous_cursor]
+            if self._webhook_confirmed and new_events:
+                unannounced = any(
+                    event["id"] not in self._webhook_announced_ids
+                    for event in new_events
+                )
+                if (
+                    unannounced
+                    and self._webhook_last_receipt is not None
+                    and now - self._webhook_last_receipt > 3.0
+                ):
+                    _LOGGER.warning(
+                        "Tesseract VP webhook delivery appears incomplete for %s; "
+                        "restoring two-second event polling",
+                        self.entry_id,
+                    )
+                    self._webhook_confirmed = False
+                    self._set_event_poll_interval(2)
+            self._webhook_announced_ids.difference_update(
+                event["id"] for event in new_events
+            )
 
             if gap_detected:
                 _LOGGER.warning(
@@ -283,6 +362,35 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         self.entry_id,
                         err,
                     )
+
+            if (
+                self.webhook_url
+                and self._webhook_confirmed
+                and (
+                    self._last_webhook_check is None
+                    or now - self._last_webhook_check >= 180
+                )
+            ):
+                self._last_webhook_check = now
+                try:
+                    webhook_data = await self.api.get_webhooks()
+                    urls = webhook_data.get("urls", [])
+                    if self.webhook_url not in urls:
+                        _LOGGER.warning(
+                            "Tesseract VP webhook URL was removed for %s; "
+                            "restoring two-second event polling",
+                            self.entry_id,
+                        )
+                        self._webhook_confirmed = False
+                        self._set_event_poll_interval(2)
+                except TesseractVPError as err:
+                    _LOGGER.warning(
+                        "Unable to verify Tesseract VP webhook registration for %s: %s",
+                        self.entry_id,
+                        err,
+                    )
+                    self._webhook_confirmed = False
+                    self._set_event_poll_interval(2)
 
             if (
                 self._last_health is None
