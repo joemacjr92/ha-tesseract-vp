@@ -19,7 +19,8 @@ def async_register_endpoint(
     port = entry.options.get("webhook_port", 8123)
     webhook_id = entry.options.get("webhook_id")
     if not host or not webhook_id:
-        coordinator.webhook_url = None
+        coordinator.webhook_url = entry.options.get("webhook_url")
+        coordinator.webhook_endpoint_enabled = False
         return None
 
     async def handle(_hass: HomeAssistant, _webhook_id: str, request) -> web.Response:
@@ -44,6 +45,7 @@ def async_register_endpoint(
     )
     url = f"http://{host}:{port}/api/webhook/{webhook_id}"
     coordinator.webhook_url = url
+    coordinator.webhook_endpoint_enabled = True
     return url
 
 
