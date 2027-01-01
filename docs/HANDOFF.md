@@ -2,7 +2,7 @@
 
 **Repository:** joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
-**Current phase:** Approved Picture Delay reliability, optional webhook, and Dashboard scene/preset expansions are implemented on `feature-validation`; final CI reruns are in progress. No live Cube writes or settings changes have been performed.  
+**Current phase:** Approved Picture Delay reliability, optional webhook, and Dashboard scene/preset expansions are implemented on `feature-validation`. The latest code validation run passed 58 tests, Ruff, Hassfest, and JSON validation; HACS remains blocked by repository-level metadata. A documentation-only follow-up run is in progress. No live Cube writes or settings changes have been performed.  
 **Working rule:** `feature-validation` only; `main` remains untouched. Inspect the latest remote branch head and CI before every new change.  
 **Latest completed baseline before this expansion:** [Run #116 — 53190845980](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53190845980).
 
@@ -448,9 +448,9 @@ This section records the user's approval to implement all recommendations from t
 - README now describes the settled-delay behavior, action-only Dashboard controls, and opt-in webhook lifecycle.
 - Service tests now exercise the existing scene, preset, DTM-preset, and source-profile services, including API-error propagation; webhook service tests cover registration preservation, actual receipt confirmation, and missing configuration.
 - Added Hassfest and HACS validation jobs to `.github/workflows/validate.yml`.
-- Hassfest and Ruff/JSON validation passed on the latest completed validation snapshot after the schema, translation, and manifest-order corrections. The newest tests are being rerun after fixes to the current Home Assistant OptionsFlow API and webhook fallback test timing; check current Actions before claiming full CI success.
+- Latest completed code validation: [Run #53203082635](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53203082635) — 58 pytest tests passed; Ruff, Hassfest, and JSON validation passed. The subsequent changes are documentation-only; verify the latest run on the current branch head before making another code change.
 - The HACS action validates the manifest, but repository-level checks currently fail because the repository has no OSI-approved license, GitHub description/topics, or brand icon. The manifest issue tracker is now declared. Do not choose a license or invent branding without the user's approval; repository description/topics and brand assets need owner-level setup.
-- The earlier local teardown-thread warning has not been reproduced in the CI logs reviewed so far. Continue to watch test teardown output; do not claim it is conclusively fixed.
+- The earlier local teardown-thread warning has not been reproduced in the CI logs reviewed so far; the 58-test run completed without a thread/task teardown warning. Continue to watch local test teardown output; do not claim the original local warning is conclusively fixed.
 - HDMI input switching remains a release-scope decision because earlier live testing showed it did not reliably hold state. Do not silently remove or promote it.
 - No live Cube setting changes or webhook writes have been performed.
 
