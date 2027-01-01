@@ -69,6 +69,14 @@ class TesseractVPApi:
     async def get_hdmi(self) -> dict[str, Any]:
         return await self._request("GET", "/api/hdmi")
 
+    async def get_status(self) -> dict[str, Any]:
+        """Read processing and HDMI timing status without changing settings."""
+        return await self._request("GET", "/api/status")
+
+    async def get_match(self) -> dict[str, Any]:
+        """Read the current source audio-match delay without changing settings."""
+        return await self._request("GET", "/api/match")
+
     async def get_health(self) -> dict[str, Any]:
         return await self._request("GET", "/api/health")
 
