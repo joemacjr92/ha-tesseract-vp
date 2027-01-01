@@ -2,7 +2,7 @@
 
 **Repository:** joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
-**Current phase:** The integration now includes reliable settled Picture Delay, optional opt-in webhooks, Dashboard preset/scene actions, named DTM recall buttons, expanded processing telemetry, source-profile Selects, and documented output-configuration Selects. Latest branch head `a6defaa58506dccc7446e33d06af29e29f8dc37c` passed CI run [#210](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53205387080): 58 pytest tests, Ruff, Hassfest, and JSON validation all passed. HACS compliance is explicitly deferred. No live Cube setting writes or webhook actions were performed for the latest batch.  
+**Current phase:** In addition to the existing playback, signal, processing, configuration, scene, profile, and webhook features, the integration now has read-only PJLink and EDID Diagnostic sensors. The PJLink sensor reports connection readiness, last command/reply latency, API error, and full-black state. The EDID sensor reports applied state, selected mode, builder/receiver identities, generated EDID length, and CEC delay metadata without exposing raw EDID bytes. HACS compliance remains explicitly deferred. No live Cube commands, settings writes, CEC scans/controls, webhook actions, or calibration/LUT operations were performed for this batch.  
 **Working rule:** `feature-validation` only; `main` remains untouched. Inspect the latest remote branch head and CI before every new change.  
 **Latest completed baseline before this expansion:** [Run #116 — 53190845980](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53190845980).
 
@@ -41,20 +41,22 @@ The integration package is `custom_components/tesseract_vp`.
 - Async API client uses Home Assistant's shared aiohttp session.
 - API requests are serialized because Tesseract VP handles one request at a time.
 - Event coordinator polls `/api/events?since=N` every 2 seconds and refreshes supplementary endpoints independently.
-- Supplementary refresh intervals: `/api/info` 30 s, `/api/hdmi` 15 s, `/api/status` 30 s, `/api/match` 30 s, `/api/health` 60 s, and DTM/preset/profile metadata 60 s.
+- Supplementary refresh intervals: `/api/info` 30 s, `/api/hdmi` 15 s, `/api/status` 30 s, `/api/match` 30 s, `/api/health` 60 s, PJLink 60 s, EDID 5 min, and DTM/preset/profile metadata 60 s.
 - Supplementary endpoint failures retain the last successful snapshots and do not take event-backed playback entities offline.
 - Initial event history is not replayed into Home Assistant. Cursor gaps and resets are detected and logged; current state is used to resynchronize.
 - Home Assistant event bus event: `tesseract_vp_event`, with `entry_id` and the original event object.
 
 ### Entity inventory
 
-Current code defines **39 sensors, 7 binary sensors, 1 switch, 6 Number entities, 3 DTM recall Button entities plus one per saved scene, and 9 Select entities** per configured device.
+Current code defines **41 sensors, 7 binary sensors, 1 switch, 6 Number entities, 3 DTM recall Button entities plus one per saved scene, and 12 Select entities** per configured device.
 
 **Playback/event sensors (6):** Source, HDR format, Output mode, Aspect ratio, Source resolution, Frame rate.
 
 **Input/output signal sensors (20):** Input resolution, input frame rate, codec, decoder, FEL, processing, HDR format, colour and gamut; HDMI output mode, output format, signal, colour, gamut, refresh rate, VIC, TMDS clock, trim, PQ sink and output mapping.
 
 **Processing/HDMI telemetry sensors (13):** Picture delay, Audio match delay, Tone mapping peak, Raw Peak, Average Highlights, Scene Target, Target Raw, Cluster Peak, DTM Reason, Scene cuts, Detected vertical bars, Detected horizontal bars, Black Floor Estimate.
+
+**Projector/EDID diagnostics (2):** PJLink status and EDID status. PJLink reports Ready/Not ready plus last command, reply, response latency, API error, and full-black state/mute/skip counters. EDID reports Applied/Not applied plus selected mode, source/label, decoded builder and receiver identities, generated EDID length, and CEC delay status/values. Neither entity exposes the raw EDID data or any control operation.
 
 **Binary sensors (7):** Playing, Paused, Watching, ALLM, Dynamic tone mapping, DTM Held, Device problem.
 
@@ -150,7 +152,7 @@ Do not investigate or modify this behavior unless the user brings it back into s
 
 ## 5. Automated validation
 
-Latest branch head before this documentation update: `a6defaa58506dccc7446e33d06af29e29f8dc37c`.
+PJLink/EDID implementation code and test changes are recorded in the current `feature-validation` commit range beginning at `821ab6cb07798417daad70c626974db93b892ae0`; the current code/test tip before this documentation update is `3551b115ad3c5cac4c88c74571a91aa6cc19ab22`. The final CI result is recorded in the latest Actions run on this branch.
 
 GitHub Actions [run #210](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53205387080) completed successfully on that exact commit:
 
@@ -510,8 +512,8 @@ The installed API reference docs/API-nightly-20261229.md was reviewed against th
 
 | Priority | API | Documented information | Entity opportunity | Evidence / caution |
 |---|---|---|---|---|
-| 1 | GET /api/pjlink | Projector host, connection readiness, last command/reply/latency, error, and full-black state (black.state, mutes, skipped) | One diagnostic projector-status sensor with readiness/blank state and compact attributes for last response and error | API contract is clear, but current integration does not call this endpoint. Confirm response shape and whether reads trigger any connection side effect before selecting a refresh interval. Do not expose power/blank/mute/configuration writes without approval. |
-| 2 | GET /api/edid | EDID builder mode, applied state, receiver EDID, and CEC delay status/values | One diagnostic EDID status sensor with selected/applied state, builder/receiver identity, generated length, and delay metadata | A user-provided snapshot confirms builder mode selected/applied, 256-byte generated EDID, builder label Cube VP, receiver label DRAGON. Avoid putting full EDID bytes in entity state/attributes. |
+| 1 | GET /api/pjlink | Projector host, connection readiness, last command/reply/latency, error, and full-black state (black.state, mutes, skipped) | **Implemented:** one Diagnostic PJLink status sensor with readiness state and compact last-response/error/full-black attributes | Read-only GET polled every 60 s. PJLink commands remain separate POST operations and are not exposed. Read failures retain the last successful snapshot; initial failure leaves the sensor Unknown. |
+| 2 | GET /api/edid | EDID builder mode, applied state, receiver EDID, generated length, and CEC delay status/values | **Implemented:** one Diagnostic EDID status sensor with selected/applied state, decoded builder/receiver identity, generated length, and delay metadata | Read-only GET polled every 5 min. Raw `now`/`avr` EDID blocks are not entity attributes. Read failures retain the last successful snapshot; initial failure leaves the sensor Unknown. |
 | 3 | GET /api/cec | Cached CEC generation, scan state/age, devices, active route, audio volume/mute, route rules, Fire OS behavior and recent log | Start with one CEC summary sensor and compact device/route attributes; only consider per-device entities if shape and stability justify them | GET is documented as reading the driver's cached frame log and does not put anything on the CEC bus. A scan takes about two seconds of bus time; never initiate POST /api/cec?do=scan or other control actions without approval. |
 | 4 | GET /api/calib and GET /api/lut-library | SDR/HDR greyscale and 3D LUT metadata, signal type, enabled state, names, patch generator and Resolve status | Diagnostic sensors for SDR/HDR calibration status and active LUT metadata | Valuable to calibration workflows, but specialized. Keep all LUT uploads, toggles, clearing, and pattern-generator changes approval-gated. |
 | 5 | GET /api/picture | Output clipping, crush, levels, channel/white/black metrics and picture statistics | Potential compact picture-level diagnostic sensor, with detailed metrics as attributes | The captured snapshot was idle (frame=0, zero-valued metrics). It cannot establish active-picture behavior. Obtain an active-video sample before implementation; do not poll routinely yet. |
@@ -530,10 +532,52 @@ The current integration already exposes Tone Mapping Peak, Raw Peak, Average Hig
 
 ### Recommended next development sequence
 
-1. Add read-only API client/coordinator support and tests for GET /api/pjlink and GET /api/edid, then expose compact diagnostic entities only after validating payload types, unavailable behavior, and refresh cost.
-2. Inspect whether /api/cec is useful as a cached summary sensor; do not trigger a scan.
-3. Request or capture an active-video GET /api/picture response and decide whether a picture-level diagnostic adds value over existing /api/status telemetry.
+1. **Completed:** add read-only API client/coordinator support, compact PJLink and EDID Diagnostic sensors, translations, and API/coordinator/Home Assistant tests. Refresh intervals are 60 s and 5 min respectively.
+2. Evaluate whether GET /api/cec is useful as a cached summary sensor. GET reads the cached CEC state; do not trigger POST /api/cec?do=scan or any other CEC operation.
+3. Obtain an active-video GET /api/picture sample before designing any picture-level entity. The recorded sample is idle and cannot establish clipping/crush behavior; do not add routine polling yet.
 4. Revisit calibration/LUT metadata as an optional specialist diagnostic group.
 5. Keep out_gamut and low_latency deferred until enum labels/semantics are documented. Keep DTM slot saving deferred until the documented save endpoint and UI behavior are deliberately approved.
 
 No runtime code, API polling, live Cube state, HA configuration, webhook registration, CEC scan, PJLink command, or calibration/LUT operation was changed as part of this audit.
+
+
+## 17. Read-only PJLink and EDID diagnostics — 2027-01-01
+
+Implemented on `feature-validation` as a read-only feature expansion.
+
+### PJLink
+
+- API client: `get_pjlink()` issues only `GET /api/pjlink`. PJLink power, blank, mute, status-command, host, and password POST operations are not exposed.
+- The documented `ready` field is treated as PJLink connection readiness, **not projector power state**. The sensor state is Ready / Not ready; malformed or absent readiness remains Unknown.
+- Attributes: last command, last reply, last response latency in milliseconds, non-empty API error, full-black state, mute count, and skipped count. Full-black state values are mapped only where documented: 0 Off, 1 Waiting, 2 Picture off now.
+- Refresh interval: 60 seconds. This is a conservative, low-frequency read of the documented telemetry endpoint; no live device polling was performed during development.
+
+### EDID
+
+- API client: `get_edid()` issues only `GET /api/edid`. No EDID configuration or HDMI/CEC action is exposed.
+- The implementation uses the documented/captured fields: `mode`, `applied`, `src`, `label`, `now` (generated EDID hex), `avr` (receiver EDID hex), `len`, `delay`, `delay_ms`, `delay_display_ms`, and `msg`.
+- The sensor state is Applied / Not applied from the API's applied flag. Attributes contain the raw selected mode, applied flag, source and label, decoded EDID monitor-name/vendor identity, generated EDID byte length, and CEC delay status/values.
+- The EDID parser reads the monitor-name descriptor and falls back to the three-letter EDID manufacturer code. It never places `now` or `avr` raw EDID strings into entity attributes. Generated length is derived from the returned generated EDID block when valid, with the documented `len` field as fallback.
+- Refresh interval: five minutes to limit serialized API traffic. A failure preserves the last successful snapshot; before the first successful read the entity remains Unknown.
+
+### Coordinator and recovery behavior
+
+- PJLink and EDID snapshots are independent supplementary data; their failures do not take event-backed playback entities offline.
+- Failed reads are logged and retain the last successful data. A subsequent scheduled read replaces the snapshot on recovery. Initial failure leaves the new entity Unknown.
+- The coordinator caches each endpoint independently and avoids polling on every two-second event update.
+- Existing entity IDs and behavior are unchanged; the two new entity IDs are `sensor.<device>_pjlink_status` and `sensor.<device>_edid_status`, both in the Diagnostic category.
+
+### Tests and validation
+
+- API tests verify that both new endpoints use GET with no request parameters/body.
+- Coordinator tests cover initial refresh, independent cache cadence, retained last-good values after errors, and recovery.
+- Home Assistant tests cover entity setup/category, values/attributes, EDID identity/length decoding, absence of raw EDID attributes, initial failure, recovery, and malformed nested payloads.
+- Diagnostics tests mock both endpoints and preserve existing configured-host/media-path redaction behavior.
+- The first implementation CI attempt (#222) exposed Ruff import/style findings and test-fixture/recovery issues. These were corrected in subsequent commits; use the latest Actions run on the current branch tip as the authoritative result. Do not describe the failed intermediate run as the final result.
+- No live Cube API reads, PJLink commands, EDID changes, CEC scans/controls, calibration/LUT operations, webhook actions, or HA configuration changes were performed.
+
+### Remaining API audit
+
+- CEC: evaluate a compact cached summary using GET only. The API reference explicitly says GET reads the driver's cached frame log and puts nothing on the bus. Do not initiate a scan.
+- Picture: wait for an active-video sample; the captured snapshot is idle (`frame=0`, zero metrics). Do not design or poll a picture sensor from that sample.
+- Keep HACS deferred, DTM slot saving deferred, `out_gamut` and `low_latency` enum meanings unresolved, and the HDMI input switch untouched.
