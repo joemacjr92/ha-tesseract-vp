@@ -117,6 +117,9 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             raise HomeAssistantError(
                 "Tesseract still reports the integration webhook URL"
             )
+        coordinator._webhook_confirmed = False
+        coordinator._webhook_announced_ids.clear()
+        coordinator._set_event_poll_interval(2)
 
     async def test_webhook(call: ServiceCall) -> None:
         """Test one URL and require a receipt at the local HA endpoint."""
