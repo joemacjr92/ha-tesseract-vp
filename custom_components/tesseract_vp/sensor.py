@@ -92,11 +92,25 @@ async def async_setup_entry(
             TesseractPictureDelaySensor(coordinator, entry.entry_id),
             TesseractAudioMatchSensor(coordinator, entry.entry_id),
             TesseractToneMappingPeakSensor(coordinator, entry.entry_id),
-            TesseractDTMMetricSensor(coordinator, entry.entry_id, "raw_peak", "Raw Peak", "raw_peak", "nits"),
-            TesseractDTMMetricSensor(coordinator, entry.entry_id, "average_highlights", "Average Highlights", "avg_hl", None),
-            TesseractDTMMetricSensor(coordinator, entry.entry_id, "scene_target", "Scene Target", "scene_target", "nits"),
-            TesseractDTMMetricSensor(coordinator, entry.entry_id, "target_raw", "Target Raw", "target_raw", "nits"),
-            TesseractDTMMetricSensor(coordinator, entry.entry_id, "cluster_peak", "Cluster Peak", "cluster_peak", "nits"),
+            TesseractDTMMetricSensor(
+                coordinator, entry.entry_id, "raw_peak", "Raw Peak", "raw_peak", "nits"
+            ),
+            TesseractDTMMetricSensor(
+                coordinator, entry.entry_id, "average_highlights",
+                "Average Highlights", "avg_hl", None
+            ),
+            TesseractDTMMetricSensor(
+                coordinator, entry.entry_id, "scene_target",
+                "Scene Target", "scene_target", "nits"
+            ),
+            TesseractDTMMetricSensor(
+                coordinator, entry.entry_id, "target_raw",
+                "Target Raw", "target_raw", "nits"
+            ),
+            TesseractDTMMetricSensor(
+                coordinator, entry.entry_id, "cluster_peak",
+                "Cluster Peak", "cluster_peak", "nits"
+            ),
             TesseractDTMReasonSensor(coordinator, entry.entry_id),
             TesseractSceneCutsSensor(coordinator, entry.entry_id),
             TesseractBarsSensor(coordinator, entry.entry_id, "vertical"),
