@@ -806,6 +806,7 @@ async def test_webhook_registration_preserves_other_urls_and_removes_only_own(
         DOMAIN, "test_webhook", {"device_id": device.id}, blocking=True
     )
     assert coordinator._webhook_receipt_count == 1
+    coordinator.async_stop_webhook_tasks()
 
     await hass.services.async_call(
         DOMAIN, "unregister_webhook", {"device_id": device.id}, blocking=True
