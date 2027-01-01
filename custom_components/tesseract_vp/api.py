@@ -27,7 +27,8 @@ class TesseractVPApi:
         self._request_lock = asyncio.Lock()
 
     async def _request(
-        self, method: str, path: str, *, params: dict[str, Any] | None = None
+        self, method: str, path: str, *, params: dict[str, Any] | None = None,
+        data: dict[str, Any] | None = None
     ) -> dict[str, Any]:
         """Perform one serialized JSON API request."""
         async with self._request_lock:
@@ -36,6 +37,7 @@ class TesseractVPApi:
                     method,
                     f"{self.base_url}{path}",
                     params=params,
+                    data=data,
                     timeout=self._timeout,
                 ) as response:
                     response.raise_for_status()
@@ -69,4 +71,28 @@ class TesseractVPApi:
     async def set_hdmi(self, enabled: bool) -> dict[str, Any]:
         return await self._request(
             "POST", "/api/hdmi", params={"on": "1" if enabled else "0"}
+        )
+
+    async def run_scene(self, name: str) -> dict[str, Any]:
+        """Run a saved one-tap scene."""
+        return await self._request(
+            "POST", "/api/scenes", params={"run": name}
+        )
+
+    async def load_preset(self, name: str) -> dict[str, Any]:
+        """Load a complete saved preset."""
+        return await self._request(
+            "POST", "/api/presets", data={"action": "load", "name": name}
+        )
+
+    async def load_dtm_preset(self, slot: int) -> dict[str, Any]:
+        """Load one of the three DTM-only preset slots."""
+        return await self._request(
+            "GET", "/api/preset", params={"dtm": slot}
+        )
+
+    async def set_profile(self, kind: str, preset: str) -> dict[str, Any]:
+        """Assign a saved preset to a source kind."""
+        return await self._request(
+            "POST", "/api/profiles", data={"kind": kind, "preset": preset}
         )
