@@ -794,6 +794,13 @@ async def test_webhook_registration_preserves_other_urls_and_removes_only_own(
     device = dr.async_get(hass).async_get_device({(DOMAIN, entry.entry_id)})
     assert device is not None
 
+    from homeassistant.exceptions import HomeAssistantError
+
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            DOMAIN, "test_webhook", {"device_id": device.id}, blocking=True
+        )
+
     await hass.services.async_call(
         DOMAIN, "register_webhook", {"device_id": device.id}, blocking=True
     )
