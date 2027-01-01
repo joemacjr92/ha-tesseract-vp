@@ -1,4 +1,5 @@
 """Config flow for Tesseract VP."""
+# ruff: noqa: I001  # Home Assistant and voluptuous imports are intentionally grouped.
 from __future__ import annotations
 
 import voluptuous as vol
