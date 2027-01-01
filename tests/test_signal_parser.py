@@ -1,7 +1,7 @@
 """Tests for the /api/info signal parser."""
+import sys
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
-import sys
 from types import ModuleType
 
 _PACKAGE_PATH = Path(__file__).parents[1] / "custom_components/tesseract_vp"
