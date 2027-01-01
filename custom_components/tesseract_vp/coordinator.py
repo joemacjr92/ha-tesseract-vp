@@ -351,7 +351,8 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             if (
                 self._last_scenes is None
-                or now - self._last_scenes >= PRESET_DATA_REFRESH_INTERVAL.total_seconds()
+                or now - self._last_scenes
+                >= PRESET_DATA_REFRESH_INTERVAL.total_seconds()
             ):
                 self._last_scenes = now
                 try:
