@@ -13,7 +13,9 @@ class TesseractVPEntity(CoordinatorEntity[TesseractVPCoordinator]):
 
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator: TesseractVPCoordinator, entry_id: str, name: str) -> None:
+    def __init__(
+        self, coordinator: TesseractVPCoordinator, entry_id: str, name: str
+    ) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{entry_id}_{name}"
         self._attr_device_info = DeviceInfo(
