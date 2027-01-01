@@ -60,7 +60,7 @@ class TesseractDtmPresetButton(TesseractVPEntity, ButtonEntity):
     def __init__(self, coordinator, entry_id, slot: int) -> None:
         super().__init__(coordinator, entry_id, f"recall_dtm_preset_{slot}")
         self._slot = slot
-        self._attr_name = f"Recall DTM Preset {slot}"
+        self._attr_name = f"Tone Mapping Recall DTM Preset {slot}"
 
     @property
     def suggested_object_id(self) -> str:
@@ -86,8 +86,8 @@ class TesseractDtmPresetButton(TesseractVPEntity, ButtonEntity):
         """Use the actual saved DTM preset name in Home Assistant's button label."""
         preset_name = self._preset_name()
         if preset_name is None:
-            return f"Recall DTM Preset {self._slot}"
-        return f"Recall DTM Preset {self._slot}: {preset_name}"
+            return f"Tone Mapping Recall DTM Preset {self._slot}"
+        return f"Tone Mapping Recall DTM Preset {self._slot}: {preset_name}"
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -128,7 +128,7 @@ class TesseractSceneButton(TesseractVPEntity, ButtonEntity):
         key = hashlib.sha1(scene_name.encode("utf-8")).hexdigest()[:12]
         super().__init__(coordinator, entry_id, f"run_scene_{key}")
         self._scene_name = scene_name
-        self._attr_name = f"Run Scene: {scene_name}"
+        self._attr_name = f"Scenes Run Scene: {scene_name}"
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -146,13 +146,13 @@ class TesseractSceneButton(TesseractVPEntity, ButtonEntity):
 
 
 NATIVE_BUTTONS = (
-    ("osd", "OSD", "osd"),
-    ("nav_up", "Up", "up"),
-    ("nav_down", "Down", "down"),
-    ("nav_left", "Left", "left"),
-    ("nav_right", "Right", "right"),
-    ("nav_select", "Select", "select"),
-    ("nav_back", "Back", "back"),
+    ("osd", "Navigation OSD", "osd"),
+    ("nav_up", "Navigation Up", "up"),
+    ("nav_down", "Navigation Down", "down"),
+    ("nav_left", "Navigation Left", "left"),
+    ("nav_right", "Navigation Right", "right"),
+    ("nav_select", "Navigation Select", "select"),
+    ("nav_back", "Navigation Back", "back"),
 )
 NAVIGATION_CODES = {
     "up": 19,
