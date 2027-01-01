@@ -26,20 +26,17 @@ PROFILE_KINDS = (
 OUTPUT_CONTROLS = (
     (
         "output_hdr_mode",
-        "Output HDR Mode",
         "out_hdr",
         ((0, "SDR"), (1, "HDR10"), (2, "HDR passthrough"),
-         (3, "SDR gamma with HDR flag")),
+         (3, "SDR gamma with HDR10 flag")),
     ),
     (
         "output_frame_rate",
-        "Output Frame Rate",
         "out_rate",
         ((0, "Application default"), (1, "Match film")),
     ),
     (
         "hdmi_input_range",
-        "HDMI Input Range",
         "hdmi_range",
         ((0, "Auto"), (1, "Limited"), (2, "Full")),
     ),
@@ -141,7 +138,7 @@ class TesseractOutputSelect(TesseractVPEntity, SelectEntity):
     _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(
-        self, coordinator, entry_id, unique_key, name, parameter, choices
+        self, coordinator, entry_id, unique_key, parameter, choices
     ) -> None:
         super().__init__(coordinator, entry_id, unique_key)
         self._attr_translation_key = unique_key
