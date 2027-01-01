@@ -27,13 +27,17 @@ release-ready code.
   or unsettled reads remain unavailable rather than exposing stale timing.
 - Audio match delay from read-only `/api/match`, with source path, frame rate,
   sound format, measured/fallback status and allowed range as attributes.
-- Selected processing sensors from `/api/status`: tone-mapping peak, scene
-  cuts, and detected vertical/horizontal bar percentages.
+- Processing sensors from `/api/status`: tone-mapping curve peak, raw peak,
+  average highlights, scene target, target raw, cluster peak, DTM reason,
+  scene cuts, detected vertical/horizontal bar percentages, black-floor
+  estimate, and whether DTM is holding its current scene state.
 - Configuration controls: SDR Target Nits, HDR Target Nits, Tone Mapping Clip
   Nits, Tone Mapping Punch, Lookahead Frames, and HDMI Lookahead Frames Number
   entities, plus three DTM preset recall buttons. Values and limits are read
   from device status and written only when a user changes a control; DTM slot
-  names are discovered from `/api/dtm-presets`.
+  names are discovered from `/api/dtm-presets` and used in the visible button
+  names (for example, `Recall DTM Preset 1: Cinema`). Names refresh with the
+  API metadata; the stable entity IDs remain slot-based.
 - Diagnostic Black Floor Estimate sensor from `/api/status.black_floor`.
 - The device-reported default for HDR Target Nits may be `0` when the HDR target is inactive; the API identifies `target_nits_hdr` as the active peak key while HDR10 goes out and `target_nits` otherwise. This mode-dependent interpretation still needs read-only confirmation across output modes. Zero is not offered as a writable Number value.
 - Source-profile Select entities for Game, HDMI, Film, Video, and SDR. Options
