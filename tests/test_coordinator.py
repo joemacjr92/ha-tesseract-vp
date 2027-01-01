@@ -180,3 +180,20 @@ async def test_picture_delay_failed_paired_hdmi_read_is_unavailable(
     assert first["picture_delay"] is None
     second = await coordinator._async_update_data()
     assert second["picture_delay"] is not None
+
+
+
+async def test_webhook_receipt_confirms_delivery_and_coalesces_refresh(hass):
+    """A valid webhook confirms delivery and schedules one coalesced refresh."""
+    api = _api([_batch(1, [])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    coordinator.async_handle_webhook({"id": 9, "type": "playing"})
+    assert coordinator._webhook_confirmed is True
+    assert coordinator._webhook_receipt_count == 1
+    assert coordinator.update_interval.total_seconds() == 15
+    assert await coordinator.async_wait_for_webhook(0, 0.1)
+
+    coordinator.async_handle_webhook({"id": 8, "type": "playing"})
+    assert coordinator._webhook_receipt_count == 2
+    coordinator.async_stop_webhook_tasks()
