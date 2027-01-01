@@ -16,9 +16,14 @@ release-ready code.
 - Home Assistant event bus notifications named `tesseract_vp_event`.
 - Playback sensors: source, HDR format, output mode, aspect ratio, source
   resolution, and frame rate.
-- Binary sensors: playing, paused, watching, ALLM, and dynamic tone mapping.
+- Input/output signal sensors parsed from `/api/info`: input resolution,
+  frame rate, codec, HDR format, colour and gamut; output mode, format, signal,
+  colour and gamut.
+- Binary sensors: playing, paused, watching, ALLM, dynamic tone mapping, and
+  device health problems.
 - HDMI input switch using `GET /api/hdmi` and `POST /api/hdmi?on=1|0`.
-- Slower refresh of `/api/info`, `/api/hdmi`, and `/api/health`.
+- Slower refresh of `/api/info` (30 s), `/api/hdmi` (15 s), and
+  `/api/health` (60 s).
 - No writes to Tesseract webhooks, rules, profiles, scenes, or settings during
   setup.
 
@@ -37,18 +42,21 @@ rather than polling `/api/status` for routine playback changes.
 The event API retains the last 64 events. The initial request starts at
 `since=0`, takes the current state snapshot and advances the cursor without
 firing old events into Home Assistant. Subsequent events are fired on the HA
-event bus with the original event object in the `event` field.
+event bus with the original event object in the `event` field. A detected
+event gap or cursor reset is logged and the current snapshot is used to
+resynchronize state.
 
 The API's `POST /api/webhooks` replaces the entire configured URL list. This
 integration deliberately does not call it, preserving existing webhook
 destinations.
 
+Supplementary `/api/info`, `/api/hdmi`, and `/api/health` refreshes are
+deliberately independent of the playback event poll. A failure in one of these
+endpoints does not take the event-backed playback entities offline.
+
 ## Current limitations
 
-- The first milestone exposes event-state fields only. Detailed `/api/info`
-  signal fields and health problems are available in coordinator diagnostics
-  while their exact field-to-entity mapping is validated.
-- The integration does not yet expose scenes, profiles, CEC, IR, lens memory,
-  aspect controls, or calibration/LUT features.
+- Scenes, profiles, CEC, IR, lens memory, aspect controls, and calibration/LUT
+  features are not yet exposed as Home Assistant services.
 - Device discovery and automatic network scanning are not part of initial
   configuration; enter the host explicitly.
