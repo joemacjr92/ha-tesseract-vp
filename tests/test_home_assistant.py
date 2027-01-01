@@ -175,22 +175,16 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     assert hass.states.get("binary_sensor.theater_tesseract_playing") is not None
     assert hass.states.get("switch.theater_tesseract_hdmi_input") is not None
     entity_registry = er.async_get(hass)
-    assert (
-        entity_registry.async_get("sensor.theater_tesseract_source").entity_category
-        is None
+    source_entity = entity_registry.async_get("sensor.theater_tesseract_source")
+    input_entity = entity_registry.async_get(
+        "sensor.theater_tesseract_input_resolution"
     )
-    assert (
-        entity_registry.async_get("sensor.theater_tesseract_input_resolution").entity_category
-        == EntityCategory.DIAGNOSTIC
-    )
-    assert (
-        entity_registry.async_get("switch.theater_tesseract_hdmi_input").entity_category
-        == EntityCategory.CONFIG
-    )
-    assert (
-        entity_registry.async_get("binary_sensor.theater_tesseract_allm").entity_category
-        == EntityCategory.DIAGNOSTIC
-    )
+    hdmi_switch = entity_registry.async_get("switch.theater_tesseract_hdmi_input")
+    allm_entity = entity_registry.async_get("binary_sensor.theater_tesseract_allm")
+    assert source_entity.entity_category is None
+    assert input_entity.entity_category == EntityCategory.DIAGNOSTIC
+    assert hdmi_switch.entity_category == EntityCategory.CONFIG
+    assert allm_entity.entity_category == EntityCategory.DIAGNOSTIC
     assert (
         hass.states.get("sensor.theater_tesseract_input_resolution").state
         == "3840x2160"
