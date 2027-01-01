@@ -862,6 +862,10 @@ async def test_options_flow_creates_random_local_webhook_id(hass):
     assert result["data"]["webhook_port"] == 8123
     assert isinstance(result["data"]["webhook_id"], str)
     assert len(result["data"]["webhook_id"]) >= 24
+    assert result["data"]["webhook_url"] == (
+        "http://192.0.2.50:8123/api/webhook/"
+        + result["data"]["webhook_id"]
+    )
 
 
 async def test_options_flow_rejects_non_ipv4_webhook_host(hass):
@@ -903,3 +907,27 @@ async def test_unsaved_default_scenes_do_not_create_saved_scene_buttons(
     await hass.async_block_till_done()
 
     assert hass.states.get("button.theater_tesseract_run_scene_movie_night") is None
+
+
+
+async def test_disabling_webhook_endpoint_retains_url_for_cube_removal(hass):
+    """Disabling the local listener does not lose the URL needed for cleanup."""
+    saved_url = "http://192.0.2.50:8123/api/webhook/saved-id"
+    entry = _entry(
+        options={
+            "webhook_host": "192.0.2.50",
+            "webhook_port": 8123,
+            "webhook_id": "saved-id",
+            "webhook_url": saved_url,
+        }
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={"webhook_host": "", "webhook_port": 8123},
+    )
+
+    assert result["type"] == "create_entry"
+    assert result["data"]["webhook_url"] == saved_url
