@@ -256,7 +256,7 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     assert hass.states.get("number.theater_tesseract_tone_mapping_punch").state == "4.0"
     assert hass.states.get("number.theater_tesseract_tone_mapping_lookahead_frames").state == "2.0"
     assert (
-        hass.states.get("number.theater_tesseract_hdmi_lookahead_frames").state
+        hass.states.get("number.theater_tesseract_synchronization_hdmi_lookahead_frames").state
         == "1.0"
     )
     black_floor = hass.states.get("sensor.theater_tesseract_tone_mapping_black_floor_estimate")
@@ -1145,12 +1145,12 @@ async def test_uc_parity_aspect_ratio_and_picture_controls(hass, monkeypatch):
     )
     await hass.services.async_call(
         "number", "set_value",
-        {"entity_id": "number.theater_tesseract_tone_mapping_brightness", "value": 2},
+        {"entity_id": "number.theater_tesseract_tone_mapping_adjustment_brightness", "value": 2},
         blocking=True,
     )
     await hass.services.async_call(
         "number", "set_value",
-        {"entity_id": "number.theater_tesseract_tone_mapping_highlights", "value": -1},
+        {"entity_id": "number.theater_tesseract_tone_mapping_adjustment_highlights", "value": -1},
         blocking=True,
     )
     assert TesseractVPApi.set_params.await_args_list == [
