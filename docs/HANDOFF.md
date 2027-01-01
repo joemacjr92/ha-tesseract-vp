@@ -589,3 +589,83 @@ Ported the missing established UC controls into the HA integration on `feature-v
 - Added OSD and Up/Down/Left/Right/Select/Back buttons. OSD toggling first calls `GET /api/status?lite=1`, requires an explicit 0/1 visibility value, then calls `POST /api/osd?show=1|0`. Navigation uses documented Android key codes through `POST /api/key?code=`.
 - Compared UC signal parser fields with HA sensors. HA already exposes the useful input/output scalar fields, including decoder, FEL, processing, VIC, TMDS clock, trim, PQ sink and output mapping. No duplicate signal entities were added.
 - No live Cube API writes or button presses were performed during implementation. All new controls are categorized as Configuration.
+
+
+## 18. Home Assistant entity usefulness and organization review — next chat
+
+### Goal
+
+Before adding more entities, pause feature expansion and audit the existing Home Assistant surface as a whole. The user wants to see what is already exposed, organized by API endpoint and related function, then decide which entities should remain enabled and which should be disabled. **Disable, do not remove.** Preserve entity definitions, unique IDs, API support, and future re-enable capability.
+
+### Starting implementation baseline
+
+- Repository: `joemacjr92/ha-tesseract-vp`
+- Branch: `feature-validation` only.
+- Latest known implementation commit: `a40b7681b83d36a8cf8a47a2430f60d2b806665f`.
+- Latest known validation: GitHub Actions run [#245](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53210489674), completed successfully. It ran Ruff, Hassfest, JSON validation, and pytest (65 passed).
+- Latest remote Actions and branch tip must be checked again before making changes.
+- HACS remains deferred. Do not touch `main`, the UC repository, HA configuration, or live device state.
+
+### Inventory organization to use
+
+Inspect the actual current entity platform files, coordinator data model, API client, translations, tests, and API reference. Build a complete entity inventory grouped primarily by source endpoint, with related functional grouping where a feature spans endpoints:
+
+1. **`/api/events` — playback and session state:** Source, HDR format, output mode, aspect ratio, source resolution, frame rate; Playing, Paused, Watching, ALLM and any event-derived DTM state.
+2. **`/api/info` — input and output signal diagnostics:** input resolution/frame rate/codec/decoder/FEL/processing/HDR/colour/gamut; output mode/format/signal/colour/gamut/refresh/VIC/TMDS/trim/PQ sink/mapping.
+3. **`/api/status` — picture processing and configuration:** tone-mapping and scene metrics, DTM reason/held, scene cuts, detected bars, black-floor estimate; target-nits and lookahead Number controls; UC-parity picture adjustment sliders; Aspect Ratio Override.
+4. **`/api/hdmi` plus paired `/api/status` — HDMI and timing:** settled Picture Delay, HDMI Lookahead-related state as implemented, HDMI input switch. Clearly distinguish read-only telemetry from a state-changing switch.
+5. **`/api/match` — audio synchronization:** Audio Match Delay and its source/rate/format/measured/range attributes.
+6. **`/api/health` — device health:** Device problem binary sensor and the exact health conditions it summarizes.
+7. **`/api/pjlink` — projector connection diagnostics:** PJLink Status, including readiness and last-command/reply/latency/full-black metadata. Explain that readiness is not projector power state and that it is read-only.
+8. **`/api/edid` — EDID diagnostics:** EDID Status and its applied/mode/identity/length/CEC-delay metadata. Explain why raw EDID bytes are intentionally not exposed.
+9. **`/api/dtm-presets` — saved DTM actions:** three recall buttons, dynamically named from saved slot names; no active-slot readback.
+10. **`/api/profiles` and saved preset metadata — source profiles and preset selection:** Game/HDMI/Film/Video/SDR profile Selects and action-only Load Preset. Explain that action-only selectors are not persistent state.
+11. **`/api/scenes` — saved scenes:** one action button per saved scene; scene services.
+12. **OSD/navigation API — remote-style controls:** OSD toggle and Up/Down/Left/Right/Select/Back buttons. Describe that these are momentary actions, not stateful controls.
+13. **Services/webhook support:** list each service, what it does, and whether it changes device configuration or registers a webhook. Do not omit service-only capabilities from the review just because they are not entities.
+
+The counts in older docs may have drifted. Recompute all counts directly from the current code and explain dynamic counts (for example, one scene button per saved scene).
+
+### Required review deliverable
+
+Create a readable, complete review list. For each individual entity (not just each platform), include:
+- Entity display name and entity ID/unique ID as currently defined.
+- Platform and API endpoint/source.
+- A brief plain-English description of what it tells or changes.
+- Whether it is a primary status, useful control, advanced/specialist control, or diagnostic detail.
+- Recommendation: **Keep enabled** or **Candidate to disable**, with one-sentence rationale.
+- An explicit user decision control: **Keep** or **Disable**. Do not preselect a decision as though the user has approved it; recommendations are separate from user choice.
+
+Use compact grouping and avoid one enormous unstructured list. Group related entities under endpoint headings, and distinguish primary user-facing items from technical attributes and specialist controls. Explain entity categories (Configuration/Diagnostic/uncategorized) and whether category placement or dashboard grouping can solve discoverability without disabling anything.
+
+Assess usefulness, not just implementation parity. Specifically scrutinize:
+- Very granular DTM telemetry that may be better as attributes or optional diagnostics.
+- Input/output signal details that may be useful for troubleshooting but not everyday dashboards.
+- PJLink and EDID status sensors and their refresh cost/value.
+- Picture adjustment sliders and whether every UC-parity control belongs in HA.
+- OSD/navigation buttons and whether they are convenient in HA automations/dashboards.
+- Action-only Load Preset selector versus services/buttons.
+- HDMI input switch and its potential to alter the video path.
+- Scene/profile/DTM controls and overlap between buttons, selects, and services.
+
+Do not assume that low-frequency diagnostics should be removed. Prefer recommending disable when the entity adds clutter or little HA automation/dashboard value, while preserving useful attributes and the ability to re-enable it. Do not recommend removing code or changing API behavior as part of this review.
+
+### Workflow for the next chat
+
+1. Fetch latest remote `feature-validation`, inspect its latest Actions run, and read README, HANDOFF, NEXT_STEPS, relevant API reference, entity platform code, coordinator, services, translations, and tests.
+2. Reconcile the docs against the actual current code. Do not trust inherited counts without checking.
+3. Produce the complete grouped inventory and Keep/Disable decision checklist for the user to review.
+4. In the same analysis, identify additional API opportunities from `docs/API-nightly-20261229.md`, but keep these in a separate prioritized list with expected HA value, API cost/refresh impact, risk, and whether fresh live evidence is required.
+5. Recommend which current entities should stay enabled by default, which are good candidates to disable, and which new entities (if any) are worth adding. Do not implement new features yet.
+6. Ask the user to complete the Keep/Disable choices. Only after explicit confirmation, implement the selected entity enable/disable defaults or registry migration approach if technically appropriate. Do not silently disable entities or change defaults.
+7. Update README, HANDOFF, NEXT_STEPS, tests, and entity counts after any approved changes.
+
+### Important API-opportunity boundaries
+
+- Cached `GET /api/cec` may support a compact Diagnostic summary, but do not trigger `POST /api/cec?do=scan` or expose CEC controls without explicit approval.
+- `GET /api/calib` and `GET /api/lut-library` may support read-only calibration/LUT metadata; no upload, toggle, clear, patch, Resolve, or PGenerator operations.
+- `GET /api/picture` must not be polled or used to design a sensor from the known idle snapshot (frame 0, zero metrics). A fresh active-video sample is required before interpreting picture metrics.
+- Do not add periodic polling for `/api/scopes`, `/api/wavehist`, `/api/thumb`, or `/api/frame`; these are visual/measurement endpoints and the device serializes requests.
+- Keep `out_gamut` and `low_latency` unavailable until enum meanings are explicitly documented. Never infer labels from numeric ranges.
+- No live Cube settings writes, HDMI switching, PJLink commands, CEC scans/controls, webhook registration/testing/removal, calibration/LUT actions, firmware changes, or other device-state changes without explicit approval.
+- No PR, merge, tag, release, publication, manual workflow dispatch, or `main` changes without explicit approval.
