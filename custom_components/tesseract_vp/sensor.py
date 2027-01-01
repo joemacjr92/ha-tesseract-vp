@@ -235,8 +235,8 @@ def _edid_identity(value: Any) -> str | None:
 
     for offset in range(54, min(len(raw), 126), 18):
         descriptor = raw[offset : offset + 18]
-        if descriptor[:5] == b"\\x00\\x00\\x00\\xfc\\x00":
-            name = descriptor[5:18].decode("ascii", errors="ignore").strip(" \\x00\\r\\n")
+        if descriptor[:5] == b"\x00\x00\x00\\xfc\x00":
+            name = descriptor[5:18].decode("ascii", errors="ignore").strip(" \x00\r\n")
             if name:
                 return name
 
