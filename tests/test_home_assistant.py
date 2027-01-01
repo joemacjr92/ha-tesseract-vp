@@ -197,7 +197,10 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     assert hdr_target.state == "100.0"
     assert hdr_target.attributes["device_default"] == 0
     assert hdr_target.attributes["device_limits"] == [20, 10000]
-    assert hass.states.get("number.theater_tesseract_tone_mapping_clip_nits").state == "4000.0"
+    assert (
+        hass.states.get("number.theater_tesseract_tone_mapping_clip_nits").state
+        == "4000.0"
+    )
     assert hass.states.get("number.theater_tesseract_tone_mapping_punch").state == "4.0"
     assert hass.states.get("number.theater_tesseract_lookahead_frames").state == "2.0"
     assert (

@@ -323,7 +323,7 @@ Implemented on `feature-validation`:
 - Added a diagnostic Black Floor Estimate sensor with the API's `off` and `watched` values as attributes.
 - Expanded HA tests to cover the additional control values, device limits/defaults, and parameter writes. README updated.
 
-CI run #102 passed JSON validation but Ruff caught duplicate fixture keys for the lookahead parameters. The test fixture has been corrected; the next CI run will validate the complete third batch. No live setting writes or device changes were performed.
+CI run #102 caught duplicate fixture keys and run #104 caught one overlong assertion line; both have been corrected in follow-up commits. The current CI run will validate the complete third batch. No live setting writes or device changes were performed.
 
 ## 11. Current status summary
 
