@@ -19,12 +19,30 @@ class TesseractSensorDescription(SensorEntityDescription):
 
 
 SENSORS = (
-    TesseractSensorDescription(key="source", name="Source", state_key="source", icon="mdi:video-input-hdmi"),
-    TesseractSensorDescription(key="hdr_format", name="HDR format", state_key="hdr", icon="mdi:hdr"),
-    TesseractSensorDescription(key="output_mode", name="Output mode", state_key="output", icon="mdi:video"),
-    TesseractSensorDescription(key="aspect_ratio", name="Aspect ratio", state_key="aspect", icon="mdi:aspect-ratio"),
-    TesseractSensorDescription(key="source_resolution", name="Source resolution", state_key="res", icon="mdi:monitor"),
-    TesseractSensorDescription(key="frame_rate", name="Frame rate", state_key="fps", icon="mdi:film"),
+    TesseractSensorDescription(
+        key="source", name="Source", state_key="source", icon="mdi:video-input-hdmi"
+    ),
+    TesseractSensorDescription(
+        key="hdr_format", name="HDR format", state_key="hdr", icon="mdi:hdr"
+    ),
+    TesseractSensorDescription(
+        key="output_mode", name="Output mode", state_key="output", icon="mdi:video"
+    ),
+    TesseractSensorDescription(
+        key="aspect_ratio",
+        name="Aspect ratio",
+        state_key="aspect",
+        icon="mdi:aspect-ratio",
+    ),
+    TesseractSensorDescription(
+        key="source_resolution",
+        name="Source resolution",
+        state_key="res",
+        icon="mdi:monitor",
+    ),
+    TesseractSensorDescription(
+        key="frame_rate", name="Frame rate", state_key="fps", icon="mdi:film"
+    ),
 )
 
 
