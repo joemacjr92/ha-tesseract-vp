@@ -278,3 +278,26 @@ async def test_removed_webhook_url_restores_fast_event_polling(hass: HomeAssista
 
     assert coordinator._webhook_confirmed is False
     assert coordinator.update_interval.total_seconds() == 2
+
+
+
+async def test_periodic_hdmi_failure_invalidates_previously_held_picture_delay(
+    hass: HomeAssistant,
+):
+    """A later detail-read failure cannot leave a previously held value current."""
+    api = _api([_batch(1, []), _batch(2, [])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    first = await coordinator._async_update_data()
+    assert first["picture_delay"] is not None
+
+    api.get_hdmi.side_effect = [
+        TesseractVPConnectionError("periodic HDMI read failed"),
+        {"on": True, "lag_us": 151586},
+    ]
+    coordinator._last_hdmi = 0
+    second = await coordinator._async_update_data()
+    assert second["picture_delay"] is None
+
+    third = await coordinator._async_update_data()
+    assert third["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
