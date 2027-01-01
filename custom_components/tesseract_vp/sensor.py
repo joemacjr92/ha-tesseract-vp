@@ -177,12 +177,16 @@ class TesseractPictureDelaySensor(TesseractVPEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return _milliseconds(self.coordinator.data.get("hdmi", {}).get("lag_us"))
+        pair = self.coordinator.data.get("picture_delay")
+        hdmi = pair.get("hdmi", {}) if isinstance(pair, dict) else {}
+        return _milliseconds(hdmi.get("lag_us"))
 
     @property
     def extra_state_attributes(self):
-        hdmi = self.coordinator.data.get("hdmi", {})
-        status = self.coordinator.data.get("status", {})
+        pair = self.coordinator.data.get("picture_delay")
+        pair = pair if isinstance(pair, dict) else {}
+        hdmi = pair.get("hdmi", {})
+        status = pair.get("status", {})
         delay = _dict(status, "hdmi_delay")
         params = _dict(status, "params")
         hdcp = _dict(hdmi, "hdcp")
