@@ -3,7 +3,7 @@
 **Repository:** joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
 **Current phase:** Four feature batches are implemented on `feature-validation`, including three documented output-configuration Select entities. Installation is the assumed starting point. New controls have not been live-write-tested.  
-**Current branch HEAD:** `e583f7cd11aff3cc0ed94e1b8cd26b91743b7087`  
+**Output-control implementation commit:** `e583f7cd11aff3cc0ed94e1b8cd26b91743b7087` (followed by this documentation update; inspect the current remote branch head before the next change).  
 **Latest successful CI run:** [Run #115 — 53190829860](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53190829860) (Ruff, pytest: 40 passed, and JSON validation).
 
 ### New-chat continuity rule
