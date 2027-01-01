@@ -9,6 +9,8 @@ HDMI_REFRESH_INTERVAL = timedelta(seconds=15)
 STATUS_REFRESH_INTERVAL = timedelta(seconds=30)
 MATCH_REFRESH_INTERVAL = timedelta(seconds=30)
 HEALTH_REFRESH_INTERVAL = timedelta(seconds=60)
+PJLINK_REFRESH_INTERVAL = timedelta(seconds=60)
+EDID_REFRESH_INTERVAL = timedelta(minutes=5)
 DTM_PRESETS_REFRESH_INTERVAL = timedelta(seconds=60)
 PRESET_DATA_REFRESH_INTERVAL = timedelta(seconds=60)
 
