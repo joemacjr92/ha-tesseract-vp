@@ -1,6 +1,7 @@
 """DTM preset recall buttons for Tesseract VP."""
 from __future__ import annotations
 
+import hashlib
 import logging
 from typing import Any
 
@@ -25,10 +26,20 @@ async def async_setup_entry(
 ) -> None:
     """Set up one recall button for each DTM preset slot."""
     coordinator = hass.data["tesseract_vp"][entry.entry_id]
-    async_add_entities(
+    entities = [
         TesseractDtmPresetButton(coordinator, entry.entry_id, slot)
         for slot in DTM_SLOTS
-    )
+    ]
+    scenes = coordinator.data.get("scenes", {}).get("scenes", [])
+    if isinstance(scenes, list):
+        entities.extend(
+            TesseractSceneButton(coordinator, entry.entry_id, scene["name"])
+            for scene in scenes
+            if isinstance(scene, dict)
+            and isinstance(scene.get("name"), str)
+            and scene["name"].strip()
+        )
+    async_add_entities(entities)
 
 
 class TesseractDtmPresetButton(TesseractVPEntity, ButtonEntity):
@@ -77,3 +88,32 @@ class TesseractDtmPresetButton(TesseractVPEntity, ButtonEntity):
                 err,
             )
             self.coordinator._last_status = None
+
+
+
+class TesseractSceneButton(TesseractVPEntity, ButtonEntity):
+    """Run one saved Tesseract scene."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:movie-play"
+
+    def __init__(self, coordinator, entry_id, scene_name: str) -> None:
+        """Create a stable button for the scene name."""
+        key = hashlib.sha1(scene_name.encode("utf-8")).hexdigest()[:12]
+        super().__init__(coordinator, entry_id, f"run_scene_{key}")
+        self._scene_name = scene_name
+        self._attr_name = f"Run Scene: {scene_name}"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose the scene name and clarify the button's action-only behavior."""
+        return {"scene_name": self._scene_name, "action_only": True}
+
+    async def async_press(self) -> None:
+        """Run the selected saved scene."""
+        try:
+            await self.coordinator.api.run_scene(self._scene_name)
+        except TesseractVPError as err:
+            raise HomeAssistantError(
+                f"Unable to run scene {self._scene_name}: {err}"
+            ) from err
