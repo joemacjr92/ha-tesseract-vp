@@ -1,4 +1,5 @@
 """Home Assistant services for Tesseract VP."""
+# ruff: noqa: I001  # Keep the voluptuous import grouped with HA service schemas.
 from __future__ import annotations
 
 import voluptuous as vol
