@@ -57,6 +57,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_preset_data: float | None = None
         self._last_scenes: float | None = None
         self.webhook_url: str | None = None
+        self.webhook_endpoint_enabled = False
         self._webhook_receipt_count = 0
         self._webhook_announced_ids: set[int] = set()
         self._webhook_last_receipt: float | None = None
