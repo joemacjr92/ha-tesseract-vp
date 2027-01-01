@@ -10,6 +10,7 @@ HEALTH_REFRESH_INTERVAL = timedelta(seconds=60)
 
 PLATFORMS = ["sensor", "binary_sensor", "switch"]
 
+# These are the literal keys in the API's event state object.
 EVENT_STATE_KEYS = {
     "source": "source",
     "playing": "playing",
@@ -17,8 +18,8 @@ EVENT_STATE_KEYS = {
     "output": "output",
     "aspect": "aspect",
     "dtm": "dtm",
-    "res": "resolution",
-    "fps": "frame_rate",
+    "res": "res",
+    "fps": "fps",
     "allm": "allm",
     "paused": "paused",
     "watching": "watching",
