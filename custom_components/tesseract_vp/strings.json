@@ -26,7 +26,7 @@
         "name": "Output Frame Rate"
       },
       "hdmi_input_range": {
-        "name": "HDMI Input Range"
+        "name": "Input HDMI Range"
       }
     },
     "sensor": {
