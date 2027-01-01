@@ -340,7 +340,7 @@ No Home Assistant configuration changes, PR, merge, tag, or release were made. `
 ### Entity-category implementation
 
 - Primary playback/event sensors and Playing/Paused/Watching binary sensors remain uncategorized.
-- Persistent Number controls and configuration Select controls use Configuration. Navigation, DTM preset recall, and scene execution buttons, the HDMI video-layer switch, and the action-only Load Preset selector are uncategorized operational entities.
+- Persistent Number controls and configuration Select controls use Configuration. Navigation, DTM preset recall, scene execution, and aspect follow/lock buttons, plus the HDMI video-layer switch, are uncategorized operational entities.
 - Input/output signal sensors, processing/delay telemetry, Black Floor Estimate, ALLM, DTM state, and Device Problem use Diagnostic.
 - Added HA entity-registry assertions to protect this organization. Dashboard sections remain user-managed; no dashboard/configuration edits are performed by the integration.
 
@@ -622,7 +622,7 @@ Inspect the actual current entity platform files, coordinator data model, API cl
 7. **`/api/pjlink` — projector connection diagnostics:** PJLink Status, including readiness and last-command/reply/latency/full-black metadata. Explain that readiness is not projector power state and that it is read-only.
 8. **`/api/edid` — EDID diagnostics:** EDID Status and its applied/mode/identity/length/CEC-delay metadata. Explain why raw EDID bytes are intentionally not exposed.
 9. **`/api/dtm-presets` — saved DTM actions:** three recall buttons, dynamically named from saved slot names; no active-slot readback.
-10. **`/api/profiles` and saved preset metadata — source profiles and preset selection:** Game/HDMI/Film/Video/SDR profile Selects and action-only Load Preset. Explain that action-only selectors are not persistent state.
+10. **`/api/profiles` and saved preset metadata — source profiles and preset selection:** Game/HDMI/Film/Video/SDR profile Selects. Complete preset recall is exposed through the load_preset service, not a state-less Select.
 11. **`/api/scenes` — saved scenes:** one action button per saved scene; scene services.
 12. **OSD/navigation API — remote-style controls:** OSD toggle and Up/Down/Left/Right/Select/Back buttons. Describe that these are momentary actions, not stateful controls.
 13. **Services/webhook support:** list each service, what it does, and whether it changes device configuration or registers a webhook. Do not omit service-only capabilities from the review just because they are not entities.
