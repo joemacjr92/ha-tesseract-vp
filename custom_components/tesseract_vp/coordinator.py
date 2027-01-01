@@ -79,7 +79,8 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if gap_detected:
                 _LOGGER.warning(
                     "Tesseract VP event history gap or cursor reset for %s "
-                    "(previous cursor %s, current cursor %s); using current state snapshot",
+                    "(previous cursor %s, current cursor %s); "
+                    "using current state snapshot",
                     self.entry_id,
                     self._last_event_id,
                     last,
