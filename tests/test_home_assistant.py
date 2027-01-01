@@ -248,6 +248,8 @@ async def test_output_configuration_selects_write_and_read_back(
     hass, monkeypatch
 ):
     """Output selectors write documented values and expose device readback."""
+    from homeassistant.exceptions import HomeAssistantError
+
     from custom_components.tesseract_vp.api import TesseractVPApi
 
     await _patch_api(monkeypatch)
@@ -325,8 +327,6 @@ async def test_output_configuration_selects_write_and_read_back(
     assert hass.states.get(
         "select.theater_tesseract_output_frame_rate"
     ).attributes["options"] == ["Application default", "Match film"]
-
-    from homeassistant.exceptions import HomeAssistantError
 
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call(
