@@ -61,6 +61,8 @@ async def async_setup_entry(
                 for control in OUTPUT_CONTROLS
             ),
             TesseractAspectRatioSelect(coordinator, entry.entry_id),
+            TesseractMixedFilmSelect(coordinator, entry.entry_id, "mixed", "Playback Mixed Film Handling", ((0, "Follow"), (1, "Settle Down"), (2, "Lock"))),
+            TesseractMixedFilmSelect(coordinator, entry.entry_id, "mixed_keep", "Playback Mixed Film Keep Preference", ((0, "Widest"), (1, "Tallest"), (2, "Longest Shown"))),
         ]
     )
 
@@ -232,4 +234,51 @@ class TesseractAspectRatioSelect(TesseractVPEntity, SelectEntity):
         except TesseractVPError as err:
             raise HomeAssistantError(
                 f"Unable to update or confirm aspect ratio: {err}"
+            ) from err
+
+
+
+class TesseractMixedFilmSelect(TesseractVPEntity, SelectEntity):
+    """Select a documented mixed-film aspect handling preference."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:movie-filter"
+
+    def __init__(self, coordinator, entry_id, parameter, name, choices) -> None:
+        super().__init__(coordinator, entry_id, f"playback_{parameter}")
+        self._parameter = parameter
+        self._choices = choices
+        self._attr_name = name
+
+    @property
+    def options(self) -> list[str]:
+        """Return the documented mixed-film options."""
+        return [label for _, label in self._choices]
+
+    @property
+    def current_option(self) -> str | None:
+        """Read the current setting from the regular status snapshot."""
+        status = self.coordinator.data.get("status", {})
+        params = status.get("params", {}) if isinstance(status, dict) else {}
+        value = params.get(self._parameter) if isinstance(params, dict) else None
+        if isinstance(value, bool):
+            return None
+        for api_value, label in self._choices:
+            if value == api_value:
+                return label
+        return None
+
+    async def async_select_option(self, option: str) -> None:
+        """Write the selected setting and confirm it through status readback."""
+        values = {label: api_value for api_value, label in self._choices}
+        if option not in values:
+            raise HomeAssistantError(f"Unsupported option for {self.name}: {option}")
+        try:
+            await self.coordinator.api.set_params(
+                {self._parameter: values[option]}
+            )
+            await self.coordinator.async_refresh_status()
+        except TesseractVPError as err:
+            raise HomeAssistantError(
+                f"Unable to update or confirm {self.name}: {err}"
             ) from err
