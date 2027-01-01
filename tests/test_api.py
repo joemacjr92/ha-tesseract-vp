@@ -1,0 +1,78 @@
+"""Tests for the Tesseract VP HTTP client."""
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+
+import pytest
+
+_API_PATH = Path(__file__).parents[1] / "custom_components/tesseract_vp/api.py"
+_SPEC = spec_from_file_location("tesseract_api", _API_PATH)
+assert _SPEC is not None and _SPEC.loader is not None
+_API = module_from_spec(_SPEC)
+_SPEC.loader.exec_module(_API)
+TesseractVPApi = _API.TesseractVPApi
+TesseractVPError = _API.TesseractVPError
+
+
+class FakeResponse:
+    """Minimal async response context manager."""
+
+    def __init__(self, payload):
+        self.payload = payload
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return None
+
+    def raise_for_status(self):
+        return None
+
+    async def json(self, content_type=None):
+        return self.payload
+
+
+class FakeSession:
+    """Capture requests made by the API client."""
+
+    def __init__(self, payload):
+        self.payload = payload
+        self.calls = []
+
+    def request(self, method, url, *, params, timeout):
+        self.calls.append((method, url, params))
+        return FakeResponse(self.payload)
+
+
+@pytest.mark.asyncio
+async def test_events_request_uses_cursor_query():
+    session = FakeSession({"last": 18, "state": {"playing": "yes"}, "events": []})
+    api = TesseractVPApi("192.0.2.10", 8090, session)
+
+    result = await api.get_events(17)
+
+    assert result["last"] == 18
+    assert session.calls == [
+        ("GET", "http://192.0.2.10:8090/api/events", {"since": 17})
+    ]
+
+
+@pytest.mark.asyncio
+async def test_hdmi_switch_posts_on_parameter():
+    session = FakeSession({"ok": True})
+    api = TesseractVPApi("cube.local", 8090, session)
+
+    await api.set_hdmi(False)
+
+    assert session.calls == [
+        ("POST", "http://cube.local:8090/api/hdmi", {"on": "0"})
+    ]
+
+
+@pytest.mark.asyncio
+async def test_rejects_non_object_json_response():
+    session = FakeSession(["unexpected", "array"])
+    api = TesseractVPApi("cube.local", 8090, session)
+
+    with pytest.raises(TesseractVPError):
+        await api.get_name()
