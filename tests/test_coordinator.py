@@ -285,7 +285,7 @@ async def test_periodic_hdmi_failure_invalidates_previously_held_picture_delay(
     hass: HomeAssistant,
 ):
     """A later detail-read failure cannot leave a previously held value current."""
-    api = _api([_batch(1, []), _batch(2, [])])
+    api = _api([_batch(1, []), _batch(2, []), _batch(2, [])])
     coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
 
     first = await coordinator._async_update_data()
@@ -308,7 +308,7 @@ async def test_periodic_status_failure_invalidates_previously_held_picture_delay
     hass: HomeAssistant,
 ):
     """A later status-read failure invalidates the paired delay snapshot."""
-    api = _api([_batch(1, []), _batch(2, [])])
+    api = _api([_batch(1, []), _batch(2, []), _batch(2, [])])
     coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
 
     first = await coordinator._async_update_data()
