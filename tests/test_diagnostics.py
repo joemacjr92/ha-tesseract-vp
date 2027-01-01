@@ -1,22 +1,50 @@
 """Diagnostics tests for privacy-sensitive device and media paths."""
 from __future__ import annotations
 
+from unittest.mock import AsyncMock
+
 import pytest
 from homeassistant.const import CONF_HOST, CONF_PORT
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.tesseract_vp.api import TesseractVPApi
 from custom_components.tesseract_vp.const import DOMAIN
 from custom_components.tesseract_vp.diagnostics import (
     async_get_config_entry_diagnostics,
 )
-from tests.test_home_assistant import _patch_api
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
 
 async def test_diagnostics_redact_host_and_media_file_paths(hass, monkeypatch):
     """Diagnostics omit the configured host and API-reported media paths."""
-    await _patch_api(monkeypatch)
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_events",
+        AsyncMock(
+            return_value={
+                "last": 1,
+                "state": {"source": "org.xbmc.kodi", "playing": "yes"},
+                "events": [],
+            }
+        ),
+    )
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_info",
+        AsyncMock(
+            return_value={
+                "input": {"width": 3840, "height": 2160},
+                "output": {"width": 3840, "height": 2160},
+            }
+        ),
+    )
+    monkeypatch.setattr(
+        TesseractVPApi, "get_hdmi", AsyncMock(return_value={"on": True})
+    )
+    monkeypatch.setattr(
+        TesseractVPApi, "get_health", AsyncMock(return_value={"problems": []})
+    )
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="Theater Tesseract",
