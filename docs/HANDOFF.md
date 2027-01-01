@@ -335,13 +335,20 @@ The user has approved broad feature expansion on `feature-validation`, not just 
 
 No Home Assistant configuration changes, PR, merge, tag, or release were made. `main` remains untouched.
 
+### Entity-category implementation
+
+- Primary playback/event sensors and Playing/Paused/Watching binary sensors remain uncategorized.
+- Number, Select, DTM recall Button, and HDMI input Switch entities use Configuration.
+- Input/output signal sensors, processing/delay telemetry, Black Floor Estimate, ALLM, DTM state, and Device Problem use Diagnostic.
+- Added HA entity-registry assertions to protect this organization. Dashboard sections remain user-managed; no dashboard/configuration edits are performed by the integration.
+
 ## 12. Home Assistant entity organization
 
-The user asked how to keep a larger entity set organized in the HA UI. Home Assistant does not provide arbitrary integration-defined named sections within a device page. The recommended native approach is:
+The user asked how to keep a larger entity set organized in the HA UI. The integration now applies native HA entity categories: playback/status remains uncategorized, user controls are Configuration, and technical telemetry/health is Diagnostic. Home Assistant does not provide arbitrary integration-defined named sections within a device page. The recommended native approach is:
 
 - Keep related entities attached to the same Tesseract VP device.
-- Use `EntityCategory.CONFIG` for user-adjustable configuration entities (Numbers, Selects, and configuration Switches/Buttons where appropriate). HA displays these in a separate Configuration section on the device page.
-- Use `EntityCategory.DIAGNOSTIC` for technical status and troubleshooting entities such as firmware/version, link details, low-level processing values, and detailed telemetry. HA displays these in a separate Diagnostic section.
+- Implemented `EntityCategory.CONFIG` for Number, Select, Button, and HDMI Switch controls. HA displays these in a separate Configuration section on the device page.
+- Implemented `EntityCategory.DIAGNOSTIC` for input/output signal sensors, picture/audio delay, tone-mapping telemetry, black-floor estimate, ALLM, DTM state, and device health. HA displays these in a separate Diagnostic section.
 - Leave primary user-facing playback/status entities uncategorized so they remain among the device's main entities.
 - Use short, clear entity names and translation keys with `has_entity_name = True`; preserve existing unique IDs/entity IDs.
 - Do not create synthetic HA Group entities just to visually sort controls. The Group integration combines entities into a new logical entity; it is not a UI folder system.

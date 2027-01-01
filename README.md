@@ -36,6 +36,10 @@ release-ready code.
 - Source-profile Select entities for Game, HDMI, Film, Video, and SDR. Options
   are populated from saved presets; current assignments are read from
   `/api/profiles` and changes are sent only on user selection.
+- HA device-page organization: primary playback entities remain uncategorized,
+  adjustable controls and the HDMI switch use Configuration, and technical
+  signal/processing/health telemetry uses Diagnostic. No dashboard is created
+  or modified automatically.
 - Binary sensors: playing, paused, watching, ALLM, dynamic tone mapping, and
   device health problems.
 - HDMI input switch using `GET /api/hdmi` and `POST /api/hdmi?on=1|0`.

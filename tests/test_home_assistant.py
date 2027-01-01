@@ -4,8 +4,9 @@ from __future__ import annotations
 from unittest.mock import AsyncMock
 
 import pytest
-from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.const import CONF_HOST, CONF_PORT, EntityCategory
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.tesseract_vp.api import TesseractVPConnectionError
@@ -173,6 +174,23 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     assert hass.states.get("sensor.theater_tesseract_source") is not None
     assert hass.states.get("binary_sensor.theater_tesseract_playing") is not None
     assert hass.states.get("switch.theater_tesseract_hdmi_input") is not None
+    entity_registry = er.async_get(hass)
+    assert (
+        entity_registry.async_get("sensor.theater_tesseract_source").entity_category
+        is None
+    )
+    assert (
+        entity_registry.async_get("sensor.theater_tesseract_input_resolution").entity_category
+        == EntityCategory.DIAGNOSTIC
+    )
+    assert (
+        entity_registry.async_get("switch.theater_tesseract_hdmi_input").entity_category
+        == EntityCategory.CONFIG
+    )
+    assert (
+        entity_registry.async_get("binary_sensor.theater_tesseract_allm").entity_category
+        == EntityCategory.DIAGNOSTIC
+    )
     assert (
         hass.states.get("sensor.theater_tesseract_input_resolution").state
         == "3840x2160"

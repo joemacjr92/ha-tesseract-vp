@@ -116,6 +116,7 @@ class TesseractVPSensor(TesseractVPEntity, SensorEntity):
 
 
 class TesseractSignalSensor(TesseractVPEntity, SensorEntity):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     """A sensor backed by the independently refreshed /api/info snapshot."""
 
     def __init__(
@@ -164,6 +165,7 @@ def _milliseconds(value: Any) -> float | None:
 
 
 class TesseractPictureDelaySensor(TesseractVPEntity, SensorEntity):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     """Current HDMI picture-path delay, as reported by /api/hdmi."""
 
     _attr_name = "Picture delay"
@@ -213,6 +215,7 @@ class TesseractPictureDelaySensor(TesseractVPEntity, SensorEntity):
 
 
 class TesseractAudioMatchSensor(TesseractVPEntity, SensorEntity):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     """Current Tesseract source audio-match delay from /api/match."""
 
     _attr_name = "Audio match delay"
@@ -244,6 +247,7 @@ class TesseractAudioMatchSensor(TesseractVPEntity, SensorEntity):
 
 
 class TesseractToneMappingPeakSensor(TesseractVPEntity, SensorEntity):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     """Current tone-mapping curve peak from /api/status."""
 
     _attr_name = "Tone mapping peak"
@@ -305,6 +309,7 @@ class TesseractBlackFloorSensor(TesseractVPEntity, SensorEntity):
 
 
 class TesseractSceneCutsSensor(TesseractVPEntity, SensorEntity):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     """Scene-cut count reported by the processing status endpoint."""
 
     _attr_name = "Scene cuts"
@@ -319,6 +324,7 @@ class TesseractSceneCutsSensor(TesseractVPEntity, SensorEntity):
 
 
 class TesseractBarsSensor(TesseractVPEntity, SensorEntity):
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     """Detected letterbox or pillarbox bar proportion."""
 
     _attr_native_unit_of_measurement = "%"

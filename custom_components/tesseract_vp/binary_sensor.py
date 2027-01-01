@@ -9,6 +9,7 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntityDescription,
 )
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -34,13 +35,18 @@ BINARY_SENSORS = (
         key="watching", name="Watching", state_key="watching", icon="mdi:movie-open"
     ),
     TesseractBinarySensorDescription(
-        key="allm", name="ALLM", state_key="allm", icon="mdi:gamepad-variant"
+        key="allm",
+        name="ALLM",
+        state_key="allm",
+        icon="mdi:gamepad-variant",
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     TesseractBinarySensorDescription(
         key="dtm",
         name="Dynamic tone mapping",
         state_key="dtm",
         icon="mdi:brightness-6",
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
 )
 
@@ -85,6 +91,7 @@ class TesseractVPProblemSensor(TesseractVPEntity, BinarySensorEntity):
 
     _attr_name = "Device problem"
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_entity_registry_enabled_default = True
 
     def __init__(self, coordinator, entry_id):
