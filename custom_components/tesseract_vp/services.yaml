@@ -1,0 +1,75 @@
+run_scene:
+  name: Run scene
+  description: Run a saved Tesseract VP one-tap scene.
+  fields:
+    device_id:
+      name: Tesseract VP device
+      required: true
+      selector:
+        device:
+          integration: tesseract_vp
+    name:
+      name: Scene name
+      required: true
+      selector:
+        text:
+load_preset:
+  name: Load preset
+  description: Load a complete saved Tesseract VP preset.
+  fields:
+    device_id:
+      name: Tesseract VP device
+      required: true
+      selector:
+        device:
+          integration: tesseract_vp
+    name:
+      name: Preset name
+      required: true
+      selector:
+        text:
+load_dtm_preset:
+  name: Load DTM preset
+  description: Load one of the three tone-mapping-only preset slots.
+  fields:
+    device_id:
+      name: Tesseract VP device
+      required: true
+      selector:
+        device:
+          integration: tesseract_vp
+    slot:
+      name: DTM preset slot
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 3
+          mode: box
+set_profile:
+  name: Set source profile
+  description: Assign a saved preset to a Tesseract VP source kind.
+  fields:
+    device_id:
+      name: Tesseract VP device
+      required: true
+      selector:
+        device:
+          integration: tesseract_vp
+    kind:
+      name: Source kind
+      required: true
+      selector:
+        select:
+          options:
+            - game
+            - hdmi
+            - film
+            - video
+            - sdr
+    preset:
+      name: Preset name
+      description: Leave empty to clear the source profile.
+      required: true
+      selector:
+        text:
