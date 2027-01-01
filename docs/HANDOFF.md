@@ -340,14 +340,14 @@ No Home Assistant configuration changes, PR, merge, tag, or release were made. `
 ### Entity-category implementation
 
 - Primary playback/event sensors and Playing/Paused/Watching binary sensors remain uncategorized.
-- Number, Select, DTM recall Button, and HDMI input Switch entities use Configuration.
+- Persistent Number controls and configuration Select controls use Configuration. Navigation, DTM preset recall, and scene execution buttons, the HDMI video-layer switch, and the action-only Load Preset selector are uncategorized operational entities.
 - Input/output signal sensors, processing/delay telemetry, Black Floor Estimate, ALLM, DTM state, and Device Problem use Diagnostic.
 - Added HA entity-registry assertions to protect this organization. Dashboard sections remain user-managed; no dashboard/configuration edits are performed by the integration.
 
 The user asked how to keep a larger entity set organized in the HA UI. The integration now applies native HA entity categories: playback/status remains uncategorized, user controls are Configuration, and technical telemetry/health is Diagnostic. Home Assistant does not provide arbitrary integration-defined named sections within a device page. The recommended native approach is:
 
 - Keep related entities attached to the same Tesseract VP device.
-- Implemented `EntityCategory.CONFIG` for Number, Select, Button, and HDMI Switch controls. HA displays these in a separate Configuration section on the device page.
+- Implemented `EntityCategory.CONFIG` for persistent Number controls and configuration Select controls. Routine operational actions are uncategorized so they remain with the device's primary entities.
 - Implemented `EntityCategory.DIAGNOSTIC` for input/output signal sensors, picture/audio delay, tone-mapping telemetry, black-floor estimate, ALLM, DTM state, and device health. HA displays these in a separate Diagnostic section.
 - Leave primary user-facing playback/status entities uncategorized so they remain among the device's main entities.
 - Use short, clear entity names and translation keys with `has_entity_name = True`; preserve existing unique IDs/entity IDs.
@@ -588,7 +588,7 @@ Ported the missing established UC controls into the HA integration on `feature-v
 - Added all 18 UC picture adjustment Number sliders. Their ranges, steps, API parameter names, scale, offset, and precision match the UC specifications. Current values and live limits are read from `/api/status`; a missing or malformed individual limit falls back to the UC-defined range. Each user write updates only its parameter and refreshes status.
 - Added OSD and Up/Down/Left/Right/Select/Back buttons. OSD toggling first calls `GET /api/status?lite=1`, requires an explicit 0/1 visibility value, then calls `POST /api/osd?show=1|0`. Navigation uses documented Android key codes through `POST /api/key?code=`.
 - Compared UC signal parser fields with HA sensors. HA already exposes the useful input/output scalar fields, including decoder, FEL, processing, VIC, TMDS clock, trim, PQ sink and output mapping. No duplicate signal entities were added.
-- No live Cube API writes or button presses were performed during implementation. All new controls are categorized as Configuration.
+- No live Cube API writes or button presses were performed during implementation. Persistent settings use Configuration; operational action buttons are uncategorized.
 
 
 ## 18. Superseded: Home Assistant entity usefulness review — 2027-01-01
@@ -694,14 +694,14 @@ The task is to organize entities by **functional naming prefixes** and review en
 - **Profiles**, **Presets**, and **Scenes**: related profile assignment, preset loading, and saved-scene actions.
 - **Projector**: PJLink diagnostics.
 - **Device Health**: health problem sensor.
-- The HDMI input switch remains a Configuration control and is distinct from read-only Input signal diagnostics.
+- The HDMI input switch is an uncategorized operational control and remains distinct from read-only Input signal diagnostics.
 
 ### Home Assistant presentation behavior
 
 Home Assistant Device pages still separate entities by platform and entity category. Functional prefixes make names consistent and sortable within those sections; they do not create custom folders or merge entities across platform/category boundaries. Keep categories semantically accurate:
 - Input/output signal sensors remain Diagnostic.
 - Playback/session sensors remain uncategorized.
-- Controls remain Configuration.
+- Persistent settings remain Configuration; routine operational actions are uncategorized.
 - Technical DTM, timing, PJLink, EDID, and health telemetry remain Diagnostic.
 
 Do not change categories merely to force a visual grouping if that would misrepresent the entity's purpose. Do not create dashboards.
@@ -733,3 +733,21 @@ The functional name changes and corresponding Home Assistant test updates have b
 - New API endpoints/entities.
 - Device-state writes, HDMI switching, PJLink commands, CEC scans/controls, webhook registration/testing/removal, calibration/LUT actions, or firmware changes without explicit approval.
 - PRs, merges, tags, releases, publication, or main-branch changes without explicit approval.
+
+
+## 20. Home Assistant entity-category refinement — 2027-01-01
+
+The user approved a semantic correction to entity categories. This changes presentation only; it does not alter entity IDs, unique IDs, API behavior, polling, or device state.
+
+Moved these operational entities out of Configuration (category is now unset):
+- Navigation OSD and Up/Down/Left/Right/Select/Back buttons.
+- DTM preset recall buttons (all three slots).
+- Saved-scene execution buttons.
+- HDMI video-layer switch.
+- Action-only Load Preset selector.
+
+Persistent configuration controls remain in Configuration:
+- Number controls for global tone-mapping parameters and picture adjustments.
+- Select controls for source-profile assignment, output configuration, and aspect-ratio override.
+
+Diagnostic sensors remain Diagnostic. Playback/session entities remain uncategorized. Tests now assert the category for the moved controls and continue to assert Configuration for actual settings. No entities were removed or disabled, no unique IDs changed, and no live device actions were performed.
