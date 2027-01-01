@@ -328,8 +328,9 @@ async def test_output_select_does_not_optimistically_change_on_write_error(
     hass, monkeypatch
 ):
     """A failed write leaves the selected state at the last device readback."""
-    from custom_components.tesseract_vp.api import TesseractVPApi, TesseractVPError
     from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.tesseract_vp.api import TesseractVPApi, TesseractVPError
 
     await _patch_api(monkeypatch)
     monkeypatch.setattr(
