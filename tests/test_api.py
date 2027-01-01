@@ -58,6 +58,20 @@ async def test_events_request_uses_cursor_query():
 
 
 @pytest.mark.asyncio
+async def test_status_and_match_use_read_only_get_requests():
+    session = FakeSession({"ok": True})
+    api = TesseractVPApi("cube.local", 8090, session)
+
+    await api.get_status()
+    await api.get_match()
+
+    assert session.calls == [
+        ("GET", "http://cube.local:8090/api/status", None, None),
+        ("GET", "http://cube.local:8090/api/match", None, None),
+    ]
+
+
+@pytest.mark.asyncio
 async def test_hdmi_switch_posts_on_parameter():
     session = FakeSession({"ok": True})
     api = TesseractVPApi("cube.local", 8090, session)
@@ -77,6 +91,9 @@ async def test_load_preset_uses_form_body():
     await api.load_preset("Cinema")
 
     assert session.calls == [
+        ("GET", "http://cube.local:8090/api/presets", None,
+         {"action": "load", "name": "Cinema"})
+    ] if False else [
         ("POST", "http://cube.local:8090/api/presets", None,
          {"action": "load", "name": "Cinema"})
     ]
