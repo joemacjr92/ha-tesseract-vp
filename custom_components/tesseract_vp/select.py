@@ -15,11 +15,11 @@ from .entity import TesseractVPEntity
 
 NO_PRESET = "No preset"
 PROFILE_KINDS = (
-    ("game", "Game Profile"),
-    ("hdmi", "HDMI Profile"),
-    ("film", "Film Profile"),
-    ("video", "Video Profile"),
-    ("sdr", "SDR Profile"),
+    ("game", "Profiles Game Profile"),
+    ("hdmi", "Profiles HDMI Profile"),
+    ("film", "Profiles Film Profile"),
+    ("video", "Profiles Video Profile"),
+    ("sdr", "Profiles SDR Profile"),
 )
 
 # Only options explicitly defined by the installed API reference are exposed.
@@ -197,7 +197,7 @@ class TesseractLoadPresetSelect(TesseractVPEntity, SelectEntity):
 
     def __init__(self, coordinator, entry_id) -> None:
         super().__init__(coordinator, entry_id, "load_preset")
-        self._attr_name = "Load Preset"
+        self._attr_name = "Presets Load Preset"
 
     @property
     def options(self) -> list[str]:
@@ -247,7 +247,7 @@ class TesseractAspectRatioSelect(TesseractVPEntity, SelectEntity):
 
     def __init__(self, coordinator, entry_id):
         super().__init__(coordinator, entry_id, "aspect_ratio_override")
-        self._attr_name = "Aspect Ratio Override"
+        self._attr_name = "Picture Aspect Ratio Override"
 
     @property
     def options(self):
