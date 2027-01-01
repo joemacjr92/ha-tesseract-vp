@@ -60,11 +60,10 @@ tip still needs a completed Actions run. HACS compliance is intentionally deferr
 - `out_gamut` and `low_latency` are not exposed yet: the current status
   snapshot supplies numeric ranges but the API reference does not define the
   meaning of each enum value, so the integration does not guess labels.
-- Preset and scene actions: an action-only Load Preset selector and one button per
-  saved scene. The selector deliberately has no current selection because the
-  API does not provide reliable active-preset readback. Reload the integration
-  after editing the Cube's saved scene list to rebuild the scene buttons.
-- HA device-page organization: Playback, Input, Output, Tone Mapping, Tone Mapping Adjustment, Synchronization, Navigation, Profiles, Presets, Scenes, Projector, and Device Health prefixes organize related names. Persistent settings use Configuration; technical signal/processing/health telemetry uses Diagnostic. Routine operational actions (Navigation, DTM preset recall, scene execution), the HDMI video-layer switch, and the action-only Load Preset selector are uncategorized. No dashboard is created or modified automatically.
+- Preset and scene actions: one button per saved scene. Complete saved presets
+  remain available through the `tesseract_vp.load_preset` service; no standalone
+  selector is created because the API cannot report which complete preset is active.
+- HA device-page organization: Playback, Input, Output, Tone Mapping, Tone Mapping Adjustment, Synchronization, Navigation, Profiles, Presets, Scenes, Projector, and Device Health prefixes organize related names. Persistent settings use Configuration; technical signal/processing/health telemetry uses Diagnostic. Routine operational actions (Navigation, DTM preset recall, scene execution) and the HDMI video-layer switch are uncategorized. No dashboard is created or modified automatically.
 - Binary sensors: playing, paused, watching, ALLM, dynamic tone mapping, DTM
   Held, and device health problems.
 - HDMI input switch using `GET /api/hdmi` and `POST /api/hdmi?on=1|0`.
@@ -89,7 +88,7 @@ tip still needs a completed Actions run. HACS compliance is intentionally deferr
 ## Entity inventory
 
 Per configured device, the current implementation creates 41 sensors, 7 binary
-sensors, 1 HDMI input switch, 24 Number controls, 10 Select entities, 3 DTM
+sensors, 1 HDMI input switch, 24 Number controls, 9 Select entities, 3 DTM
 recall buttons, and one additional button for each saved scene. DTM button
 friendly names use the API's saved slot names while entity IDs remain stable
 and slot-based. Output Selects expose only API-documented choices and refresh
@@ -177,7 +176,7 @@ Entity names use functional prefixes so related items are easier to find on the 
 - **Tone Mapping Adjustment** — the 18 picture-adjustment sliders, clearly distinguished from the global tone-mapping controls.
 - **Synchronization** — picture delay, audio match delay, and HDMI lookahead.
 - **Navigation** — OSD and directional/selection/back buttons.
-- **Profiles**, **Presets**, and **Scenes** — their related assignment and recall actions.
+- **Profiles** and **Scenes** — source-profile assignment and saved-scene actions. Complete preset recall is service-only.
 - **Projector**, **Output**, and **Device Health** — PJLink, EDID, and device-health diagnostics.
 
 Home Assistant still separates entities by platform and entity category (Configuration, Diagnostic, or uncategorized). Functional prefixes provide consistent naming within those sections; they do not create custom Device-page folders. Input/output signal sensors remain Diagnostic, playback/session sensors and routine operational actions remain uncategorized, and persistent settings retain Configuration. No dashboard is included or prescribed.
