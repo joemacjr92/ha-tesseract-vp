@@ -4,12 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from homeassistant.components.sensor import SensorEntity, SensorEntityDescription
-from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import TesseractVPConfigEntry
-from .const import EVENT_STATE_KEYS
 from .entity import TesseractVPEntity
 
 
@@ -25,8 +23,8 @@ SENSORS = (
     TesseractSensorDescription(key="hdr_format", name="HDR format", state_key="hdr", icon="mdi:hdr"),
     TesseractSensorDescription(key="output_mode", name="Output mode", state_key="output", icon="mdi:video"),
     TesseractSensorDescription(key="aspect_ratio", name="Aspect ratio", state_key="aspect", icon="mdi:aspect-ratio"),
-    TesseractSensorDescription(key="source_resolution", name="Source resolution", state_key="resolution", icon="mdi:monitor"),
-    TesseractSensorDescription(key="frame_rate", name="Frame rate", state_key="frame_rate", icon="mdi:film"),
+    TesseractSensorDescription(key="source_resolution", name="Source resolution", state_key="res", icon="mdi:monitor"),
+    TesseractSensorDescription(key="frame_rate", name="Frame rate", state_key="fps", icon="mdi:film"),
 )
 
 
