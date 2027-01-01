@@ -42,7 +42,10 @@ def _api(events: list[dict], *, info_error: Exception | None = None):
         get_info=get_info,
         get_hdmi=AsyncMock(return_value={"on": True, "lag_us": 151586}),
         get_status=AsyncMock(
-            return_value={"hdmi_delay": {"us": 149773, "state": "held"}, "curve_peak": 151}
+            return_value={
+                "hdmi_delay": {"us": 149773, "state": "held"},
+                "curve_peak": 151,
+            }
         ),
         get_match=AsyncMock(
             return_value={"path": "hdmi", "rate": "24", "sound": "eac3", "ms": 0}
@@ -58,7 +61,10 @@ def _api(events: list[dict], *, info_error: Exception | None = None):
             return_value={"kind": "film", "map": {"film": "Cinema"}}
         ),
         get_scenes=AsyncMock(
-            return_value={"saved": True, "scenes": [{"name": "Movie night", "steps": []}]}
+            return_value={
+                "saved": True,
+                "scenes": [{"name": "Movie night", "steps": []}],
+            }
         ),
     )
 
