@@ -93,9 +93,9 @@ sensors, 1 HDMI input switch, 24 Number controls, 10 Select entities, 3 DTM
 recall buttons, and one additional button for each saved scene. DTM button
 friendly names use the API's saved slot names while entity IDs remain stable
 and slot-based. Output Selects expose only API-documented choices and refresh
-the device status after writes. Primary playback entities remain uncategorized;
-controls use Home Assistant's Configuration category; technical telemetry and
-health use Diagnostic.
+the device status after writes. Primary playback entities and routine operational
+actions remain uncategorized; persistent settings use Home Assistant's
+Configuration category; technical telemetry and health use Diagnostic.
 
 ## Install for development
 
