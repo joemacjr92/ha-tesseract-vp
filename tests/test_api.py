@@ -39,8 +39,8 @@ class FakeSession:
         self.payload = payload
         self.calls = []
 
-    def request(self, method, url, *, params, timeout):
-        self.calls.append((method, url, params))
+    def request(self, method, url, *, params, data, timeout):
+        self.calls.append((method, url, params, data))
         return FakeResponse(self.payload)
 
 
@@ -53,7 +53,7 @@ async def test_events_request_uses_cursor_query():
 
     assert result["last"] == 18
     assert session.calls == [
-        ("GET", "http://192.0.2.10:8090/api/events", {"since": 17})
+        ("GET", "http://192.0.2.10:8090/api/events", {"since": 17}, None)
     ]
 
 
@@ -65,7 +65,7 @@ async def test_hdmi_switch_posts_on_parameter():
     await api.set_hdmi(False)
 
     assert session.calls == [
-        ("POST", "http://cube.local:8090/api/hdmi", {"on": "0"})
+        ("POST", "http://cube.local:8090/api/hdmi", {"on": "0"}, None)
     ]
 
 
