@@ -57,7 +57,11 @@ class TesseractDtmPresetButton(TesseractVPEntity, ButtonEntity):
         super().__init__(coordinator, entry_id, f"recall_dtm_preset_{slot}")
         self._slot = slot
         self._attr_name = f"Recall DTM Preset {slot}"
-        self._attr_suggested_object_id = f"recall_dtm_preset_{slot}"
+
+    @property
+    def suggested_object_id(self) -> str:
+        """Keep the entity ID slot-based while the display name is dynamic."""
+        return f"recall_dtm_preset_{self._slot}"
 
     def _preset_name(self) -> str | None:
         """Return this slot's saved name from the latest API snapshot."""
