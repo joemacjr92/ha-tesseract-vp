@@ -33,6 +33,7 @@ release-ready code.
   from device status and written only when a user changes a control; DTM slot
   names are discovered from `/api/dtm-presets`.
 - Diagnostic Black Floor Estimate sensor from `/api/status.black_floor`.
+- The device-reported default for HDR Target Nits may be `0` when the HDR target is inactive; the API identifies `target_nits_hdr` as the active peak key while HDR10 goes out and `target_nits` otherwise. This mode-dependent interpretation still needs read-only confirmation across output modes. Zero is not offered as a writable Number value.
 - Source-profile Select entities for Game, HDMI, Film, Video, and SDR. Options
   are populated from saved presets; current assignments are read from
   `/api/profiles` and changes are sent only on user selection.

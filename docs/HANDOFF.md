@@ -2,9 +2,9 @@
 
 **Repository:** joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
-**Current phase:** Monitoring implementation live-verified; first native controls, DTM recall, source-profile selectors, and expanded telemetry implemented on `feature-validation`. New write controls are mocked-tested only; live write validation remains approval-gated.  
-**Current branch HEAD before this handoff update:** `c1fd3604ec9b5b3a384e4b8a92ceaeb319a2f46e`  
-**Latest successful CI run:** [Run #107 — 53188521486](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53188521486)
+**Current phase:** First three feature batches implemented and CI-validated on `feature-validation`; installation is the assumed starting point for the next phase. New controls have not been live-write-tested.  
+**Current branch HEAD before this documentation update:** `1f6ee961ef489357a38d0a591e7303ab056d487b`  
+**Latest successful CI run:** [Run #108 — 53188817848](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53188817848)
 
 - [Working branch](https://github.com/joemacjr92/ha-tesseract-vp/tree/feature-validation)
 - [Handoff document](https://github.com/joemacjr92/ha-tesseract-vp/blob/feature-validation/docs/HANDOFF.md)
@@ -146,7 +146,7 @@ Do not investigate or modify this behavior unless the user brings it back into s
 
 ## 5. Automated validation
 
-The current branch head before this handoff update is `611aabdea620dc391197a9ec81040d4d5575a123`. GitHub Actions run [#92](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53181741427) completed successfully. Ruff, pytest, and JSON validation all passed on the latest commit.
+The current branch head before this handoff update is `611aabdea620dc391197a9ec81040d4d5575a123`. GitHub Actions run [#108](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53188817848) completed successfully on the implementation commit. Ruff, pytest, and JSON validation all passed.
 
 The validation workflow currently runs:
 - Ruff lint.
@@ -222,63 +222,40 @@ This is a proposed plan, not authorization to implement every item. Confirm the 
 
 ## 8. Expanded feature direction — user-approved scope
 
-The user has authorized a broader feature audit and phased expansion of the native Home Assistant integration. The requested initial controls are:
+The user authorized broad, phased expansion of the native Home Assistant integration. Three implementation batches are complete on `feature-validation`: target-nits/DTM recall, source-profile Selects, and additional tone-mapping/processing controls plus Black Floor Estimate. The current entity inventory is recorded in Section 3.
 
-- **DTM Preset** selection.
-- **SDR Target Nits** — API parameter candidate: `target_nits`.
-- **HDR Target Nits** — API parameter candidate: `target_nits_hdr`.
+### HDR target zero — interpretation to validate
 
-The user explicitly clarified the names SDR Target Nits and HDR Target Nits and wants the integration expanded beyond these three items. Implement in cohesive batches after verifying each API contract. Preserve all existing entity IDs.
+The actual device status previously showed `defaults.target_nits_hdr = 0`, while the reported minimum for `target_nits_hdr` was 20. The API reference explains that `peak.key` identifies which target is currently active: `target_nits_hdr` while HDR10 goes out, otherwise `target_nits`. The output-mode documentation distinguishes SDR output, HDR10 output, HDR passthrough, and the special SDR-gamma/JVC mode.
 
-### Verified current implementation facts
+The user's working interpretation is that a zero HDR target may simply be an inactive/default sentinel when HDR output is off or HDR is tone-mapped to SDR, because no HDR output peak is then in use. This is plausible and fits the mode-dependent active-key description, but is not yet confirmed across modes. Keep the current Number entity's minimum and readback behavior unchanged until read-only status snapshots establish the meaning. Do not expose zero as a writable value or relabel it as Auto without evidence.
 
-- The integration already exposes `tesseract_vp.load_dtm_preset`, slots 1–3, using `GET /api/preset?dtm=N`.
-- There is no HA Select, Number, or Button platform yet.
-- The coordinator already polls `/api/status` every 30 seconds and retains the returned status mapping, including the observed `params` and `peak` structures.
-- Tone mapping peak is existing read-only telemetry. It must remain distinct from configured SDR/HDR target-nits controls.
-- The current integration has 32 sensors, 6 binary sensors, 1 switch, and 4 services.
-- The separate Unfolded Circle Tesseract integration is useful corroborating reference material for the DTM slot names and loading behavior, but is not the authority for the native integration's API contract.
+### Recommended next implementation batch: output configuration
 
-### API evidence and outstanding verification
+The dated installed API reference explicitly documents these `POST /api/params` keys:
 
-- The upstream Tesseract VP control-page simulator shows `target_nits` and `target_nits_hdr` in `/api/status` parameters and models updates through `POST /api/params` using form-encoded values.
-- The simulator is not a substitute for the installed firmware's API documentation. Its sample range and HDR zero/inheritance behavior must not be hard-coded until verified.
-- The upstream UC integration uses `GET /api/dtm-presets` with a `slots` list containing slot numbers and names, and recalls a slot through `GET /api/preset?dtm=N`. This supports the candidate design, but confirm the endpoint and response on the installed Tesseract version.
-- Do not claim the active DTM slot is known unless the device API explicitly reports it. If no active-slot readback exists, design the HA control as an action/recall control with honest state semantics rather than a Select that falsely implies synchronized active state.
-- Before implementing target-nits controls, verify the parameter keys, form/body encoding, response behavior, accepted bounds, numeric precision, persistence, readback behavior, and whether HDR value 0 means inherit/automatic.
+- `out_hdr`: 0 SDR, 1 HDR10, 2 HDR passthrough, 3 SDR-gamma picture with HDR films flagged HDR10 (the JVC separate-HDR-mode use case).
+- `out_rate`: 0 app default, 1 match the film.
+- `hdmi_range`: 0 Auto (follow source AVI flag), 1 Limited, 2 Full.
+- `low_latency`: documented setting; verify its exact current type, options, and bounds from the device's `/api/status.params/limits/defaults` before choosing a Home Assistant entity type.
+- `out_gamut`: documented setting; verify its exact enum values and bounds from the device before exposing it.
 
-### Broad capability inventory
+These are the strongest next candidates because they are explicit API settings with clear read/write pathways. Before implementation, inspect current code and read-only device responses for exact value types, limits, defaults, and readback. Prefer Select entities for enumerated settings and a Switch only if the API confirms a true boolean. Use device readback after a change; never rely on optimistic state. Preserve existing entity IDs and categories. Do not modify the deferred HDMI input switch.
 
-The following is a candidate inventory based on the current integration and upstream Tesseract VP feature description. It is not a claim that every item has a supported public API endpoint.
+### Following batches
 
-| Area | Existing coverage | Candidates for expansion |
-|---|---|---|
-| Playback and source | Event-backed source, playing, paused, watching, HDR, output mode, aspect, resolution, frame rate, ALLM, DTM | Additional source/application and playback state only if event/API exposes useful stable values |
-| Tone mapping | DTM on/off, curve peak, selected scene/bar telemetry | DTM preset recall; SDR/HDR target nits; brightness, punch, highlights, highlight colour, shadows, depth, white-hot, clip guard, scene brightness, adaptation speed, auto black floor |
-| Input/output signal | Input/output resolution, rate, codec/decoder/FEL, colour/gamut, format, VIC, TMDS, trim, PQ sink, mapping | More complete HDMI/EDID and signal negotiation status where available |
-| Output configuration | Read-only output telemetry | Colour format, bit depth, resolution, refresh policy, colour space, range, SDR/HDR output mode; only expose controls with safe readback and known valid options |
-| Processing | Current DTM/ALLM flags and HDMI delay telemetry | Low-latency mode, look-ahead/processing switches, upscaling/downscaling and chroma options |
-| Aspect, masking, geometry | Aspect ratio telemetry | Fit/fill, top/bottom fit, scope zoom, anamorphic modes, edge masking and bar detection controls |
-| Audio and HDMI timing | Picture delay, audio-match delay, HDMI/HDCP telemetry | Additional audio status and HDMI link diagnostics; keep receiver/HTP-1 control out of scope |
-| Device and diagnostics | Device problem sensor, API info and diagnostics snapshot | Firmware/software version, uptime, update state, API capability/version information and structured health details |
-| Calibration | No native calibration controls | Calibration/LUT status and safe operations only after separate API and workflow review; never start or upload calibration jobs implicitly |
+1. **Output controls:** implement the documented settings above after validating exact device values, then add API tests, coordinator/readback tests, HA entity tests, unavailable/error/recovery cases, translations, and README documentation.
+2. **Picture diagnostics:** inspect the read-only `GET /api/picture` response for stable clipping/crush/level data. If useful and lightweight, add a compact diagnostic sensor with related details as attributes rather than many low-value entities.
+3. **HDMI/EDID diagnostics:** assess `GET /api/edid` and existing `/api/hdmi` data for useful receiver/sink negotiation details. Avoid polling large or high-cost visual endpoints such as scopes, wave histograms, frames, or thumbnails on a routine coordinator interval.
+4. **Quality and release hardening:** add Hassfest and HACS validation to CI where practical; complete service lifecycle/error tests; review entity metadata and documentation. The HDMI input switch behavior remains explicitly deferred.
 
-### Recommended implementation sequence
+### Work and safety constraints
 
-1. **API contract verification and inventory freeze.** Obtain the installed firmware's `API.md` and read-only responses for `/api/status`, `/api/dtm-presets`, and any relevant capability/config endpoints. Compare with the upstream release documentation and current integration code.
-2. **Tone-mapping controls.** Implement DTM preset recall, SDR Target Nits, and HDR Target Nits. Keep measured curve peak telemetry separate. Use HA Select/Number/Button entities according to truthful API state semantics.
-3. **Remaining tone-mapping controls.** Add the useful live-adjustment controls in a coherent batch, with correct ranges/options, optimistic-state avoidance, readback, and robust error handling.
-4. **Output and processing controls.** Add only settings with documented API support, stable readback, and safe valid options. Do not modify the HDMI switch behavior; its investigation remains deferred.
-5. **Telemetry and diagnostics expansion.** Add useful status sensors, prefer attributes for tightly related low-value detail, and avoid one entity per raw API field.
-6. **Aspect/masking and advanced features.** Evaluate after the core controls and output/processing layers are stable. Calibration/LUT and firmware-update actions require separate risk review.
-7. **Validation and documentation.** Add API unit tests, HA entity lifecycle tests, error/recovery tests, Hassfest/HACS checks where practical, update README and this handoff, and distinguish CI results from live HA/device verification.
-
-The user has asked to pick up the pace. Work in related batches and avoid unnecessary approval pauses for routine, low-risk implementation within this approved scope. However:
-- Do not guess API schemas or write semantics.
-- Do not run live write operations or change device settings without explicit approval.
-- Do not perform calibration, firmware update, webhook replacement, or similarly consequential actions without separate explicit approval.
-- No PR, merge, tag, release, publication, or changes to `main` without separate explicit approval.
-
+- Use `docs/API-nightly-20261229.md` as the installed API contract and inspect current code before assuming a field or method exists.
+- Read-only device queries are permitted; no setting/profile writes or other live changes without explicit user approval.
+- No calibration/LUT, firmware, webhook replacement, power/sleep, or similarly consequential operations without separate approval.
+- Keep work on `feature-validation`. No PR, merge, tag, release, publication, or edits to `main` without explicit approval.
+- The next session should assume the updated integration installed and loaded successfully unless the user reports a problem. Do not make installation troubleshooting the default next task.
 ## 9. Explicitly out of scope / do not change
 
 - HTP-1 integration, HTP-1 automation, or receiver lip-sync behavior.
@@ -341,13 +318,13 @@ Three feature batches have now been implemented on `feature-validation`:
 2. **Source profiles:** five Select entities for Game, HDMI, Film, Video, and SDR mappings, with saved-preset options and device readback.
 3. **Additional processing controls and telemetry:** Tone Mapping Clip Nits, Tone Mapping Punch, Lookahead Frames, HDMI Lookahead Frames, and a diagnostic Black Floor Estimate sensor.
 
-The existing measured Tone Mapping Peak sensor remains separate from configured target values. Controls use the documented form-encoded API writes and read-only endpoints for state. The device's HDR target default is reported as zero while its limits start at 20; the API does not define zero's meaning. The integration exposes the device default/limits as attributes and does not present zero as an automatic/inherit option.
+The existing measured Tone Mapping Peak sensor remains separate from configured target values. Controls use the documented form-encoded API writes and read-only endpoints for state. The device's HDR target default is reported as zero while its limits start at 20. The API says `target_nits_hdr` is the active peak key while HDR10 goes out and `target_nits` otherwise. The user's working interpretation is that zero may indicate the HDR target is inactive in SDR output/tone-map-to-SDR modes; this remains to be checked with read-only snapshots across output modes. The integration continues to expose the reported default/limits as attributes and does not offer zero as a writable value.
 
 Home Assistant organization is implemented with Configuration, Diagnostic, and uncategorized primary entities. The README and Section 12 document the approach and suggested user-managed dashboard sections.
 
 CI run #107 passed all three jobs: Ruff, pytest, and JSON validation. These are automated/mocked tests, not live tests of the new controls. No live setting/profile writes were performed. Hassfest and HACS validation are not currently included in the workflow.
 
-Next step: install the updated `feature-validation` branch in the user's HA instance and verify entity creation, read-only state, and categories. Keep live write testing approval-gated. Do not modify dashboards or HA configuration automatically.
+Working assumption for the next phase: the updated `feature-validation` branch installs and loads successfully, with its new entities and categories visible. Treat that as the starting point unless the user reports an installation issue. Next, audit mode-dependent output settings read-only, then implement the documented output-configuration batch. Live setting writes remain approval-gated; do not modify dashboards or HA configuration automatically.
 
 No Home Assistant configuration changes, PR, merge, tag, or release were made. `main` remains untouched.
 
