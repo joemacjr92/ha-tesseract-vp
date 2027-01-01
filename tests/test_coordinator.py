@@ -40,7 +40,13 @@ def _api(events: list[dict], *, info_error: Exception | None = None):
     return SimpleNamespace(
         get_events=AsyncMock(side_effect=events),
         get_info=get_info,
-        get_hdmi=AsyncMock(return_value={"on": True}),
+        get_hdmi=AsyncMock(return_value={"on": True, "lag_us": 151586}),
+        get_status=AsyncMock(
+            return_value={"hdmi_delay": {"us": 149773}, "curve_peak": 151}
+        ),
+        get_match=AsyncMock(
+            return_value={"path": "hdmi", "rate": "24", "sound": "eac3", "ms": 0}
+        ),
         get_health=AsyncMock(return_value={"problems": []}),
     )
 
@@ -98,4 +104,22 @@ async def test_supplementary_endpoint_failure_keeps_event_state_available(
     assert data["state"]["playing"] == "yes"
     assert data["signal"] is None
     assert data["hdmi"]["on"] is True
+    assert data["status"]["curve_peak"] == 151
+    assert data["match"]["ms"] == 0
     assert data["health"]["problems"] == []
+
+
+async def test_status_and_match_are_refreshed_as_read_only_snapshots(
+    hass: HomeAssistant,
+):
+    """Status and match data are loaded without invoking any write endpoint."""
+    api = _api([_batch(1, [])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    data = await coordinator._async_update_data()
+
+    assert data["hdmi"]["lag_us"] == 151586
+    assert data["status"]["hdmi_delay"]["us"] == 149773
+    assert data["match"]["path"] == "hdmi"
+    api.get_status.assert_awaited_once()
+    api.get_match.assert_awaited_once()
