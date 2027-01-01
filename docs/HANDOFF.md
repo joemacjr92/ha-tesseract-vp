@@ -304,7 +304,7 @@ Implemented on `feature-validation`:
 - Added periodic DTM slot-name refresh, API tests, coordinator coverage, and HA entity/action tests.
 - Kept the measured Tone Mapping Peak sensor unchanged and separate from configured target values.
 
-Validation status: awaiting CI for this commit. No live device writes or live HA validation were performed. Next: review CI, then continue with additional documented tone-mapping parameters using the installed API's exact parameter names and device-reported limits/defaults; expand useful processing/output telemetry after that. Do not add undocumented write controls.
+CI run #96 passed Ruff and JSON validation but exposed one missing mock for the newly polled `/api/dtm-presets` endpoint in the diagnostics lifecycle test. That fixture has now been updated; the corrected CI run is pending. No live device writes or live HA validation were performed. Next: review CI, then continue with additional documented tone-mapping parameters using the installed API's exact parameter names and device-reported limits/defaults; expand useful processing/output telemetry after that. Do not add undocumented write controls.
 
 ## 11. Current status summary
 

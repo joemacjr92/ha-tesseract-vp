@@ -55,6 +55,11 @@ async def test_diagnostics_redact_host_and_media_file_paths(hass, monkeypatch):
     monkeypatch.setattr(
         TesseractVPApi, "get_health", AsyncMock(return_value={"problems": []})
     )
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_dtm_presets",
+        AsyncMock(return_value={"slots": []}),
+    )
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="Theater Tesseract",
