@@ -17,13 +17,21 @@ release-ready code.
 - Playback sensors: source, HDR format, output mode, aspect ratio, source
   resolution, and frame rate.
 - Input/output signal sensors parsed from `/api/info`: input resolution,
-  frame rate, codec, HDR format, colour and gamut; output mode, format, signal,
-  colour and gamut.
+  frame rate, codec, decoder, FEL, processing, HDR format, colour and gamut;
+  output mode, format, signal, colour, gamut, refresh rate, VIC, TMDS clock,
+  trim, PQ sink and output mapping.
+- Picture delay from `/api/hdmi` (`lag_us`, converted to milliseconds), with
+  target delay, buffering/look-ahead, timing/lock, lip-sync, input format and
+  HDCP telemetry as attributes.
+- Audio match delay from read-only `/api/match`, with source path, frame rate,
+  sound format, measured/fallback status and allowed range as attributes.
+- Selected processing sensors from `/api/status`: tone-mapping peak, scene
+  cuts, and detected vertical/horizontal bar percentages.
 - Binary sensors: playing, paused, watching, ALLM, dynamic tone mapping, and
   device health problems.
 - HDMI input switch using `GET /api/hdmi` and `POST /api/hdmi?on=1|0`.
-- Slower refresh of `/api/info` (30 s), `/api/hdmi` (15 s), and
-  `/api/health` (60 s).
+- Slower refresh of `/api/info` (30 s), `/api/hdmi` (15 s),
+  `/api/status` (30 s), `/api/match` (30 s), and `/api/health` (60 s).
 - Automation services: run a named scene, load a saved preset, load a DTM preset,
   and assign a preset to a source profile.
 - No writes to Tesseract webhooks, rules, profiles, scenes, or settings during
@@ -52,9 +60,11 @@ The API's `POST /api/webhooks` replaces the entire configured URL list. This
 integration deliberately does not call it, preserving existing webhook
 destinations.
 
-Supplementary `/api/info`, `/api/hdmi`, and `/api/health` refreshes are
-deliberately independent of the playback event poll. A failure in one of these
-endpoints does not take the event-backed playback entities offline.
+Supplementary `/api/info`, `/api/hdmi`, `/api/status`, `/api/match`, and
+`/api/health` refreshes are deliberately independent of the playback event
+poll. A failure in one of these endpoints does not take the event-backed
+playback entities offline. The status and match endpoints are read-only and
+are refreshed at 30-second intervals to limit serialized API traffic.
 
 ## Available services
 
