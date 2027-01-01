@@ -82,12 +82,14 @@ PICTURE_CONTROL_SPECS = {
         "scale": 1.0, "offset": 0.0, "decimals": 2,
     },
     "black_floor_limit": {
-        "name": "Tone Mapping Adjustment Auto Black Floor Limit", "api_key": "black_auto_nits",
+        "name": "Tone Mapping Adjustment Auto Black Floor Limit",
+        "api_key": "black_auto_nits",
         "min": 0.02, "max": 0.3, "step": 0.01,
         "scale": 1.0, "offset": 0.0, "decimals": 2,
     },
     "black_floor_speed": {
-        "name": "Tone Mapping Adjustment Auto Black Floor Speed", "api_key": "black_auto_s",
+        "name": "Tone Mapping Adjustment Auto Black Floor Speed",
+        "api_key": "black_auto_s",
         "min": 0.25, "max": 8.0, "step": 0.25,
         "scale": 1.0, "offset": 0.0, "decimals": 2,
     },
