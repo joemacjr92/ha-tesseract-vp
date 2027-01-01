@@ -9,12 +9,14 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import TesseractVPApi
 from .const import DOMAIN, PLATFORMS
 from .coordinator import TesseractVPCoordinator
+from .services import async_setup_services
 
 type TesseractVPConfigEntry = ConfigEntry[TesseractVPCoordinator]
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
-    """Set up the integration."""
+    """Set up the integration and register integration services."""
+    await async_setup_services(hass)
     return True
 
 
