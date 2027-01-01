@@ -154,16 +154,13 @@ Do not investigate or modify this behavior unless the user brings it back into s
 
 PJLink/EDID implementation code and test changes are recorded in the current `feature-validation` commit range beginning at `821ab6cb07798417daad70c626974db93b892ae0`; the current code/test tip before this documentation update is `3551b115ad3c5cac4c88c74571a91aa6cc19ab22`. The final CI result is recorded in the latest Actions run on this branch.
 
-GitHub Actions [run #210](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53205387080) completed successfully on that exact commit:
+The previous green baseline was GitHub Actions [run #212](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53206284784) on the documentation baseline; all four jobs passed with 58 tests, Ruff, JSON validation, and Hassfest.
 
-- Ruff lint: passed.
-- Pytest: **58 passed** (confirmed from the job log).
-- JSON validation: passed.
-- Home Assistant Hassfest: passed.
+The first PJLink/EDID implementation run, [#222](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53207152905), ran against intermediate commit `ee33f8e3945711f6d96045d9f6c2cef686114668` and failed: Ruff reported import/style findings and pytest reported 4 failures (58 passed). Subsequent commits fixed the lint findings, EDID descriptor parsing, coordinator test setup/recovery assertions, and missing diagnostics mocks. The corrected code/test tip is `3551b115ad3c5cac4c88c74571a91aa6cc19ab22`; no completed Actions run is currently associated with that final tip. Do not treat run #222 as the final result; check the next automatic branch validation before promoting or installing.
 
 The active `.github/workflows/validate.yml` runs those four checks. HACS validation is intentionally removed and deferred at the user's direction; do not re-add it or work on repository-level HACS prerequisites unless the user reopens that task.
 
-Automated tests use mocked Home Assistant/API behavior and are not a substitute for live Cube validation. The current 58-test suite covers API request construction, event parsing/cursor recovery, coordinator behavior, signal parsing, HA setup/config flow/entities, service invocation, switch invocation, diagnostics redaction, health lifecycle, picture-delay settling/failure/recovery, webhook behavior, dashboard actions, named DTM labels, and expanded telemetry.
+Automated tests use mocked Home Assistant/API behavior and are not a substitute for live Cube validation. The suite now contains 62 tests by source (58 baseline plus 4 PJLink/EDID tests); the new coverage includes GET request shape, independent refresh/cache cadence, failure retention and recovery, entity values/categories/attributes, EDID name/length decoding, raw-EDID exclusion, malformed payloads, and diagnostics redaction. The final 62-test run remains pending because the latest Actions result is not yet associated with the current code/test tip.
 
 ## 6. Initial-release audit findings
 
