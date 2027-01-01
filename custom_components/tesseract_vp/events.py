@@ -38,7 +38,9 @@ def parse_event_batch(
 
     last = payload.get("last")
     if isinstance(last, bool) or not isinstance(last, int) or last < 0:
-        raise ValueError("Tesseract events response 'last' must be a non-negative integer")
+        raise ValueError(
+            "Tesseract events response 'last' must be a non-negative integer"
+        )
 
     raw_events = payload.get("events")
     if not isinstance(raw_events, list):
@@ -51,7 +53,9 @@ def parse_event_batch(
             raise ValueError("Tesseract event records must be JSON objects")
         event_id = event.get("id")
         if isinstance(event_id, bool) or not isinstance(event_id, int) or event_id < 0:
-            raise ValueError("Tesseract event record 'id' must be a non-negative integer")
+            raise ValueError(
+                "Tesseract event record 'id' must be a non-negative integer"
+            )
         if event_ids and event_id <= event_ids[-1]:
             raise ValueError("Tesseract event IDs must be strictly increasing")
         event_ids.append(event_id)
@@ -79,7 +83,9 @@ def parse_event_batch(
             or not isinstance(previous_cursor, int)
             or previous_cursor < 0
         ):
-            raise ValueError("Previous Tesseract event cursor must be a non-negative integer")
+            raise ValueError(
+                "Previous Tesseract event cursor must be a non-negative integer"
+            )
         new_ids = [event_id for event_id in event_ids if event_id > previous_cursor]
         if last < previous_cursor:
             gap_detected = True
