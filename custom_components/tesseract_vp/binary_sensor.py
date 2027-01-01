@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
@@ -52,8 +53,13 @@ async def async_setup_entry(
     """Set up binary sensors."""
     coordinator = hass.data["tesseract_vp"][entry.entry_id]
     async_add_entities(
-        TesseractVPBinarySensor(coordinator, entry.entry_id, description)
-        for description in BINARY_SENSORS
+        [
+            *(
+                TesseractVPBinarySensor(coordinator, entry.entry_id, description)
+                for description in BINARY_SENSORS
+            ),
+            TesseractVPProblemSensor(coordinator, entry.entry_id),
+        ]
     )
 
 
@@ -71,3 +77,25 @@ class TesseractVPBinarySensor(TesseractVPEntity, BinarySensorEntity):
         return api_bool(
             self.coordinator.data["state"].get(self.entity_description.state_key)
         )
+
+
+
+class TesseractVPProblemSensor(TesseractVPEntity, BinarySensorEntity):
+    """Report active problems from the Tesseract VP health endpoint."""
+
+    _attr_name = "Device problem"
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _attr_entity_registry_enabled_default = True
+
+    def __init__(self, coordinator, entry_id):
+        super().__init__(coordinator, entry_id, "device_problem")
+
+    @property
+    def is_on(self):
+        return bool(self.coordinator.data.get("health", {}).get("problems", []))
+
+    @property
+    def extra_state_attributes(self):
+        return {
+            "problems": self.coordinator.data.get("health", {}).get("problems", [])
+        }
