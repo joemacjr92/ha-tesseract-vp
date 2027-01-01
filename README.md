@@ -24,6 +24,8 @@ release-ready code.
 - HDMI input switch using `GET /api/hdmi` and `POST /api/hdmi?on=1|0`.
 - Slower refresh of `/api/info` (30 s), `/api/hdmi` (15 s), and
   `/api/health` (60 s).
+- Automation services: run a named scene, load a saved preset, load a DTM preset,
+  and assign a preset to a source profile.
 - No writes to Tesseract webhooks, rules, profiles, scenes, or settings during
   setup.
 
@@ -53,6 +55,17 @@ destinations.
 Supplementary `/api/info`, `/api/hdmi`, and `/api/health` refreshes are
 deliberately independent of the playback event poll. A failure in one of these
 endpoints does not take the event-backed playback entities offline.
+
+## Available services
+
+All services require selecting the configured Tesseract VP device.
+
+- `tesseract_vp.run_scene`: run a named scene from `/api/scenes`.
+- `tesseract_vp.load_preset`: load a complete saved preset.
+- `tesseract_vp.load_dtm_preset`: load DTM slot 1, 2, or 3 without changing
+  unrelated picture settings.
+- `tesseract_vp.set_profile`: assign a preset to the `game`, `hdmi`,
+  `film`, `video`, or `sdr` source kind. An empty preset clears the mapping.
 
 ## Current limitations
 
