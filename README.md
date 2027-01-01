@@ -5,9 +5,11 @@ A native Home Assistant integration for Tesseract VP.
 ## Project status
 
 Active development and validation on `feature-validation`; `main` remains reserved
-for release-ready code. The latest CI run (#210) passed all four checks: 58 pytest
-tests, Ruff, Home Assistant Hassfest, and JSON validation. HACS compliance is
-intentionally deferred.
+for release-ready code. The previous green baseline was Actions run #212 (58 pytest
+tests, Ruff, Hassfest, and JSON validation). PJLink/EDID diagnostics and four new
+tests have since been added through code/test commit `3551b115ad3c5cac4c88c74571a91aa6cc19ab22`.
+Intermediate run #222 failed before subsequent lint/test fixes; the final code/test
+tip still needs a completed Actions run. HACS compliance is intentionally deferred.
 
 ## Initial implementation
 
@@ -41,6 +43,12 @@ intentionally deferred.
   names (for example, `Recall DTM Preset 1: Cinema`). Names refresh with the
   API metadata; the stable entity IDs remain slot-based.
 - Diagnostic Black Floor Estimate sensor from `/api/status.black_floor`.
+- Read-only Diagnostic PJLink Status sensor from `GET /api/pjlink`, refreshed every
+  60 seconds. It reports connection readiness, last command/reply/latency, API
+  error, and full-black state; no PJLink commands are exposed.
+- Read-only Diagnostic EDID Status sensor from `GET /api/edid`, refreshed every
+  five minutes. It reports applied state, selected mode, decoded builder/receiver
+  identity, generated EDID length, and CEC delay metadata without raw EDID bytes.
 - The device-reported default for HDR Target Nits may be `0` when the HDR target is inactive; the API identifies `target_nits_hdr` as the active peak key while HDR10 goes out and `target_nits` otherwise. This mode-dependent interpretation still needs read-only confirmation across output modes. Zero is not offered as a writable Number value.
 - Source-profile Select entities for Game, HDMI, Film, Video, and SDR. Options
   are populated from saved presets; current assignments are read from
