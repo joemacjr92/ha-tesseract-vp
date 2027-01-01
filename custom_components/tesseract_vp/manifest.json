@@ -1,0 +1,10 @@
+{
+  "domain": "tesseract_vp",
+  "name": "Tesseract VP",
+  "codeowners": ["@joemacjr92"],
+  "config_flow": true,
+  "documentation": "https://github.com/joemacjr92/ha-tesseract-vp",
+  "iot_class": "local_polling",
+  "requirements": [],
+  "version": "0.1.0"
+}
