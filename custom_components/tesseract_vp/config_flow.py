@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_PORT
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
-
 import voluptuous as vol
+
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import TesseractVPApi, TesseractVPError
 from .const import DEFAULT_PORT, DOMAIN
