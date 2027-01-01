@@ -32,7 +32,7 @@ class TesseractVPApi:
         path: str,
         *,
         params: dict[str, Any] | None = None,
-        data: dict[str, Any] | None = None,
+        data: dict[str, Any] | str | None = None,
     ) -> dict[str, Any]:
         """Perform one serialized JSON API request."""
         async with self._request_lock:
@@ -99,6 +99,20 @@ class TesseractVPApi:
             "POST",
             "/api/params",
             data={key: str(value) for key, value in params.items()},
+        )
+
+    async def get_webhooks(self) -> dict[str, Any]:
+        """Read the complete configured webhook destination list."""
+        return await self._request("GET", "/api/webhooks")
+
+    async def set_webhooks(self, urls: list[str]) -> dict[str, Any]:
+        """Replace the webhook list with the supplied newline-delimited URLs."""
+        return await self._request("POST", "/api/webhooks", data="\n".join(urls))
+
+    async def test_webhook(self, url: str) -> dict[str, Any]:
+        """Ask the Cube to call one webhook URL without saving it."""
+        return await self._request(
+            "POST", "/api/webhooks", params={"try": "1"}, data=url
         )
 
     async def get_health(self) -> dict[str, Any]:
