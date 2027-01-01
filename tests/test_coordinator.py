@@ -51,6 +51,21 @@ def _api(events: list[dict], *, info_error: Exception | None = None):
             return_value={"path": "hdmi", "rate": "24", "sound": "eac3", "ms": 0}
         ),
         get_health=AsyncMock(return_value={"problems": []}),
+        get_pjlink=AsyncMock(
+            return_value={
+                "ready": True,
+                "last": {"command": "POWR ?", "reply": "0", "ms": 42},
+                "error": "",
+                "black": {"state": 0, "mutes": 0, "skipped": 0},
+            }
+        ),
+        get_edid=AsyncMock(
+            return_value={
+                "mode": 1, "applied": 1, "src": "builder", "label": "Builder",
+                "now": "00", "avr": "00", "len": 256,
+                "delay": "told", "delay_ms": 120, "delay_display_ms": 100,
+            }
+        ),
         get_dtm_presets=AsyncMock(
             return_value={"slots": [{"slot": 1, "name": "Cinema"}]}
         ),
@@ -324,3 +339,59 @@ async def test_periodic_status_failure_invalidates_previously_held_picture_delay
 
     third = await coordinator._async_update_data()
     assert third["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
+
+
+
+async def test_pjlink_and_edid_are_cached_and_refreshed_as_supplementary_data(
+    hass: HomeAssistant,
+):
+    """Diagnostics are polled on their own cadence and do not affect event state."""
+    api = _api([_batch(1, []), _batch(2, [])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    first = await coordinator._async_update_data()
+    assert first["state"]["playing"] == "yes"
+    assert first["pjlink"]["ready"] is True
+    assert first["edid"]["mode"] == 1
+    api.get_pjlink.assert_awaited_once()
+    api.get_edid.assert_awaited_once()
+
+    second = await coordinator._async_update_data()
+    assert second["pjlink"] == first["pjlink"]
+    assert second["edid"] == first["edid"]
+    api.get_pjlink.assert_awaited_once()
+    api.get_edid.assert_awaited_once()
+
+
+async def test_pjlink_and_edid_failures_keep_last_good_data_and_recover(
+    hass: HomeAssistant,
+):
+    """A failed supplementary read retains its last snapshot and retries later."""
+    api = _api([_batch(1, []), _batch(2, []), _batch(3, [])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    first = await coordinator._async_update_data()
+    assert first["pjlink"]["ready"] is True
+    assert first["edid"]["mode"] == 1
+
+    api.get_pjlink.side_effect = [
+        TesseractVPConnectionError("PJLink temporarily unavailable"),
+        {"ready": False, "last": {"ms": 88}, "black": {"state": 2}},
+    ]
+    api.get_edid.side_effect = [
+        TesseractVPConnectionError("EDID temporarily unavailable"),
+        {"mode": 2, "applied": 0, "src": "receiver", "len": 256},
+    ]
+
+    coordinator._last_pjlink = None
+    coordinator._last_edid = None
+    failed = await coordinator._async_update_data()
+    assert failed["pjlink"] == first["pjlink"]
+    assert failed["edid"] == first["edid"]
+
+    coordinator._last_pjlink = None
+    coordinator._last_edid = None
+    recovered = await coordinator._async_update_data()
+    assert recovered["pjlink"]["ready"] is False
+    assert recovered["edid"]["applied"] == 0
+    assert recovered["state"]["playing"] == "yes"
