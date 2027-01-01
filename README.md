@@ -4,8 +4,10 @@ A native Home Assistant integration for Tesseract VP.
 
 ## Project status
 
-Early development on `feature-validation`. The `main` branch is reserved for
-release-ready code.
+Active development and validation on `feature-validation`; `main` remains reserved
+for release-ready code. The latest CI run (#210) passed all four checks: 58 pytest
+tests, Ruff, Home Assistant Hassfest, and JSON validation. HACS compliance is
+intentionally deferred.
 
 ## Initial implementation
 
@@ -27,10 +29,10 @@ release-ready code.
   or unsettled reads remain unavailable rather than exposing stale timing.
 - Audio match delay from read-only `/api/match`, with source path, frame rate,
   sound format, measured/fallback status and allowed range as attributes.
-- Processing sensors from `/api/status`: tone-mapping curve peak, raw peak,
-  average highlights, scene target, target raw, cluster peak, DTM reason,
-  scene cuts, detected vertical/horizontal bar percentages, black-floor
-  estimate, and whether DTM is holding its current scene state.
+- Processing diagnostics from `/api/status`: tone-mapping curve peak, raw peak,
+  average highlights, scene target, target raw, cluster peak, DTM reason, DTM
+  Held, scene cuts, detected vertical/horizontal bar percentages, and
+  black-floor estimate.
 - Configuration controls: SDR Target Nits, HDR Target Nits, Tone Mapping Clip
   Nits, Tone Mapping Punch, Lookahead Frames, and HDMI Lookahead Frames Number
   entities, plus three DTM preset recall buttons. Values and limits are read
@@ -58,8 +60,8 @@ release-ready code.
   adjustable controls and the HDMI switch use Configuration, and technical
   signal/processing/health telemetry uses Diagnostic. No dashboard is created
   or modified automatically.
-- Binary sensors: playing, paused, watching, ALLM, dynamic tone mapping, and
-  device health problems.
+- Binary sensors: playing, paused, watching, ALLM, dynamic tone mapping, DTM
+  Held, and device health problems.
 - HDMI input switch using `GET /api/hdmi` and `POST /api/hdmi?on=1|0`.
 - Slower refresh of `/api/info` (30 s), `/api/hdmi` (15 s),
   `/api/status` (30 s), `/api/match` (30 s), `/api/health` (60 s),
@@ -77,6 +79,17 @@ release-ready code.
   remove only this
   integration's URL, and test delivery with `POST /api/webhooks?try=1` plus
   confirmation that the event actually reached this integration.
+
+## Entity inventory
+
+Per configured device, the current implementation creates 39 sensors, 7 binary
+sensors, 1 HDMI input switch, 6 Number controls, 12 Select entities, 3 DTM
+recall buttons, and one additional button for each saved scene. DTM button
+friendly names use the API's saved slot names while entity IDs remain stable
+and slot-based. Output Selects expose only API-documented choices and refresh
+the device status after writes. Primary playback entities remain uncategorized;
+controls use Home Assistant's Configuration category; technical telemetry and
+health use Diagnostic.
 
 ## Install for development
 
@@ -131,8 +144,15 @@ All services require selecting the configured Tesseract VP device.
 ## Current limitations
 
 - CEC, IR, lens memory, aspect controls, and calibration/LUT features are not
-  yet exposed as Home Assistant services. Scene and profile functionality is
-  available through services; profile assignments also have native Select
-  entities.
+  yet exposed as Home Assistant entities/services. Scene and profile
+  functionality is available through services; profile assignments also have
+  native Select entities.
+- PJLink, EDID, CEC-summary, and calibration/LUT metadata diagnostics are
+  candidates under review, not implemented entities. The API opportunity audit
+  and evidence-based next steps are tracked in
+  [docs/HANDOFF.md](docs/HANDOFF.md#16-api-entity-opportunity-audit--2027-01-01).
+- `out_gamut` and `low_latency` are not exposed because their enum meanings are
+  not defined by the installed API reference; numeric ranges alone are not
+  enough to create safe, understandable Select options.
 - Device discovery and automatic network scanning are not part of initial
   configuration; enter the host explicitly.
