@@ -68,14 +68,13 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         except TesseractVPError as err:
             _raise_service_error("update the source profile", err)
 
-    common_device = vol.Required("device_id"): cv.string
     hass.services.async_register(
         DOMAIN,
         "run_scene",
         run_scene,
         schema=vol.Schema(
             {
-                common_device: cv.string,
+                vol.Required("device_id"): cv.string,
                 vol.Required("name"): cv.string,
             }
         ),
