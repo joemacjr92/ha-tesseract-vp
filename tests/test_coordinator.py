@@ -28,19 +28,21 @@ def _batch(last: int, event_ids: list[int]) -> dict:
 
 def _api(events: list[dict], *, info_error: Exception | None = None):
     """Create an API-shaped mock with deterministic responses."""
-    api = SimpleNamespace(
+    info = {
+        "input": {"width": 3840, "height": 2160},
+        "output": {"width": 3840, "height": 2160},
+    }
+    get_info = (
+        AsyncMock(side_effect=info_error)
+        if info_error is not None
+        else AsyncMock(return_value=info)
+    )
+    return SimpleNamespace(
         get_events=AsyncMock(side_effect=events),
-        get_info=AsyncMock(
-            side_effect=info_error
-            or {
-                "input": {"width": 3840, "height": 2160},
-                "output": {"width": 3840, "height": 2160},
-            }
-        ),
+        get_info=get_info,
         get_hdmi=AsyncMock(return_value={"on": True}),
         get_health=AsyncMock(return_value={"problems": []}),
     )
-    return api
 
 
 async def test_initial_refresh_does_not_replay_retained_events(hass: HomeAssistant):
