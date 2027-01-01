@@ -124,6 +124,14 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         url = coordinator.webhook_url
         if not url:
             raise HomeAssistantError("No Home Assistant webhook endpoint is configured")
+        try:
+            configured = await coordinator.api.get_webhooks()
+        except TesseractVPError as err:
+            _raise_service_error("verify the webhook registration before testing", err)
+        if url not in configured.get("urls", []):
+            raise HomeAssistantError(
+                "Register this webhook URL on the Cube before testing delivery"
+            )
         previous_receipts = coordinator._webhook_receipt_count
         try:
             result = await coordinator.api.test_webhook(url)
