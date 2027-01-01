@@ -22,13 +22,22 @@ class TesseractSensorDescription(SensorEntityDescription):
 
 SENSORS = (
     TesseractSensorDescription(
-        key="source", name="Playback Source", state_key="source", icon="mdi:video-input-hdmi"
+        key="source",
+        name="Playback Source",
+        state_key="source",
+        icon="mdi:video-input-hdmi"
     ),
     TesseractSensorDescription(
-        key="hdr_format", name="Playback HDR Format", state_key="hdr", icon="mdi:hdr"
+        key="hdr_format",
+        name="Playback HDR Format",
+        state_key="hdr",
+        icon="mdi:hdr"
     ),
     TesseractSensorDescription(
-        key="output_mode", name="Playback Output Mode", state_key="output", icon="mdi:video"
+        key="output_mode",
+        name="Playback Output Mode",
+        state_key="output",
+        icon="mdi:video"
     ),
     TesseractSensorDescription(
         key="aspect_ratio",
