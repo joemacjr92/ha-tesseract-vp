@@ -476,9 +476,23 @@ This section records the user's approval to implement all recommendations from t
 
 ### Next steps
 
-1. Work through HACS repository prerequisites with the user. License choice and branding require explicit approval; propose exact description/topics for approval before changing GitHub repository metadata.
-2. After repository metadata is resolved, rerun/inspect HACS validation on `feature-validation` and confirm every HACS check passes. Do not treat the overall workflow as green until then.
-3. Prepare the controlled Home Assistant installation above; execute installation only when the user approves the maintenance window. The live webhook registration, delivery test, and unregister steps each remain separately approval-gated.
-4. Decide whether HDMI input switching belongs in the initial release. Its earlier live behavior was unreliable; do not change its implementation or claim it is validated without a new, explicitly approved test.
-5. Keep DTM slot saving deferred until a documented API save endpoint exists.
-6. Do not open a PR, merge, tag, release, manually dispatch a workflow, or change `main` without explicit approval.
+1. HACS compliance is explicitly deferred. Do not work on repository licensing, metadata, branding, or HACS validation until the user reopens that work. The HACS job has been removed from the active validation workflow so its known repository-level blockers do not mask code validation; Hassfest remains enabled.
+2. Continue the controlled Home Assistant installation/validation plan above when the user approves the maintenance window. Live webhook registration, delivery testing, and unregister remain separately approval-gated.
+3. Decide whether HDMI input switching belongs in the initial release. Its earlier live behavior was unreliable; do not change its implementation or claim it is validated without a new, explicitly approved test.
+4. Keep DTM slot saving deferred until a documented API save endpoint exists.
+5. Do not open a PR, merge, tag, release, manually dispatch a workflow, or change `main` without explicit approval.
+
+
+## 15. DTM preset labels and expanded telemetry — 2027-01-01
+
+The user requested that DTM recall controls use the saved names returned by the API and that the integration expose additional entities. Work is limited to `feature-validation`.
+
+- DTM recall buttons now use the current `GET /api/dtm-presets` slot name in their visible Home Assistant name, e.g. `Recall DTM Preset 2: Bright`. The unique ID/entity ID remains slot-based for compatibility. Empty or missing names fall back to `Recall DTM Preset N`.
+- The saved name remains available as the `preset_name` attribute. The name is read dynamically from coordinator data so a changed slot name updates on the next metadata refresh; no active-slot state is implied.
+- Added diagnostic numeric sensors for Raw Peak, Average Highlights, Scene Target, Target Raw, and Cluster Peak using the same current/last status values already surfaced as Tone Mapping Peak attributes. Peak/target metrics use nits only where the API field semantics support it; Average Highlights has no unit assigned rather than assuming one.
+- Added a DTM Held diagnostic binary sensor and a DTM Reason diagnostic sensor. These read `status.dtm.held` and `status.dtm.reason`; missing/empty reason remains Unknown.
+- Added HA tests for metric values, DTM-held state, dynamic saved-name labels, and label changes after coordinator metadata updates.
+- HACS is on hold by user direction. Removed the HACS job from active CI to prevent the known repository metadata blockers from making ordinary code validation fail. Hassfest, Ruff, pytest, and JSON validation remain active. No repository license, description, topics, or brand artwork were changed.
+- No live Cube setting writes, webhook actions, or Home Assistant configuration changes were performed.
+
+Next: inspect the resulting CI run, fix any test/lint issues, then continue the API-backed entity audit. Do not guess `out_gamut` or `low_latency` enum labels; both remain deferred until authoritative descriptions are available. Keep `/api/picture` out of routine polling because the captured sample was idle/empty; revisit only with an active-video sample. EDID diagnostics remain a candidate but require a stable, fully understood field mapping before implementation.
