@@ -1,7 +1,7 @@
 """Home Assistant-level tests for the Tesseract VP integration."""
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, call
 
 import pytest
 from homeassistant.const import CONF_HOST, CONF_PORT, EntityCategory
@@ -318,9 +318,9 @@ async def test_output_configuration_selects_write_and_read_back(
         "select.theater_tesseract_hdmi_input_range"
     ).state == "Full"
     assert TesseractVPApi.set_params.await_args_list == [
-        pytest.call({"out_hdr": 1}),
-        pytest.call({"out_rate": 0}),
-        pytest.call({"hdmi_range": 2}),
+        call({"out_hdr": 1}),
+        call({"out_rate": 0}),
+        call({"hdmi_range": 2}),
     ]
 
 
