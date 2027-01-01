@@ -19,6 +19,7 @@ from .const import (
     HEALTH_REFRESH_INTERVAL,
     INFO_REFRESH_INTERVAL,
 )
+from .signal_parser import parse_info
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,70 +53,105 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             state = batch.get("state") or {}
             events = batch.get("events") or []
             last = int(batch.get("last", self._last_event_id))
+            previous = self.data or {}
 
-            gap_detected = False
-            if self._last_event_id and events:
-                first_id = int(events[0].get("id", self._last_event_id + 1))
-                gap_detected = first_id > self._last_event_id + 1
-                if gap_detected:
-                    _LOGGER.warning(
-                        "Missed Tesseract VP event history for %s (cursor %s, "
-                        "oldest returned %s); current state has been resynchronized",
-                        self.entry_id,
-                        self._last_event_id,
-                        first_id,
+            # A reset cursor indicates that the Cube restarted. Its current
+            # snapshot is authoritative; don't replay the retained old events.
+            device_restarted = last < self._last_event_id
+            new_events = [
+                event
+                for event in events
+                if int(event.get("id", 0)) > self._last_event_id
+            ]
+            gap_detected = device_restarted
+            if not self._first_refresh and last > self._last_event_id:
+                new_ids = [int(event["id"]) for event in new_events]
+                gap_detected = (
+                    device_restarted
+                    or not new_ids
+                    or new_ids[0] != self._last_event_id + 1
+                    or new_ids[-1] != last
+                    or any(
+                        right != left + 1
+                        for left, right in zip(new_ids, new_ids[1:], strict=False)
+                    )
+                )
+            if gap_detected:
+                _LOGGER.warning(
+                    "Tesseract VP event history gap or cursor reset for %s "
+                    "(previous cursor %s, current cursor %s); using current state snapshot",
+                    self.entry_id,
+                    self._last_event_id,
+                    last,
+                )
+
+            # The initial request may contain the device's retained 64 events.
+            # A reset cursor also establishes a new event history baseline.
+            if not self._first_refresh and not device_restarted:
+                for event in new_events:
+                    self.hass.bus.async_fire(
+                        f"{DOMAIN}_event",
+                        {"entry_id": self.entry_id, "event": event},
                     )
 
-            # The first request supplies a state snapshot and may include the
-            # previous 64 events. Do not replay those historical events into HA.
-            if not self._first_refresh:
-                for event in events:
-                    event_id = int(event.get("id", 0))
-                    if event_id > self._last_event_id:
-                        self.hass.bus.async_fire(
-                            f"{DOMAIN}_event",
-                            {"entry_id": self.entry_id, "event": event},
-                        )
-
-            self._last_event_id = max(self._last_event_id, last)
+            self._last_event_id = last
             self._first_refresh = False
 
-            previous = self.data or {}
             data: dict[str, Any] = {
                 "state": state,
                 "last": self._last_event_id,
                 "gap_detected": gap_detected,
+                "info": previous.get("info", {}),
+                "signal": previous.get("signal"),
+                "hdmi": previous.get("hdmi", {}),
+                "health": previous.get("health", {}),
             }
 
+            # These endpoints are supplementary. A failure must not make the
+            # event-backed playback entities unavailable.
             if (
                 self._last_info is None
-                or (now - self._last_info)
-                >= INFO_REFRESH_INTERVAL.total_seconds()
+                or now - self._last_info >= INFO_REFRESH_INTERVAL.total_seconds()
             ):
-                data["info"] = await self.api.get_info()
                 self._last_info = now
-            else:
-                data["info"] = previous.get("info", {})
+                try:
+                    info = await self.api.get_info()
+                    data["info"] = info
+                    data["signal"] = parse_info(info)
+                except (TesseractVPError, ValueError) as err:
+                    _LOGGER.warning(
+                        "Unable to refresh Tesseract VP signal information for %s: %s",
+                        self.entry_id,
+                        err,
+                    )
 
             if (
                 self._last_hdmi is None
-                or (now - self._last_hdmi)
-                >= HDMI_REFRESH_INTERVAL.total_seconds()
+                or now - self._last_hdmi >= HDMI_REFRESH_INTERVAL.total_seconds()
             ):
-                data["hdmi"] = await self.api.get_hdmi()
                 self._last_hdmi = now
-            else:
-                data["hdmi"] = previous.get("hdmi", {})
+                try:
+                    data["hdmi"] = await self.api.get_hdmi()
+                except TesseractVPError as err:
+                    _LOGGER.warning(
+                        "Unable to refresh Tesseract VP HDMI state for %s: %s",
+                        self.entry_id,
+                        err,
+                    )
 
             if (
                 self._last_health is None
-                or (now - self._last_health)
-                >= HEALTH_REFRESH_INTERVAL.total_seconds()
+                or now - self._last_health >= HEALTH_REFRESH_INTERVAL.total_seconds()
             ):
-                data["health"] = await self.api.get_health()
                 self._last_health = now
-            else:
-                data["health"] = previous.get("health", {})
+                try:
+                    data["health"] = await self.api.get_health()
+                except TesseractVPError as err:
+                    _LOGGER.warning(
+                        "Unable to refresh Tesseract VP health for %s: %s",
+                        self.entry_id,
+                        err,
+                    )
 
             return data
         except (TesseractVPError, TypeError, ValueError) as err:
