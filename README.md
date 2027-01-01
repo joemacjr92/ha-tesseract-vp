@@ -33,8 +33,14 @@ tip still needs a completed Actions run. HACS compliance is intentionally deferr
   sound format, measured/fallback status and allowed range as attributes.
 - Processing diagnostics from `/api/status`: tone-mapping curve peak, raw peak,
   average highlights, scene target, target raw, cluster peak, DTM reason, DTM
-  Held, scene cuts, detected vertical/horizontal bar percentages, and
+  Held, scene cuts, detected vertical/horizontal bar percentages (including
+  retained-shape reason and cut/bar measurements as attributes), and
   black-floor estimate.
+- Screen-masking automation support: Mixed Film Handling and Keep Preference
+  configuration Selects, plus Follow, Lock, and Toggle Lock aspect action
+  buttons. These expose Tesseract's documented shape-retention controls and
+  status; physical masking motors remain the responsibility of the user's
+  separate Home Assistant hardware integration.
 - UC-parity picture controls: 18 additional Number sliders (Brightness, Punch, Highlights, Highlight Colour, Shadows, Depth, Scene Brightness, Mid-tone Scaling, Mid-tone Contrast, Highlight Brightness, Highlight Dimming, White-hot, Clip Guard, Shadow Depth, Shadow Detail, Deep Lift, Auto Black Floor Limit, and Auto Black Floor Speed). Their UC-defined ranges, steps, API scales, offsets and precision are retained; live values and limits come from `/api/status`. Writes update only the selected `/api/params` key and refresh status. The Aspect Ratio Override Select offers Auto, 1.78, 1.85, 2.00, 2.20, 2.39 and 2.76. OSD and six navigation buttons are available; OSD toggling first reads visibility and refuses to guess if it is unknown.\n- Configuration controls: SDR Target Nits, HDR Target Nits, Tone Mapping Clip
   Nits, Tone Mapping Punch, Lookahead Frames, and HDMI Lookahead Frames Number
   entities. Values and limits are read from device status and written only when
