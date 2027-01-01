@@ -133,7 +133,9 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     assert picture_delay.attributes["configured_hdmi_lookahead_frames"] == 1
     assert picture_delay.attributes["runtime_ahead_frames"] == 2
     assert hass.states.get("sensor.theater_tesseract_audio_match_delay").state == "0.0"
-    assert hass.states.get("sensor.theater_tesseract_tone_mapping_peak").state == "151.0"
+    assert (
+        hass.states.get("sensor.theater_tesseract_tone_mapping_peak").state == "151.0"
+    )
     assert hass.states.get("sensor.theater_tesseract_scene_cuts").state == "2"
     assert (
         hass.states.get("sensor.theater_tesseract_detected_vertical_bars").state
