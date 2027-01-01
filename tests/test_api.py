@@ -91,9 +91,6 @@ async def test_load_preset_uses_form_body():
     await api.load_preset("Cinema")
 
     assert session.calls == [
-        ("GET", "http://cube.local:8090/api/presets", None,
-         {"action": "load", "name": "Cinema"})
-    ] if False else [
         ("POST", "http://cube.local:8090/api/presets", None,
          {"action": "load", "name": "Cinema"})
     ]
