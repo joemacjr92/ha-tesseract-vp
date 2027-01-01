@@ -79,6 +79,29 @@ class TesseractTargetNitsNumber(TesseractVPEntity, NumberEntity):
         return fallback
 
     @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose the device default separately from the current setting."""
+        status = self.coordinator.data.get("status", {})
+        defaults = status.get("defaults", {})
+        limits = status.get("limits", {})
+        return {
+            "device_default": (
+                defaults.get(self._parameter) if isinstance(defaults, dict) else None
+            ),
+            "device_limits": (
+                limits.get(self._parameter) if isinstance(limits, dict) else None
+            ),
+            "zero_semantics": (
+                "Not documented; zero is the API default but is below the reported "
+                "minimum."
+                if self._parameter == "target_nits_hdr"
+                and isinstance(defaults, dict)
+                and defaults.get(self._parameter) == 0
+                else None
+            ),
+        }
+
+    @property
     def native_min_value(self) -> float:
         return self._limit("min", DEFAULT_MIN_NITS)
 

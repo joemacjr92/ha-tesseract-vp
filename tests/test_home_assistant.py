@@ -366,10 +366,6 @@ async def test_source_profile_select_updates_and_clears_mapping(hass, monkeypatc
     TesseractVPApi.get_profiles.side_effect = [
         {
             "kind": "film",
-            "map": {"game": "", "hdmi": "", "film": "Cinema", "video": "", "sdr": ""},
-        },
-        {
-            "kind": "film",
             "map": {
                 "game": "Bright",
                 "hdmi": "",

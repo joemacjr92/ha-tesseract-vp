@@ -298,7 +298,7 @@ The user has asked to pick up the pace. Work in related batches and avoid unnece
 ### First feature batch — implementation in progress
 
 Implemented on `feature-validation`:
-- Added **SDR Target Nits** and **HDR Target Nits** as configuration-category Number entities. Values come from `/api/status.params`; bounds use device-reported limits when available and the verified installed-device range (20–10,000 nits) as fallback. The control step is 1 nit.
+- Added **SDR Target Nits** and **HDR Target Nits** as configuration-category Number entities. Values come from `/api/status.params`; bounds use device-reported limits when available and the verified installed-device range (20–10,000 nits) as fallback. The control step is 1 nit. The current device status also reports `defaults.target_nits_hdr=0` while the HDR target limit starts at 20; the API documentation does not define what zero means. The entity exposes the reported default and limits as attributes, does not offer zero as a selectable value, and does not label zero as automatic/inherit.
 - Added three configuration-category DTM preset recall buttons. Slot names are read from `GET /api/dtm-presets` and exposed as button attributes. The API does not report the active slot, so the integration deliberately avoids a synchronized Select.
 - Added serialized form-encoded `POST /api/params` support and immediate status readback after number changes.
 - Added periodic DTM slot-name refresh, API tests, coordinator coverage, and HA entity/action tests.
@@ -314,7 +314,7 @@ Implemented on `feature-validation`:
 - User selections write through the already documented `POST /api/profiles` form body. The explicit `No preset` option clears a mapping by sending an empty preset name.
 - Added 60-second metadata refresh, immediate profile readback after selection, API/coordinator/HA tests, and README feature/limitation corrections.
 
-CI run #98 and the first CI attempt for #99 identified coordinator import-order issues; the exact Ruff-sorted import order has now been corrected. The HA profile-selection test is strengthened to cover state readback and clearing a mapping. CI rerun is pending. No live profile changes were sent to the device.
+CI run #98 and the first CI attempt for #99 identified coordinator import-order issues; the exact Ruff-sorted import order has now been corrected. The HA profile-selection test is strengthened to cover state readback and clearing a mapping. CI run #100 passed Ruff and JSON validation but pytest found two fixture/test issues: the diagnostics test did not mock the new presets/profile GET endpoints, and the profile selector test's mocked readback sequence returned the initial mapping after the write. Both have been corrected; CI rerun is pending. No live profile changes were sent to the device.
 
 ## 11. Current status summary
 
