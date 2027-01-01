@@ -249,8 +249,8 @@ Implemented: Output HDR Mode (`out_hdr`), Output Frame Rate (`out_rate`), and HD
 
 ### Following batches
 
-1. **PJLink/projector diagnostics:** inspect the read-only `/api/pjlink` response and determine whether a compact status sensor can expose connection readiness, last command/reply latency, error, and projector blank state. Do not expose power/blank/mute commands without explicit approval.
-2. **EDID/receiver diagnostics:** build on the captured `/api/edid` snapshot. A compact status sensor could expose selected/applied mode, builder/receiver identity, generated EDID length, and CEC delay-in-EDID status without copying the full EDID blob into entity state. Confirm exact shape and sensible refresh interval first.
+1. **Completed — PJLink diagnostics:** implemented a read-only Diagnostic sensor using `GET /api/pjlink`. See Section 17 for fields, cadence, error behavior, and tests. No PJLink commands or controls are exposed.
+2. **Completed — EDID diagnostics:** implemented a compact read-only Diagnostic sensor using `GET /api/edid`. See Section 17 for decoded identity, generated length, CEC delay metadata, five-minute cadence, and raw-EDID exclusion.
 3. **Picture diagnostics:** `/api/picture` can report clipping, crush, and output levels, but the captured snapshot was idle/empty (frame 0 and zero metrics). Obtain/inspect an active-video sample before deciding on a sensor; do not add routine polling based on the idle sample.
 4. **CEC summary diagnostics:** `/api/cec` provides a cached snapshot of devices, power states, active route, audio volume/mute, scan age, and capabilities. Consider a single summary sensor with selected attributes before dynamic per-device entities. Do not call `POST /api/cec?do=scan` or other CEC write/control actions without approval.
 5. **Calibration/LUT status:** read-only `/api/calib` and `/api/lut-library` expose SDR/HDR 1D/3D LUT metadata and pattern-generator/Resolve state. This is useful specialist diagnostic information, but calibration uploads/toggles remain explicitly approval-gated.
@@ -331,7 +331,7 @@ Home Assistant organization is implemented with Configuration, Diagnostic, and u
 
 CI run #107 passed all three jobs: Ruff, pytest, and JSON validation. These are automated/mocked tests, not live tests of the new controls. No live setting/profile writes were performed. Hassfest and HACS validation are not currently included in the workflow.
 
-Working assumption: the latest integration is installed and loads successfully unless the user reports otherwise. The output-configuration batch is implemented and CI-green. Next work should focus on read-only API entity discovery, prioritizing PJLink and EDID diagnostics, then obtaining an active-video `/api/picture` sample. Do not repeat installation troubleshooting by default. Live setting writes, webhook actions, CEC controls, and calibration operations remain approval-gated; do not modify dashboards or HA configuration automatically.
+Working assumption: the latest integration is installed and loads successfully unless the user reports otherwise. PJLink and EDID read-only diagnostics are implemented. Next work should evaluate a cached `GET /api/cec` summary without initiating a scan, then obtain an active-video `/api/picture` sample before considering picture diagnostics. Do not repeat installation troubleshooting by default. Live setting writes, webhook actions, CEC controls, and calibration operations remain approval-gated; do not modify dashboards or HA configuration automatically.
 
 No Home Assistant configuration changes, PR, merge, tag, or release were made. `main` remains untouched.
 
@@ -398,7 +398,7 @@ Snapshot: `frame=0`, `source="video"`, `target=100`, `rows=[0,0]`, and all chann
 
 ### `GET /api/edid`
 
-Snapshot: `mode=1`, `applied=1`, empty `msg`, source `builder` / label `Builder`, generated EDID length 256 bytes. The generated EDID identifies as `Cube VP`; the receiver EDID identifies as `DRAGON`. This confirms the builder EDID is selected and applied and provides a useful baseline for a future compact EDID/receiver diagnostic. Do not poll it routinely unless a concrete use case justifies it.
+Snapshot: `mode=1`, `applied=1`, empty `msg`, source `builder` / label `Builder`, generated EDID length 256 bytes. The generated EDID identifies as `Cube VP`; the receiver EDID identifies as `DRAGON`. This is the evidence used by the implemented compact EDID Diagnostic sensor in Section 17; it exposes decoded identities and length only, not the raw EDID blocks.
 
 ### Output configuration batch — implemented
 
@@ -498,7 +498,7 @@ The user requested that DTM recall controls use the saved names returned by the 
 - HACS is on hold by user direction. Removed the HACS job from active CI to prevent the known repository metadata blockers from making ordinary code validation fail. Hassfest, Ruff, pytest, and JSON validation remain active. No repository license, description, topics, or brand artwork were changed.
 - No live Cube setting writes, webhook actions, or Home Assistant configuration changes were performed.
 
-Run #210 is confirmed green: 58 passed, Ruff, Hassfest, and JSON validation all succeeded. The next task is the read-only API opportunity review in Section 16. Do not guess `out_gamut` or `low_latency` enum labels. Keep `/api/picture` out of routine polling until an active-video sample is examined. HACS remains deferred.
+Run #210 is a historical green baseline (58 tests, Ruff, Hassfest, JSON). The PJLink/EDID implementation and its intermediate CI result are recorded in Section 5 and Section 17. The next task is evaluating the cached CEC summary, not re-auditing PJLink/EDID. Do not guess `out_gamut` or `low_latency` enum labels. Keep `/api/picture` out of routine polling until an active-video sample is examined. HACS remains deferred.
 
 
 ## 16. API entity opportunity audit — 2027-01-01
