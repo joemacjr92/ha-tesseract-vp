@@ -223,7 +223,7 @@ def _api_bool(value: Any) -> bool | None:
 
 
 def _edid_identity(value: Any) -> str | None:
-    """Extract the monitor-name descriptor (or vendor code) from an EDID hex block."""
+    """Extract the monitor name (or vendor code) from an EDID hex block."""
     if not isinstance(value, str):
         return None
     try:
@@ -235,8 +235,10 @@ def _edid_identity(value: Any) -> str | None:
 
     for offset in range(54, min(len(raw), 126), 18):
         descriptor = raw[offset : offset + 18]
-        if descriptor[:5] == b"\x00\x00\x00\\xfc\x00":
-            name = descriptor[5:18].decode("ascii", errors="ignore").strip(" \x00\r\n")
+        if descriptor[:5] == b"\x00\x00\x00\xfc\x00":
+            name = descriptor[5:18].decode("ascii", errors="ignore").strip(
+                " \x00\r\n"
+            )
             if name:
                 return name
 
@@ -344,7 +346,11 @@ class TesseractEDIDSensor(TesseractVPEntity, SensorEntity):
             ),
             "cec_delay_ms": _number(edid.get("delay_ms")),
             "cec_delay_display_ms": _number(edid.get("delay_display_ms")),
-            "message": edid.get("msg") if isinstance(edid.get("msg"), str) and edid.get("msg") else None,
+            "message": (
+                edid.get("msg")
+                if isinstance(edid.get("msg"), str) and edid.get("msg")
+                else None
+            ),
         }
 
 
