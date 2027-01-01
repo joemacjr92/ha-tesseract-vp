@@ -26,13 +26,22 @@ class TesseractBinarySensorDescription(BinarySensorEntityDescription):
 
 BINARY_SENSORS = (
     TesseractBinarySensorDescription(
-        key="playing", name="Playback Playing", state_key="playing", icon="mdi:play-circle"
+        key="playing",
+        name="Playback Playing",
+        state_key="playing",
+        icon="mdi:play-circle"
     ),
     TesseractBinarySensorDescription(
-        key="paused", name="Playback Paused", state_key="paused", icon="mdi:pause-circle"
+        key="paused",
+        name="Playback Paused",
+        state_key="paused",
+        icon="mdi:pause-circle"
     ),
     TesseractBinarySensorDescription(
-        key="watching", name="Playback Watching", state_key="watching", icon="mdi:movie-open"
+        key="watching",
+        name="Playback Watching",
+        state_key="watching",
+        icon="mdi:movie-open"
     ),
     TesseractBinarySensorDescription(
         key="allm",
