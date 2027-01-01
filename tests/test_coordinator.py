@@ -203,3 +203,42 @@ async def test_webhook_receipt_confirms_delivery_and_coalesces_refresh(hass):
     coordinator.async_handle_webhook({"id": 8, "type": "playing"})
     assert coordinator._webhook_receipt_count == 2
     coordinator.async_stop_webhook_tasks()
+
+
+
+async def test_picture_delay_timeout_stays_unavailable(hass: HomeAssistant):
+    """The bounded settle window ends without publishing an unsettled value."""
+    api = _api([_batch(1, []), _batch(2, [])])
+    api.get_status.return_value = {
+        "hdmi_delay": {"state": "settling", "us": 149773}
+    }
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    first = await coordinator._async_update_data()
+    assert first["picture_delay"] is None
+    paired_reads = api.get_hdmi.await_count
+
+    coordinator._picture_delay_retry_until = 0
+    second = await coordinator._async_update_data()
+
+    assert second["picture_delay"] is None
+    assert api.get_hdmi.await_count == paired_reads
+
+
+async def test_picture_delay_status_failure_never_publishes_partial_pair(
+    hass: HomeAssistant,
+):
+    """A failed status half of the pair leaves delay unavailable until recovery."""
+    api = _api([_batch(1, []), _batch(2, [])])
+    api.get_status.side_effect = [
+        TesseractVPConnectionError("status read failed"),
+        {"hdmi_delay": {"state": "held", "us": 149773}},
+        {"hdmi_delay": {"state": "held", "us": 149773}},
+    ]
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    first = await coordinator._async_update_data()
+    assert first["picture_delay"] is None
+
+    second = await coordinator._async_update_data()
+    assert second["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
