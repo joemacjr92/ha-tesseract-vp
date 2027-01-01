@@ -168,3 +168,10 @@ All services require selecting the configured Tesseract VP device.
   enough to create safe, understandable Select options.
 - Device discovery and automatic network scanning are not part of initial
   configuration; enter the host explicitly.
+
+
+## Next phase: Home Assistant entity usefulness review
+
+The next user-facing task is an inventory and curation review, not another feature batch. In a new chat, inspect the current remote entity definitions and group every entity by the API endpoint or related functional area that supplies it. For every entity, provide its Home Assistant name, a concise explanation of what it represents, whether it is operationally useful or mainly diagnostic/specialist, and a recommendation. Present an interactive Keep / Disable decision for each item; disabling means using Home Assistant's entity enable/disable registry state, never deleting the entity or its implementation. Do not apply any decisions until the user has reviewed and confirmed them.
+
+Include controls, buttons, switches, selects, binary sensors, sensors, and service-only functions in the inventory. Identify duplicated, transient, low-value, overly technical, or rarely useful entities, but explain trade-offs rather than assuming that diagnostics are unwanted. The inventory must reflect actual current code, not stale counts or prior documentation.
