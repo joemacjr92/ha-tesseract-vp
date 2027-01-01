@@ -76,7 +76,7 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
                 "frames": 3.59,
                 "held": 2,
                 "ahead": 2,
-                "state": "settling",
+                "state": "held",
             },
             "params": {
                 "hdmi_ahead": 1,
