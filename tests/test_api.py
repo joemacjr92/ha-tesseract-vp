@@ -190,6 +190,36 @@ async def test_get_scenes_uses_read_only_request():
 
 
 @pytest.mark.asyncio
+async def test_webhook_list_posts_complete_newline_delimited_body():
+    session = FakeSession({"ok": True})
+    api = TesseractVPApi("cube.local", 8090, session)
+
+    await api.get_webhooks()
+    await api.set_webhooks([
+        "http://192.0.2.5:8123/api/webhook/first",
+        "http://192.0.2.6:8123/api/webhook/second",
+    ])
+    await api.test_webhook("http://192.0.2.5:8123/api/webhook/first")
+
+    assert session.calls == [
+        ("GET", "http://cube.local:8090/api/webhooks", None, None),
+        (
+            "POST",
+            "http://cube.local:8090/api/webhooks",
+            None,
+            "http://192.0.2.5:8123/api/webhook/first\\n"
+            "http://192.0.2.6:8123/api/webhook/second",
+        ),
+        (
+            "POST",
+            "http://cube.local:8090/api/webhooks",
+            {"try": "1"},
+            "http://192.0.2.5:8123/api/webhook/first",
+        ),
+    ]
+
+
+@pytest.mark.asyncio
 async def test_rejects_non_object_json_response():
     session = FakeSession(["unexpected", "array"])
     api = TesseractVPApi("cube.local", 8090, session)
