@@ -251,11 +251,14 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     ).attributes["friendly_name"] == (
         "Theater Tesseract Tone Mapping Adjustment Brightness"
     )
+    navigation_up = registry.async_get("button.theater_tesseract_navigation_up")
+    assert navigation_up is not None
+    assert navigation_up.entity_category is None
     assert hass.states.get("button.theater_tesseract_navigation_up").attributes[
         "friendly_name"
     ] == "Theater Tesseract Navigation Up"
     assert input_entity.entity_category == EntityCategory.DIAGNOSTIC
-    assert hdmi_switch.entity_category == EntityCategory.CONFIG
+    assert hdmi_switch.entity_category is None
     assert hdmi_switch.unique_id == f"{entry.entry_id}_hdmi_input"
     assert hass.states.get(
         "switch.theater_tesseract_input_hdmi_video_layer"
@@ -362,10 +365,19 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         hass.states.get("select.theater_tesseract_profiles_film_profile").state
         == "Cinema"
     )
-    assert (
-        hass.states.get("button.theater_tesseract_scenes_run_scene_movie_night")
-        is not None
+    scene_button = er.async_get(hass).async_get(
+        "button.theater_tesseract_scenes_run_scene_movie_night"
     )
+    assert scene_button is not None
+    assert scene_button.entity_category is None
+    for entity_id in (
+        "button.theater_tesseract_recall_dtm_preset_1",
+        "button.theater_tesseract_recall_dtm_preset_2",
+        "button.theater_tesseract_recall_dtm_preset_3",
+    ):
+        entity = er.async_get(hass).async_get(entity_id)
+        assert entity is not None
+        assert entity.entity_category is None
 
     await hass.services.async_call(
         "select",
@@ -384,6 +396,11 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     )
     load_preset = hass.states.get("select.theater_tesseract_presets_load_preset")
     assert load_preset is not None
+    load_preset_registry = er.async_get(hass).async_get(
+        "select.theater_tesseract_presets_load_preset"
+    )
+    assert load_preset_registry is not None
+    assert load_preset_registry.entity_category is None
     assert load_preset.attributes["action_only"] is True
     assert load_preset.attributes["active_preset_readback"] is False
     assert load_preset.state == "unknown"
