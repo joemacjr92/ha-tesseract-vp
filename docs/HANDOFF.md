@@ -751,3 +751,15 @@ Persistent configuration controls remain in Configuration:
 - Select controls for source-profile assignment, output configuration, and aspect-ratio override.
 
 Diagnostic sensors remain Diagnostic. Playback/session entities remain uncategorized. Tests now assert the category for the moved controls and continue to assert Configuration for actual settings. No entities were removed or disabled, no unique IDs changed, and no live device actions were performed.
+
+
+## 21. Remove the standalone complete-preset selector — 2027-01-01
+
+The user approved removing the action-only **Presets Load Preset** Select entity from the Device page. The API has no reliable active-complete-preset readback, so the selector could never represent a meaningful current state and remained `unknown`.
+
+- Remove only the Select entity and its platform setup registration.
+- Preserve `TesseractVPApi.load_preset()` and the `tesseract_vp.load_preset` Home Assistant service.
+- Preserve the five source-profile Select entities; they assign saved presets to Game, HDMI, Film, Video, and SDR.
+- Preserve DTM preset recall buttons; those are separate DTM-only actions.
+- No API polling, preset behavior, service schema, entity unique IDs outside the removed entity, or device state is changed.
+- Existing installations may retain an orphaned entity-registry entry for the removed unique ID; it will no longer be provided by the integration. Do not reuse that unique ID for another entity.
