@@ -155,6 +155,10 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         err,
                     )
                 else:
+                    data["hdmi"] = paired_hdmi
+                    data["status"] = paired_status
+                    self._last_hdmi = now
+                    self._last_status = now
                     delay = paired_status.get("hdmi_delay", {})
                     if isinstance(delay, dict) and delay.get("state") == "held":
                         data["picture_delay"] = {
