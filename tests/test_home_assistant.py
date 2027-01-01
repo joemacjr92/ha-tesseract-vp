@@ -149,6 +149,7 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
             "saved": True,
             "scenes": [{"name": "Movie night", "steps": ["cec=on"]}],
         },
+        "get_webhooks": {"urls": ["http://192.0.2.99:8123/api/webhook/other"]},
     }
     for method, response in responses.items():
         monkeypatch.setattr(
@@ -161,7 +162,8 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
         "run_scene",
         "load_preset",
         "load_dtm_preset",
-        "run_scene",
+        "set_webhooks",
+        "test_webhook",
     ):
         monkeypatch.setattr(
             TesseractVPApi, method, AsyncMock(return_value={"ok": True})
