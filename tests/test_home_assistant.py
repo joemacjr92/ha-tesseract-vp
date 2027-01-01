@@ -243,7 +243,10 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     assert black_floor.state == "0.0088"
     assert black_floor.attributes["watched"] == 1591
     assert hass.states.get("sensor.theater_tesseract_raw_peak").state == "147.0"
-    assert hass.states.get("sensor.theater_tesseract_average_highlights").state == "119.7"
+    assert (
+        hass.states.get("sensor.theater_tesseract_average_highlights").state
+        == "119.7"
+    )
     assert hass.states.get("sensor.theater_tesseract_scene_target").state == "110.0"
     assert hass.states.get("sensor.theater_tesseract_target_raw").state == "125.0"
     assert hass.states.get("sensor.theater_tesseract_cluster_peak").state == "142.0"
