@@ -13,12 +13,14 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .api import TesseractVPError
 from .entity import TesseractVPEntity
 
-TARGET_NITS = (
-    ("sdr_target_nits", "SDR Target Nits", "target_nits"),
-    ("hdr_target_nits", "HDR Target Nits", "target_nits_hdr"),
+NUMBER_CONTROLS = (
+    ("sdr_target_nits", "SDR Target Nits", "target_nits", 20, 10000, "nits"),
+    ("hdr_target_nits", "HDR Target Nits", "target_nits_hdr", 20, 10000, "nits"),
+    ("clip_nits", "Tone Mapping Clip Nits", "clip_nits", 0, 10000, "nits"),
+    ("tone_mapping_punch", "Tone Mapping Punch", "punch", 0, 10, None),
+    ("lookahead_frames", "Lookahead Frames", "ahead_frames", 0, 2, "frames"),
+    ("hdmi_lookahead_frames", "HDMI Lookahead Frames", "hdmi_ahead", 0, 2, "frames"),
 )
-DEFAULT_MIN_NITS = 20.0
-DEFAULT_MAX_NITS = 10000.0
 
 
 async def async_setup_entry(
@@ -26,11 +28,11 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up target-nits number entities."""
+    """Set up documented numeric processing controls."""
     coordinator = hass.data["tesseract_vp"][entry.entry_id]
     async_add_entities(
         TesseractTargetNitsNumber(coordinator, entry.entry_id, *description)
-        for description in TARGET_NITS
+        for description in NUMBER_CONTROLS
     )
 
 
@@ -42,7 +44,7 @@ def _numeric(value: Any) -> float | None:
 
 
 class TesseractTargetNitsNumber(TesseractVPEntity, NumberEntity):
-    """A live target-nits setting read back from /api/status."""
+    """A numeric processing parameter read back from /api/status."""
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_native_unit_of_measurement = "nits"
@@ -50,10 +52,32 @@ class TesseractTargetNitsNumber(TesseractVPEntity, NumberEntity):
     _attr_mode = NumberMode.BOX
     _attr_icon = "mdi:brightness-6"
 
-    def __init__(self, coordinator, entry_id, unique_key, name, parameter):
+    def __init__(
+        self,
+        coordinator,
+        entry_id,
+        unique_key,
+        name,
+        parameter,
+        minimum,
+        maximum,
+        unit,
+    ):
         super().__init__(coordinator, entry_id, unique_key)
         self._attr_name = name
         self._parameter = parameter
+        self._fallback_min = float(minimum)
+        self._fallback_max = float(maximum)
+        self._attr_native_unit_of_measurement = unit
+        self._attr_icon = (
+            "mdi:brightness-5"
+            if parameter == "clip_nits"
+            else "mdi:target"
+            if parameter == "punch"
+            else "mdi:timer-sand"
+            if parameter in ("ahead_frames", "hdmi_ahead")
+            else "mdi:brightness-6"
+        )
 
     @property
     def native_value(self) -> float | None:
@@ -103,22 +127,23 @@ class TesseractTargetNitsNumber(TesseractVPEntity, NumberEntity):
 
     @property
     def native_min_value(self) -> float:
-        return self._limit("min", DEFAULT_MIN_NITS)
+        return self._limit("min", self._fallback_min)
 
     @property
     def native_max_value(self) -> float:
-        return self._limit("max", DEFAULT_MAX_NITS)
+        return self._limit("max", self._fallback_max)
 
     async def async_set_native_value(self, value: float) -> None:
         """Write the parameter and immediately confirm it from device status."""
         numeric = float(value)
         if not self.native_min_value <= numeric <= self.native_max_value:
+            unit = self.native_unit_of_measurement or ""
             raise HomeAssistantError(
                 f"{self.name} must be between {self.native_min_value:g} "
-                f"and {self.native_max_value:g} nits"
+                f"and {self.native_max_value:g}{f' {unit}' if unit else ''}"
             )
         if not numeric.is_integer():
-            raise HomeAssistantError(f"{self.name} must use whole-nit increments")
+            raise HomeAssistantError(f"{self.name} must use whole-number increments")
         try:
             await self.coordinator.api.set_params({self._parameter: int(numeric)})
             await self.coordinator.async_refresh_status()

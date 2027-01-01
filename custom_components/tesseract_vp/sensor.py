@@ -6,6 +6,7 @@ from typing import Any
 
 from homeassistant.components.sensor import SensorEntity, SensorEntityDescription
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -94,6 +95,7 @@ async def async_setup_entry(
             TesseractSceneCutsSensor(coordinator, entry.entry_id),
             TesseractBarsSensor(coordinator, entry.entry_id, "vertical"),
             TesseractBarsSensor(coordinator, entry.entry_id, "horizontal"),
+            TesseractBlackFloorSensor(coordinator, entry.entry_id),
         ]
     )
     async_add_entities(entities)
@@ -273,6 +275,32 @@ class TesseractToneMappingPeakSensor(TesseractVPEntity, SensorEntity):
             "dtm_active": dtm.get("active"),
             "dtm_held": dtm.get("held"),
             "dtm_reason": dtm.get("reason"),
+        }
+
+
+class TesseractBlackFloorSensor(TesseractVPEntity, SensorEntity):
+    """Automatic black-floor estimate reported by /api/status."""
+
+    _attr_name = "Black floor estimate"
+    _attr_icon = "mdi:brightness-4"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator, entry_id):
+        super().__init__(coordinator, entry_id, "black_floor_estimate")
+
+    @property
+    def native_value(self):
+        status = self.coordinator.data.get("status", {})
+        black_floor = _dict(status, "black_floor")
+        return _number(black_floor.get("floor"))
+
+    @property
+    def extra_state_attributes(self):
+        status = self.coordinator.data.get("status", {})
+        black_floor = _dict(status, "black_floor")
+        return {
+            "off": black_floor.get("off"),
+            "watched": black_floor.get("watched"),
         }
 
 

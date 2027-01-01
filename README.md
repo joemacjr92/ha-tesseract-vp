@@ -27,10 +27,12 @@ release-ready code.
   sound format, measured/fallback status and allowed range as attributes.
 - Selected processing sensors from `/api/status`: tone-mapping peak, scene
   cuts, and detected vertical/horizontal bar percentages.
-- Configuration controls: SDR Target Nits and HDR Target Nits Number entities,
-  plus three DTM preset recall buttons. Target values are read from device
-  status and written only when a user changes a control; DTM slot names are
-  discovered from `/api/dtm-presets`.
+- Configuration controls: SDR Target Nits, HDR Target Nits, Tone Mapping Clip
+  Nits, Tone Mapping Punch, Lookahead Frames, and HDMI Lookahead Frames Number
+  entities, plus three DTM preset recall buttons. Values and limits are read
+  from device status and written only when a user changes a control; DTM slot
+  names are discovered from `/api/dtm-presets`.
+- Diagnostic Black Floor Estimate sensor from `/api/status.black_floor`.
 - Source-profile Select entities for Game, HDMI, Film, Video, and SDR. Options
   are populated from saved presets; current assignments are read from
   `/api/profiles` and changes are sent only on user selection.

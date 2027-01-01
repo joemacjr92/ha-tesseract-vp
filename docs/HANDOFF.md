@@ -311,10 +311,19 @@ CI run #96 passed Ruff and JSON validation but exposed one missing mock for the 
 Implemented on `feature-validation`:
 - Added native Select entities for Game, HDMI, Film, Video, and SDR source-profile mappings.
 - Saved preset names are discovered from `GET /api/presets`; current source-kind mappings are read from `GET /api/profiles`.
-- User selections write through the already documented `POST /api/profiles` form body. The explicit `No preset` option clears a mapping by sending an empty preset name.
+- User selections write through the documented `POST /api/profiles` form body. The explicit `No preset` option clears a mapping by sending an empty preset name.
 - Added 60-second metadata refresh, immediate profile readback after selection, API/coordinator/HA tests, and README feature/limitation corrections.
 
-CI run #98 and the first CI attempt for #99 identified coordinator import-order issues; the exact Ruff-sorted import order has now been corrected. The HA profile-selection test is strengthened to cover state readback and clearing a mapping. CI run #100 passed Ruff and JSON validation but pytest found two fixture/test issues: the diagnostics test did not mock the new presets/profile GET endpoints, and the profile selector test's mocked readback sequence returned the initial mapping after the write. Both have been corrected; CI rerun is pending. No live profile changes were sent to the device.
+CI run #100 exposed missing diagnostics mocks and a profile-readback fixture sequence error. Both were corrected; CI run #101 passed Ruff, pytest, and JSON validation. No live profile changes were sent to the device.
+
+### Third feature batch — additional tone-mapping controls and diagnostics
+
+Implemented on `feature-validation`:
+- Added Number entities for Tone Mapping Clip Nits (`clip_nits`, 0–10,000), Tone Mapping Punch (`punch`, 0–10), Lookahead Frames (`ahead_frames`, 0–2), and HDMI Lookahead Frames (`hdmi_ahead`, 0–2). Bounds are read from the actual `/api/status.limits` arrays; these controls use whole-number increments.
+- Added a diagnostic Black Floor Estimate sensor with the API's `off` and `watched` values as attributes.
+- Expanded HA tests to cover the additional control values, device limits/defaults, and parameter writes. README updated.
+
+Validation status: CI for this third batch is pending. No live setting writes or device changes were performed.
 
 ## 11. Current status summary
 

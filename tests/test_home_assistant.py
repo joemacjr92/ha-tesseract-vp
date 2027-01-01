@@ -82,11 +82,28 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
                 "ahead_frames": 2,
                 "target_nits": 100,
                 "target_nits_hdr": 100,
+                "clip_nits": 4000,
+                "punch": 4,
+                "ahead_frames": 2,
+                "hdmi_ahead": 1,
             },
             "limits": {
-                "target_nits": {"min": 20, "max": 10000, "default": 100},
-                "target_nits_hdr": {"min": 20, "max": 10000, "default": 100},
+                "target_nits": [20, 10000],
+                "target_nits_hdr": [20, 10000],
+                "clip_nits": [0, 10000],
+                "punch": [0, 10],
+                "ahead_frames": [0, 2],
+                "hdmi_ahead": [0, 2],
             },
+            "defaults": {
+                "target_nits": 100,
+                "target_nits_hdr": 0,
+                "clip_nits": 4000,
+                "punch": 4,
+                "ahead_frames": 2,
+                "hdmi_ahead": 1,
+            },
+            "black_floor": {"floor": 0.0088, "off": 0.0, "watched": 1591},
             "peak": {"nits": 100, "key": "target_nits"},
             "dtm": {"active": True, "held": False, "reason": ""},
         },
@@ -132,7 +149,6 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
         "run_scene",
         "load_preset",
         "load_dtm_preset",
-        "set_profile",
     ):
         monkeypatch.setattr(
             TesseractVPApi, method, AsyncMock(return_value={"ok": True})
@@ -179,7 +195,20 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     )
     assert hass.states.get("sensor.theater_tesseract_input_decoder").state == "HEVC"
     assert hass.states.get("number.theater_tesseract_sdr_target_nits").state == "100.0"
-    assert hass.states.get("number.theater_tesseract_hdr_target_nits").state == "100.0"
+    hdr_target = hass.states.get("number.theater_tesseract_hdr_target_nits")
+    assert hdr_target.state == "100.0"
+    assert hdr_target.attributes["device_default"] == 0
+    assert hdr_target.attributes["device_limits"] == [20, 10000]
+    assert hass.states.get("number.theater_tesseract_clip_nits").state == "4000.0"
+    assert hass.states.get("number.theater_tesseract_tone_mapping_punch").state == "4.0"
+    assert hass.states.get("number.theater_tesseract_lookahead_frames").state == "2.0"
+    assert (
+        hass.states.get("number.theater_tesseract_hdmi_lookahead_frames").state
+        == "1.0"
+    )
+    black_floor = hass.states.get("sensor.theater_tesseract_black_floor_estimate")
+    assert black_floor.state == "0.0088"
+    assert black_floor.attributes["watched"] == 1591
     assert hass.states.get("button.theater_tesseract_recall_dtm_preset_1") is not None
     assert (
         hass.states.get("button.theater_tesseract_recall_dtm_preset_1")
@@ -326,6 +355,41 @@ async def test_target_nits_number_writes_and_reads_back(hass, monkeypatch):
     )
 
     TesseractVPApi.set_params.assert_awaited_once_with({"target_nits": 150})
+
+
+async def test_tone_mapping_numbers_write_documented_integer_parameters(
+    hass, monkeypatch
+):
+    """Additional tone-mapping controls write exact numeric API parameters."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {
+            "entity_id": "number.theater_tesseract_tone_mapping_punch",
+            "value": 6,
+        },
+        blocking=True,
+    )
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {
+            "entity_id": "number.theater_tesseract_clip_nits",
+            "value": 3500,
+        },
+        blocking=True,
+    )
+
+    assert TesseractVPApi.set_params.await_args_list[0].args == ({"punch": 6},)
+    assert TesseractVPApi.set_params.await_args_list[1].args == ({"clip_nits": 3500},)
 
 
 async def test_dtm_preset_button_recalls_slot_without_claiming_active_slot(
