@@ -66,6 +66,9 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
             "curve_peak": 151,
             "raw_peak": 147,
             "avg_hl": 119.7,
+            "scene_target": 110,
+            "target_raw": 125,
+            "cluster_peak": 142,
             "cuts": 2,
             "seen_v": 0.0389,
             "seen_h": 0,
@@ -239,6 +242,13 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     black_floor = hass.states.get("sensor.theater_tesseract_black_floor_estimate")
     assert black_floor.state == "0.0088"
     assert black_floor.attributes["watched"] == 1591
+    assert hass.states.get("sensor.theater_tesseract_raw_peak").state == "147.0"
+    assert hass.states.get("sensor.theater_tesseract_average_highlights").state == "119.7"
+    assert hass.states.get("sensor.theater_tesseract_scene_target").state == "110.0"
+    assert hass.states.get("sensor.theater_tesseract_target_raw").state == "125.0"
+    assert hass.states.get("sensor.theater_tesseract_cluster_peak").state == "142.0"
+    assert hass.states.get("sensor.theater_tesseract_dtm_reason") is None
+    assert hass.states.get("binary_sensor.theater_tesseract_dtm_held").state == "off"
     assert hass.states.get("button.theater_tesseract_recall_dtm_preset_1") is not None
     assert (
         hass.states.get("button.theater_tesseract_recall_dtm_preset_1")
@@ -657,7 +667,25 @@ async def test_dtm_preset_button_recalls_slot_without_claiming_active_slot(
     TesseractVPApi.load_dtm_preset.assert_awaited_once_with(2)
     state = hass.states.get("button.theater_tesseract_recall_dtm_preset_2")
     assert state.attributes["preset_name"] == "Bright"
+    assert state.attributes["friendly_name"].endswith("Recall DTM Preset 2: Bright")
     assert "active" not in state.attributes
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    updated_data = dict(coordinator.data)
+    updated_data["dtm_presets"] = {
+        "slots": [
+            {"slot": 1, "name": "Cinema"},
+            {"slot": 2, "name": "Daylight"},
+            {"slot": 3, "name": "Reference"},
+        ]
+    }
+    coordinator.async_set_updated_data(updated_data)
+    await hass.async_block_till_done()
+    updated_state = hass.states.get("button.theater_tesseract_recall_dtm_preset_2")
+    assert updated_state.attributes["preset_name"] == "Daylight"
+    assert updated_state.attributes["friendly_name"].endswith(
+        "Recall DTM Preset 2: Daylight"
+    )
 
 
 async def test_source_profile_select_updates_and_clears_mapping(hass, monkeypatch):
