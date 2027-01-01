@@ -18,6 +18,8 @@ from .const import (
     HDMI_REFRESH_INTERVAL,
     HEALTH_REFRESH_INTERVAL,
     INFO_REFRESH_INTERVAL,
+    MATCH_REFRESH_INTERVAL,
+    STATUS_REFRESH_INTERVAL,
 )
 from .events import parse_event_batch
 from .signal_parser import parse_info
@@ -44,6 +46,8 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._first_refresh = True
         self._last_info: float | None = None
         self._last_hdmi: float | None = None
+        self._last_status: float | None = None
+        self._last_match: float | None = None
         self._last_health: float | None = None
 
     async def _async_update_data(self) -> dict[str, Any]:
@@ -92,6 +96,8 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "info": previous.get("info", {}),
                 "signal": previous.get("signal"),
                 "hdmi": previous.get("hdmi", {}),
+                "status": previous.get("status", {}),
+                "match": previous.get("match", {}),
                 "health": previous.get("health", {}),
             }
 
@@ -123,6 +129,34 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 except TesseractVPError as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP HDMI state for %s: %s",
+                        self.entry_id,
+                        err,
+                    )
+
+            if (
+                self._last_status is None
+                or now - self._last_status >= STATUS_REFRESH_INTERVAL.total_seconds()
+            ):
+                self._last_status = now
+                try:
+                    data["status"] = await self.api.get_status()
+                except TesseractVPError as err:
+                    _LOGGER.warning(
+                        "Unable to refresh Tesseract VP processing status for %s: %s",
+                        self.entry_id,
+                        err,
+                    )
+
+            if (
+                self._last_match is None
+                or now - self._last_match >= MATCH_REFRESH_INTERVAL.total_seconds()
+            ):
+                self._last_match = now
+                try:
+                    data["match"] = await self.api.get_match()
+                except TesseractVPError as err:
+                    _LOGGER.warning(
+                        "Unable to refresh Tesseract VP audio match for %s: %s",
                         self.entry_id,
                         err,
                     )
