@@ -2,9 +2,9 @@
 
 **Repository:** joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
-**Current phase:** Four feature batches are implemented on `feature-validation`, including three documented output-configuration Select entities. Installation is the assumed starting point. New controls have not been live-write-tested.  
-**Output-control implementation commit:** `e583f7cd11aff3cc0ed94e1b8cd26b91743b7087` (followed by this documentation update; inspect the current remote branch head before the next change).  
-**Latest successful CI run:** [Run #116 — 53190845980](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53190845980) (Ruff, pytest: 40 passed, and JSON validation).
+**Current phase:** Approved Picture Delay reliability, optional webhook, and Dashboard scene/preset expansions are implemented on `feature-validation`; final CI reruns are in progress. No live Cube writes or settings changes have been performed.  
+**Working rule:** `feature-validation` only; `main` remains untouched. Inspect the latest remote branch head and CI before every new change.  
+**Latest completed baseline before this expansion:** [Run #116 — 53190845980](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53190845980).
 
 ### New-chat continuity rule
 
@@ -407,3 +407,56 @@ Snapshot: `mode=1`, `applied=1`, empty `msg`, source `builder` / label `Builder`
 - No live setting writes or device changes were performed.
 
 Deferred: `out_gamut` and `low_latency` remain unexposed because the status snapshot gives only numeric ranges [0,2] and the API reference does not define the meanings/labels of those values. Do not guess. Obtain authoritative enum descriptions before adding controls.
+
+
+
+## 14. Approved reliability, webhook, and Dashboard expansion — 2027-01-01
+
+This section records the user's approval to implement all recommendations from the January 1 review. Work is confined to `feature-validation`. No PR, merge, tag, release, manual dispatch, live setting write, or live Cube webhook registration has been performed.
+
+### Picture Delay reliability
+
+- The coordinator watches the event-state signature `source`, `fps`, `res`, and `hdr`. A change immediately invalidates the published Picture Delay pair.
+- It reads `/api/hdmi` and `/api/status` together and publishes only when `status.hdmi_delay.state == "held"`.
+- While settling, it retries on the existing two-second coordinator cadence for a bounded 20-second window. A failed half of the pair, or an unsettled status, leaves the sensor unavailable; no old delay is carried forward.
+- The sensor's value and related attributes are derived from the same paired snapshot, not separate cached HDMI and status responses.
+- Tests cover settling then recovery, timeout, failed HDMI read, and failed status read. Confirm the latest CI rerun before treating the test suite as green.
+
+### Optional Home Assistant webhooks
+
+- The integration options flow accepts a manually entered Home Assistant IPv4 address and HTTP port. It generates a random webhook ID and registers a POST-only, `local_only=True` Home Assistant endpoint.
+- Saving options or setting up the config entry does **not** write to the Cube's webhook list.
+- Explicit device services:
+  - `tesseract_vp.register_webhook`: GET the existing list, append only this integration's URL, POST the complete newline-delimited list, and GET again to verify. Existing URLs are preserved.
+  - `tesseract_vp.unregister_webhook`: remove only this integration URL and verify readback. The last URL is retained in options when the local listener is disabled so cleanup remains possible.
+  - `tesseract_vp.test_webhook`: require that the URL is registered, call `POST /api/webhooks?try=1` for that URL only, and require an actual receipt at this integration's endpoint. It does not use `?test=1`, which would ping every configured URL.
+- The endpoint acknowledges promptly, validates a JSON event, and coalesces follow-up refreshes over a 200 ms window. Webhook payloads do not directly update entities; `/api/events` and its cursor remain the source of truth for ordering and deduplication.
+- Event polling starts at two seconds. After a real webhook receipt it changes to 15 seconds. An unannounced polled event or a missing registered URL restores two-second polling. The registered URL list is checked every three minutes while webhook delivery is confirmed.
+- Options require an IPv4 literal and plain HTTP. Unregister the URL before changing the advertised host or port. Disabling the local listener retains the last URL so it can still be removed from the Cube.
+- Tests cover newline-delimited request bodies, opt-in URL registration preserving other destinations, endpoint receipt confirmation, registration preconditions, URL-removal fallback, missed-webhook fallback, options validation, and cursor-safe event handling. Live Cube registration and delivery remain untested and require the user's explicit action.
+
+### Dashboard controls
+
+- Added an action-only `Load Preset` selector. It lists saved presets but deliberately has no current selection because the API has no reliable active-preset readback.
+- Added one `Run Scene: <name>` button for each scene only when `GET /api/scenes` reports `saved: true`. The API contract is `POST /api/scenes?run=NAME`. Built-in fallback scenes with `saved: false` are not exposed as user-saved buttons.
+- Scene buttons are built at integration setup; reload the integration after editing the saved scene list.
+- DTM slot saving remains deferred: the documented API exposes recall and metadata but no supported save endpoint. Do not invent a save call; saving would overwrite a slot.
+
+### Release-readiness and CI
+
+- README now describes the settled-delay behavior, action-only Dashboard controls, and opt-in webhook lifecycle.
+- Service tests now exercise the existing scene, preset, DTM-preset, and source-profile services, including API-error propagation; webhook service tests cover registration preservation, actual receipt confirmation, and missing configuration.
+- Added Hassfest and HACS validation jobs to `.github/workflows/validate.yml`.
+- Hassfest and Ruff/JSON validation passed on the latest completed validation snapshot after the schema, translation, and manifest-order corrections. The newest tests are being rerun after fixes to the current Home Assistant OptionsFlow API and webhook fallback test timing; check current Actions before claiming full CI success.
+- The HACS action validates the manifest, but repository-level checks currently fail because the repository has no OSI-approved license, GitHub description/topics, or brand icon. The manifest issue tracker is now declared. Do not choose a license or invent branding without the user's approval; repository description/topics and brand assets need owner-level setup.
+- The earlier local teardown-thread warning has not been reproduced in the CI logs reviewed so far. Continue to watch test teardown output; do not claim it is conclusively fixed.
+- HDMI input switching remains a release-scope decision because earlier live testing showed it did not reliably hold state. Do not silently remove or promote it.
+- No live Cube setting changes or webhook writes have been performed.
+
+### Next steps
+
+1. Inspect the latest remote branch head and Actions runs. Fix any remaining Ruff, Hassfest, or pytest failures; verify service tests and webhook lifecycle tests pass.
+2. Resolve HACS repository prerequisites with the user: choose an OSI-approved license, set a repository description and topics, and decide on a brand icon or Home Assistant brands submission.
+3. After automated tests pass, plan a controlled local Home Assistant installation/update and user-approved live webhook registration/test. Do not run `register_webhook`, `test_webhook`, or `unregister_webhook` against the Cube without the user's explicit approval.
+4. Keep DTM slot saving deferred until a documented save endpoint exists. Ask the user to decide whether the HDMI switch belongs in the initial release after its live behavior is retested.
+5. Do not merge, open a PR, tag, release, or change `main` without explicit approval.
