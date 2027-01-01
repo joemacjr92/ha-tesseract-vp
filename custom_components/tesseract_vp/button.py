@@ -7,7 +7,6 @@ from typing import Any
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -54,7 +53,6 @@ async def async_setup_entry(
 class TesseractDtmPresetButton(TesseractVPEntity, ButtonEntity):
     """Recall a DTM-only preset without implying active-slot readback."""
 
-    _attr_entity_category = EntityCategory.CONFIG
     _attr_icon = "mdi:play-box"
 
     def __init__(self, coordinator, entry_id, slot: int) -> None:
@@ -120,7 +118,6 @@ class TesseractDtmPresetButton(TesseractVPEntity, ButtonEntity):
 class TesseractSceneButton(TesseractVPEntity, ButtonEntity):
     """Run one saved Tesseract scene."""
 
-    _attr_entity_category = EntityCategory.CONFIG
     _attr_icon = "mdi:movie-play"
 
     def __init__(self, coordinator, entry_id, scene_name: str) -> None:
@@ -167,7 +164,6 @@ NAVIGATION_CODES = {
 class TesseractNativeButton(TesseractVPEntity, ButtonEntity):
     """Momentary OSD toggle or Android navigation command."""
 
-    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, coordinator, entry_id, unique_id, name, action):
         super().__init__(coordinator, entry_id, unique_id)
