@@ -1,0 +1,98 @@
+"""Coordinator tests using a Home Assistant event bus and mocked API."""
+from __future__ import annotations
+
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from homeassistant.core import HomeAssistant
+
+from custom_components.tesseract_vp.api import TesseractVPConnectionError
+from custom_components.tesseract_vp.const import DOMAIN
+from custom_components.tesseract_vp.coordinator import TesseractVPCoordinator
+
+pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
+
+
+def _batch(last: int, event_ids: list[int]) -> dict:
+    """Create a valid event response."""
+    return {
+        "last": last,
+        "state": {"source": "org.xbmc.kodi", "playing": "yes"},
+        "events": [
+            {"id": event_id, "type": "playing", "value": "yes"}
+            for event_id in event_ids
+        ],
+    }
+
+
+def _api(events: list[dict], *, info_error: Exception | None = None):
+    """Create an API-shaped mock with deterministic responses."""
+    api = SimpleNamespace(
+        get_events=AsyncMock(side_effect=events),
+        get_info=AsyncMock(
+            side_effect=info_error
+            or {
+                "input": {"width": 3840, "height": 2160},
+                "output": {"width": 3840, "height": 2160},
+            }
+        ),
+        get_hdmi=AsyncMock(return_value={"on": True}),
+        get_health=AsyncMock(return_value={"problems": []}),
+    )
+    return api
+
+
+async def test_initial_refresh_does_not_replay_retained_events(hass: HomeAssistant):
+    """The initial snapshot advances the cursor without firing old events."""
+    api = _api([_batch(3, [1, 2, 3]), _batch(4, [4])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    received = []
+    hass.bus.async_listen(
+        f"{DOMAIN}_event", lambda event: received.append(event.data)
+    )
+
+    await coordinator._async_update_data()
+    assert received == []
+    assert coordinator._last_event_id == 3
+
+    await coordinator._async_update_data()
+    assert len(received) == 1
+    assert received[0]["entry_id"] == "entry-id"
+    assert received[0]["event"]["id"] == 4
+
+
+async def test_cursor_reset_resynchronizes_without_replaying(hass: HomeAssistant):
+    """A device cursor reset establishes a new baseline and uses its snapshot."""
+    api = _api([_batch(40, [39, 40]), _batch(2, [1, 2])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    received = []
+    hass.bus.async_listen(
+        f"{DOMAIN}_event", lambda event: received.append(event.data)
+    )
+
+    await coordinator._async_update_data()
+    data = await coordinator._async_update_data()
+
+    assert data["last"] == 2
+    assert data["gap_detected"] is True
+    assert coordinator._last_event_id == 2
+    assert received == []
+
+
+async def test_supplementary_endpoint_failure_keeps_event_state_available(
+    hass: HomeAssistant,
+):
+    """An /api/info failure does not fail the event-backed coordinator update."""
+    api = _api(
+        [_batch(1, [])],
+        info_error=TesseractVPConnectionError("temporary connection error"),
+    )
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    data = await coordinator._async_update_data()
+
+    assert data["state"]["playing"] == "yes"
+    assert data["signal"] is None
+    assert data["hdmi"]["on"] is True
+    assert data["health"]["problems"] == []
