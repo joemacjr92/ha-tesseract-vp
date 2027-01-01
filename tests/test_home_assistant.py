@@ -499,6 +499,64 @@ async def test_services_resolve_device_and_call_api(hass, monkeypatch):
 
     TesseractVPApi.run_scene.assert_awaited_once_with("Movie night")
 
+    await hass.services.async_call(
+        DOMAIN,
+        "load_preset",
+        {"device_id": device.id, "name": "Cinema"},
+        blocking=True,
+    )
+    await hass.services.async_call(
+        DOMAIN,
+        "load_dtm_preset",
+        {"device_id": device.id, "slot": 2},
+        blocking=True,
+    )
+    await hass.services.async_call(
+        DOMAIN,
+        "set_profile",
+        {"device_id": device.id, "kind": "film", "preset": "Cinema"},
+        blocking=True,
+    )
+    TesseractVPApi.load_preset.assert_awaited_once_with("Cinema")
+    TesseractVPApi.load_dtm_preset.assert_awaited_once_with(2)
+    TesseractVPApi.set_profile.assert_awaited_once_with("film", "Cinema")
+
+
+async def test_services_raise_home_assistant_errors_for_api_failures(
+    hass, monkeypatch
+):
+    """Every existing write service surfaces a useful API failure."""
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.tesseract_vp.api import TesseractVPApi, TesseractVPError
+
+    await _patch_api(monkeypatch)
+    failure = TesseractVPError("device rejected request")
+    for method in ("run_scene", "load_preset", "load_dtm_preset", "set_profile"):
+        monkeypatch.setattr(TesseractVPApi, method, AsyncMock(side_effect=failure))
+
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    device = dr.async_get(hass).async_get_device({(DOMAIN, entry.entry_id)})
+    assert device is not None
+
+    calls = (
+        ("run_scene", {"device_id": device.id, "name": "Movie night"}),
+        ("load_preset", {"device_id": device.id, "name": "Cinema"}),
+        ("load_dtm_preset", {"device_id": device.id, "slot": 1}),
+        (
+            "set_profile",
+            {"device_id": device.id, "kind": "film", "preset": "Cinema"},
+        ),
+    )
+    for service, data in calls:
+        with pytest.raises(HomeAssistantError):
+            await hass.services.async_call(
+                DOMAIN, service, data, blocking=True
+            )
+
 
 async def test_hdmi_switch_calls_device(hass, monkeypatch):
     """The exposed HDMI switch invokes the API when toggled."""
@@ -727,6 +785,12 @@ async def test_webhook_registration_preserves_other_urls_and_removes_only_own(
 
     api.get_webhooks.side_effect = get_urls
     api.set_webhooks.side_effect = set_urls
+
+    async def deliver_test(url):
+        coordinator.async_handle_webhook({"type": "test"})
+        return {"ok": True, "sent": True, "status": 200}
+
+    api.test_webhook.side_effect = deliver_test
     device = dr.async_get(hass).async_get_device({(DOMAIN, entry.entry_id)})
     assert device is not None
 
@@ -739,6 +803,34 @@ async def test_webhook_registration_preserves_other_urls_and_removes_only_own(
     ]
 
     await hass.services.async_call(
+        DOMAIN, "test_webhook", {"device_id": device.id}, blocking=True
+    )
+    assert coordinator._webhook_receipt_count == 1
+
+    await hass.services.async_call(
         DOMAIN, "unregister_webhook", {"device_id": device.id}, blocking=True
     )
     assert urls == ["http://192.0.2.99:8123/api/webhook/other"]
+
+
+
+async def test_webhook_services_require_endpoint_configuration(hass, monkeypatch):
+    """Webhook management never writes to the Cube without a configured URL."""
+    from homeassistant.exceptions import HomeAssistantError
+
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    device = dr.async_get(hass).async_get_device({(DOMAIN, entry.entry_id)})
+    assert device is not None
+
+    for service in ("register_webhook", "unregister_webhook", "test_webhook"):
+        with pytest.raises(HomeAssistantError):
+            await hass.services.async_call(
+                DOMAIN,
+                service,
+                {"device_id": device.id},
+                blocking=True,
+            )
