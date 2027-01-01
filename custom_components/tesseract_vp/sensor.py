@@ -1,7 +1,8 @@
-"""Playback and input/output signal sensors."""
+"""Playback, signal, and processing sensors for Tesseract VP."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from homeassistant.components.sensor import SensorEntity, SensorEntityDescription
 from homeassistant.config_entries import ConfigEntry
@@ -45,10 +46,14 @@ SENSORS = (
     ),
 )
 
+# key, name, section, field, unit
 SIGNAL_SENSORS = (
     ("input_resolution", "Input resolution", "input", "resolution", None),
     ("input_frame_rate", "Input frame rate", "input", "fps", "fps"),
     ("input_codec", "Input codec", "input", "codec", None),
+    ("input_decoder", "Input decoder", "input", "decoder", None),
+    ("input_fel", "Input FEL", "input", "fel", None),
+    ("input_processing", "Input processing", "input", "process", None),
     ("input_hdr_format", "Input HDR format", "input", "hdr", None),
     ("input_colour", "Input colour", "input", "colour", None),
     ("input_gamut", "Input gamut", "input", "gamut", None),
@@ -57,6 +62,12 @@ SIGNAL_SENSORS = (
     ("output_signal", "Output signal", "output", "signal", None),
     ("output_colour", "Output colour", "output", "colour", None),
     ("output_gamut", "Output gamut", "output", "gamut", None),
+    ("output_refresh_rate", "Output refresh rate", "output", "hz", "Hz"),
+    ("output_vic", "Output VIC", "output", "vic", None),
+    ("output_tmds_clock", "Output TMDS clock", "output", "tmds_mhz", "MHz"),
+    ("output_trim", "Output trim", "output", "trim", None),
+    ("output_pq_sink", "Output PQ sink", "output", "pq_sink", None),
+    ("output_mapping", "Output mapping", "output", "map", None),
 )
 
 
@@ -67,13 +78,23 @@ async def async_setup_entry(
 ) -> None:
     """Set up Tesseract VP sensors."""
     coordinator = hass.data["tesseract_vp"][entry.entry_id]
-    entities = [
+    entities: list[SensorEntity] = [
         TesseractVPSensor(coordinator, entry.entry_id, description)
         for description in SENSORS
     ]
     entities.extend(
         TesseractSignalSensor(coordinator, entry.entry_id, *description)
         for description in SIGNAL_SENSORS
+    )
+    entities.extend(
+        [
+            TesseractPictureDelaySensor(coordinator, entry.entry_id),
+            TesseractAudioMatchSensor(coordinator, entry.entry_id),
+            TesseractToneMappingPeakSensor(coordinator, entry.entry_id),
+            TesseractSceneCutsSensor(coordinator, entry.entry_id),
+            TesseractBarsSensor(coordinator, entry.entry_id, "vertical"),
+            TesseractBarsSensor(coordinator, entry.entry_id, "horizontal"),
+        ]
     )
     async_add_entities(entities)
 
@@ -119,3 +140,181 @@ class TesseractSignalSensor(TesseractVPEntity, SensorEntity):
                 else None
             )
         return getattr(section, self._state_key, None)
+
+
+def _number(value: Any) -> float | None:
+    """Return a numeric API value, excluding booleans."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def _dict(data: Any, key: str) -> dict[str, Any]:
+    """Return a nested API object or an empty mapping."""
+    value = data.get(key) if isinstance(data, dict) else None
+    return value if isinstance(value, dict) else {}
+
+
+def _milliseconds(value: Any) -> float | None:
+    """Convert an API microsecond value to milliseconds."""
+    number = _number(value)
+    return round(number / 1000, 1) if number is not None else None
+
+
+class TesseractPictureDelaySensor(TesseractVPEntity, SensorEntity):
+    """Current HDMI picture-path delay, as reported by /api/hdmi."""
+
+    _attr_name = "Picture delay"
+    _attr_native_unit_of_measurement = "ms"
+    _attr_icon = "mdi:timer-sync"
+
+    def __init__(self, coordinator, entry_id):
+        super().__init__(coordinator, entry_id, "picture_delay")
+
+    @property
+    def native_value(self):
+        return _milliseconds(self.coordinator.data.get("hdmi", {}).get("lag_us"))
+
+    @property
+    def extra_state_attributes(self):
+        hdmi = self.coordinator.data.get("hdmi", {})
+        status = self.coordinator.data.get("status", {})
+        delay = _dict(status, "hdmi_delay")
+        params = _dict(status, "params")
+        hdcp = _dict(hdmi, "hdcp")
+        return {
+            "target_delay_ms": _milliseconds(delay.get("target_us")),
+            "status_delay_ms": _milliseconds(delay.get("us")),
+            "delay_frames": delay.get("frames"),
+            "held_frames": delay.get("held"),
+            "runtime_ahead_frames": delay.get("ahead"),
+            "delay_fits": delay.get("fits"),
+            "delay_state": delay.get("state"),
+            "configured_hdmi_lookahead_frames": params.get("hdmi_ahead"),
+            "configured_ahead_frames": params.get("ahead_frames"),
+            "timing": hdmi.get("timing"),
+            "lock": hdmi.get("lock"),
+            "lip_sync": hdmi.get("lip_sync"),
+            "input_frame_rate": hdmi.get("fps"),
+            "input_bit_depth": hdmi.get("bits"),
+            "input_hdr": hdmi.get("hdr"),
+            "input_colour": hdmi.get("color"),
+            "allm": hdmi.get("allm"),
+            "decoding": hdmi.get("decoding"),
+            "stable": hdmi.get("stable"),
+            "tmds_hz": hdmi.get("tmds"),
+            "hdcp_state": hdcp.get("state"),
+            "hdcp_ok": hdcp.get("ok"),
+            "hdcp_stuck": hdmi.get("hdcp_stuck"),
+            "hdcp_fixed": hdmi.get("hdcp_fixed"),
+        }
+
+
+class TesseractAudioMatchSensor(TesseractVPEntity, SensorEntity):
+    """Current Tesseract source audio-match delay from /api/match."""
+
+    _attr_name = "Audio match delay"
+    _attr_native_unit_of_measurement = "ms"
+    _attr_icon = "mdi:volume-clock"
+
+    def __init__(self, coordinator, entry_id):
+        super().__init__(coordinator, entry_id, "audio_match_delay")
+
+    @property
+    def native_value(self):
+        return _number(self.coordinator.data.get("match", {}).get("ms"))
+
+    @property
+    def extra_state_attributes(self):
+        match = self.coordinator.data.get("match", {})
+        return {
+            "path": match.get("path"),
+            "rate": match.get("rate"),
+            "sound": match.get("sound"),
+            "measured": match.get("measured"),
+            "own_ms": match.get("own"),
+            "minimum_ms": match.get("lo"),
+            "maximum_ms": match.get("hi"),
+            "ahead": match.get("ahead"),
+            "ready": match.get("ready"),
+            "test_playing": match.get("playing"),
+        }
+
+
+class TesseractToneMappingPeakSensor(TesseractVPEntity, SensorEntity):
+    """Current tone-mapping curve peak from /api/status."""
+
+    _attr_name = "Tone mapping peak"
+    _attr_native_unit_of_measurement = "nits"
+    _attr_icon = "mdi:brightness-6"
+
+    def __init__(self, coordinator, entry_id):
+        super().__init__(coordinator, entry_id, "tone_mapping_peak")
+
+    @property
+    def native_value(self):
+        status = self.coordinator.data.get("status", {})
+        return _number(status.get("curve_peak"))
+
+    @property
+    def extra_state_attributes(self):
+        status = self.coordinator.data.get("status", {})
+        last = _dict(status, "last")
+        dtm = _dict(status, "dtm")
+        peak = _dict(status, "peak")
+        return {
+            "raw_peak_nits": status.get("raw_peak", last.get("raw_peak")),
+            "average_highlights": status.get("avg_hl", last.get("avg_hl")),
+            "scene_target_nits": status.get("scene_target", last.get("scene_target")),
+            "target_raw_nits": status.get("target_raw", last.get("target_raw")),
+            "cluster_peak_nits": status.get("cluster_peak", last.get("cluster_peak")),
+            "target_peak_nits": peak.get("nits"),
+            "peak_setting": peak.get("key"),
+            "dtm_active": dtm.get("active"),
+            "dtm_held": dtm.get("held"),
+            "dtm_reason": dtm.get("reason"),
+        }
+
+
+class TesseractSceneCutsSensor(TesseractVPEntity, SensorEntity):
+    """Scene-cut count reported by the processing status endpoint."""
+
+    _attr_name = "Scene cuts"
+    _attr_icon = "mdi:movie-filter"
+
+    def __init__(self, coordinator, entry_id):
+        super().__init__(coordinator, entry_id, "scene_cuts")
+
+    @property
+    def native_value(self):
+        return self.coordinator.data.get("status", {}).get("cuts")
+
+
+class TesseractBarsSensor(TesseractVPEntity, SensorEntity):
+    """Detected letterbox or pillarbox bar proportion."""
+
+    _attr_native_unit_of_measurement = "%"
+
+    def __init__(self, coordinator, entry_id, orientation):
+        key = f"detected_{orientation}_bars"
+        super().__init__(coordinator, entry_id, key)
+        self._orientation = orientation
+        self._attr_name = f"Detected {orientation} bars"
+        self._attr_icon = "mdi:crop"
+
+    @property
+    def native_value(self):
+        status = self.coordinator.data.get("status", {})
+        key = "seen_v" if self._orientation == "vertical" else "seen_h"
+        value = _number(status.get(key))
+        return round(value * 100, 2) if value is not None else None
+
+    @property
+    def extra_state_attributes(self):
+        status = self.coordinator.data.get("status", {})
+        key = "bar_v" if self._orientation == "vertical" else "bar_h"
+        return {
+            "current_detection": status.get(key),
+            "detection_source": status.get("bars_via"),
+            "aspect_ratio": status.get("aspect"),
+        }
