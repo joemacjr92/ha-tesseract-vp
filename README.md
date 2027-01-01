@@ -4,30 +4,51 @@ A native Home Assistant integration for Tesseract VP.
 
 ## Project status
 
-Early development. The initial implementation is being developed on the
-`feature-validation` branch. The `main` branch is reserved for
+Early development on `feature-validation`. The `main` branch is reserved for
 release-ready code.
 
-## Goals
+## Initial implementation
 
-- Configure one or more Tesseract VP devices through the Home Assistant UI.
-- Consume the Tesseract event API for responsive state updates.
-- Expose playback and signal information as Home Assistant entities.
-- Provide carefully scoped controls and services for theater automations.
-- Recover cleanly from connection loss, restarts, and event-history gaps.
-- Avoid modifying Tesseract's existing webhook, rules, profiles, scenes, or
-  settings during normal integration setup.
+- UI configuration using the device host and API port (default `8090`).
+- One event coordinator per configured Tesseract VP.
+- Event polling through `GET /api/events?since=N` every two seconds.
+- Initial state snapshot without replaying the device's retained event history.
+- Home Assistant event bus notifications named `tesseract_vp_event`.
+- Playback sensors: source, HDR format, output mode, aspect ratio, source
+  resolution, and frame rate.
+- Binary sensors: playing, paused, watching, ALLM, and dynamic tone mapping.
+- HDMI input switch using `GET /api/hdmi` and `POST /api/hdmi?on=1|0`.
+- Slower refresh of `/api/info`, `/api/hdmi`, and `/api/health`.
+- No writes to Tesseract webhooks, rules, profiles, scenes, or settings during
+  setup.
 
-## Initial scope
+## Install for development
 
-The first milestone focuses on connection/configuration, event-driven playback
-state, useful signal entities, diagnostics, and HDMI input control.
+Copy `custom_components/tesseract_vp` into the Home Assistant
+`config/custom_components/` directory, restart Home Assistant, then add
+**Tesseract VP** from Settings > Devices & services.
 
-Calibration workflows, LUT management, waveform/histogram views, and broad
-picture-processing controls are intentionally out of scope for the initial
-integration.
+## API behavior and design constraints
 
-## Development
+Tesseract VP serves plain HTTP on port 8090 by default and handles one request
+at a time. The integration serializes its requests and uses the event cursor
+rather than polling `/api/status` for routine playback changes.
 
-See the project documentation and tests as they are added on
-`feature-validation`.
+The event API retains the last 64 events. The initial request starts at
+`since=0`, takes the current state snapshot and advances the cursor without
+firing old events into Home Assistant. Subsequent events are fired on the HA
+event bus with the original event object in the `event` field.
+
+The API's `POST /api/webhooks` replaces the entire configured URL list. This
+integration deliberately does not call it, preserving existing webhook
+destinations.
+
+## Current limitations
+
+- The first milestone exposes event-state fields only. Detailed `/api/info`
+  signal fields and health problems are available in coordinator diagnostics
+  while their exact field-to-entity mapping is validated.
+- The integration does not yet expose scenes, profiles, CEC, IR, lens memory,
+  aspect controls, or calibration/LUT features.
+- Device discovery and automatic network scanning are not part of initial
+  configuration; enter the host explicitly.
