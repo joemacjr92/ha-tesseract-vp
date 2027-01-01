@@ -145,6 +145,10 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
                 "sdr": "",
             },
         },
+        "get_scenes": {
+            "saved": True,
+            "scenes": [{"name": "Movie night", "steps": ["cec=on"]}],
+        },
     }
     for method, response in responses.items():
         monkeypatch.setattr(
@@ -157,6 +161,7 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
         "run_scene",
         "load_preset",
         "load_dtm_preset",
+        "run_scene",
     ):
         monkeypatch.setattr(
             TesseractVPApi, method, AsyncMock(return_value={"ok": True})
@@ -238,6 +243,11 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         == "Cinema"
     )
     assert hass.states.get("select.theater_tesseract_film_profile").state == "Cinema"
+    load_preset = hass.states.get("select.theater_tesseract_load_preset")
+    assert load_preset is not None
+    assert load_preset.attributes["action_only"] is True
+    assert load_preset.attributes["active_preset_readback"] is False
+    assert load_preset.state == "unknown"
     assert (
         hass.states.get("select.theater_tesseract_game_profile").state
         == "No preset"
