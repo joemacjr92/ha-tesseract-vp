@@ -295,7 +295,7 @@ async def test_periodic_hdmi_failure_invalidates_previously_held_picture_delay(
         TesseractVPConnectionError("periodic HDMI read failed"),
         {"on": True, "lag_us": 151586},
     ]
-    coordinator._last_hdmi = 0
+    coordinator._last_hdmi = -1000
     second = await coordinator._async_update_data()
     assert second["picture_delay"] is None
 
@@ -318,7 +318,7 @@ async def test_periodic_status_failure_invalidates_previously_held_picture_delay
         TesseractVPConnectionError("periodic status read failed"),
         {"hdmi_delay": {"state": "held", "us": 149773}},
     ]
-    coordinator._last_status = 0
+    coordinator._last_status = -1000
     second = await coordinator._async_update_data()
     assert second["picture_delay"] is None
 
