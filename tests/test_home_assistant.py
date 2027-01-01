@@ -1310,7 +1310,8 @@ async def test_mixed_film_controls_and_aspect_shape_buttons(hass, monkeypatch):
     ]
 
     for action in ("follow", "lock", "toggle"):
-        entity_id = f"button.theater_tesseract_playback_aspect_{action}"
+        entity_suffix = "toggle_lock" if action == "toggle" else action
+        entity_id = f"button.theater_tesseract_playback_aspect_{entity_suffix}"
         assert hass.states.get(entity_id) is not None
         assert registry.async_get(entity_id).entity_category is None
         await hass.services.async_call(
