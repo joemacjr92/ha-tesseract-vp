@@ -1195,8 +1195,9 @@ async def test_native_osd_and_navigation_buttons(hass, monkeypatch):
 
 async def test_osd_button_refuses_unknown_visibility(hass, monkeypatch):
     """OSD toggle never guesses when the status response omits visibility."""
-    from custom_components.tesseract_vp.api import TesseractVPApi
     from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.tesseract_vp.api import TesseractVPApi
 
     await _patch_api(monkeypatch)
     monkeypatch.setattr(
