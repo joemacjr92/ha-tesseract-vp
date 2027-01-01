@@ -65,7 +65,8 @@ intentionally deferred.
 - HDMI input switch using `GET /api/hdmi` and `POST /api/hdmi?on=1|0`.
 - Slower refresh of `/api/info` (30 s), `/api/hdmi` (15 s),
   `/api/status` (30 s), `/api/match` (30 s), `/api/health` (60 s),
-  and DTM/preset/profile metadata (60 s).
+  `/api/pjlink` (60 s), `/api/edid` (5 min), and DTM/preset/profile
+  metadata (60 s).
 - Automation services: run a named scene, load a saved preset, load a DTM preset,
   assign a preset to a source profile, and explicitly register, unregister, or
   test the optional webhook.
@@ -82,7 +83,7 @@ intentionally deferred.
 
 ## Entity inventory
 
-Per configured device, the current implementation creates 39 sensors, 7 binary
+Per configured device, the current implementation creates 41 sensors, 7 binary
 sensors, 1 HDMI input switch, 6 Number controls, 12 Select entities, 3 DTM
 recall buttons, and one additional button for each saved scene. DTM button
 friendly names use the API's saved slot names while entity IDs remain stable
@@ -120,11 +121,14 @@ After a webhook receipt, event polling is reduced to 15 seconds; an unannounced
 event or missing URL restores two-second polling. Polling `/api/events` remains
 the source of truth for event ordering and deduplication.
 
-Supplementary `/api/info`, `/api/hdmi`, `/api/status`, `/api/match`, and
-`/api/health` refreshes are deliberately independent of the playback event
-poll. A failure in one of these endpoints does not take the event-backed
-playback entities offline. The status and match endpoints are read-only and
-are refreshed at 30-second intervals to limit serialized API traffic.
+Supplementary `/api/info`, `/api/hdmi`, `/api/status`, `/api/match`,
+`/api/health`, `/api/pjlink`, and `/api/edid` refreshes are deliberately
+independent of the playback event poll. A failure in one of these endpoints
+does not take the event-backed playback entities offline; supplementary data
+retains its last successful snapshot until recovery. PJLink is read every 60
+seconds and EDID every five minutes. Both use GET only: PJLink commands and EDID
+configuration are not exposed. The EDID sensor publishes decoded identities,
+length, applied state, and CEC delay metadata, never the raw EDID blocks.
 
 ## Available services
 
@@ -147,10 +151,10 @@ All services require selecting the configured Tesseract VP device.
   yet exposed as Home Assistant entities/services. Scene and profile
   functionality is available through services; profile assignments also have
   native Select entities.
-- PJLink, EDID, CEC-summary, and calibration/LUT metadata diagnostics are
-  candidates under review, not implemented entities. The API opportunity audit
-  and evidence-based next steps are tracked in
-  [docs/HANDOFF.md](docs/HANDOFF.md#16-api-entity-opportunity-audit--2027-01-01).
+- A read-only PJLink status sensor and compact EDID status sensor are now
+  implemented. A cached CEC-summary sensor and calibration/LUT metadata remain
+  candidates under review. The API opportunity audit and next steps are tracked
+  in [docs/HANDOFF.md](docs/HANDOFF.md#16-api-entity-opportunity-audit--2027-01-01).
 - `out_gamut` and `low_latency` are not exposed because their enum meanings are
   not defined by the installed API reference; numeric ranges alone are not
   enough to create safe, understandable Select options.
