@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .entity import TesseractVPEntity
+from .helpers import api_bool
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -22,11 +23,24 @@ class TesseractBinarySensorDescription(BinarySensorEntityDescription):
 
 
 BINARY_SENSORS = (
-    TesseractBinarySensorDescription(key="playing", name="Playing", state_key="playing", icon="mdi:play-circle"),
-    TesseractBinarySensorDescription(key="paused", name="Paused", state_key="paused", icon="mdi:pause-circle"),
-    TesseractBinarySensorDescription(key="watching", name="Watching", state_key="watching", icon="mdi:movie-open"),
-    TesseractBinarySensorDescription(key="allm", name="ALLM", state_key="allm", icon="mdi:gamepad-variant"),
-    TesseractBinarySensorDescription(key="dtm", name="Dynamic tone mapping", state_key="dtm", icon="mdi:brightness-6"),
+    TesseractBinarySensorDescription(
+        key="playing", name="Playing", state_key="playing", icon="mdi:play-circle"
+    ),
+    TesseractBinarySensorDescription(
+        key="paused", name="Paused", state_key="paused", icon="mdi:pause-circle"
+    ),
+    TesseractBinarySensorDescription(
+        key="watching", name="Watching", state_key="watching", icon="mdi:movie-open"
+    ),
+    TesseractBinarySensorDescription(
+        key="allm", name="ALLM", state_key="allm", icon="mdi:gamepad-variant"
+    ),
+    TesseractBinarySensorDescription(
+        key="dtm",
+        name="Dynamic tone mapping",
+        state_key="dtm",
+        icon="mdi:brightness-6",
+    ),
 )
 
 
@@ -54,7 +68,6 @@ class TesseractVPBinarySensor(TesseractVPEntity, BinarySensorEntity):
 
     @property
     def is_on(self):
-        value = self.coordinator.data["state"].get(self.entity_description.state_key)
-        if value is None:
-            return None
-        return str(value).lower() in ("yes", "on", "true", "1")
+        return api_bool(
+            self.coordinator.data["state"].get(self.entity_description.state_key)
+        )
