@@ -53,6 +53,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_health: float | None = None
         self._last_dtm_presets: float | None = None
         self._last_preset_data: float | None = None
+        self._last_scenes: float | None = None
         self._picture_delay_signature: tuple[Any, ...] | None = None
         self._picture_delay_retry_until: float | None = None
 
@@ -138,6 +139,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "dtm_presets": previous.get("dtm_presets", {}),
                 "presets": previous.get("presets", {}),
                 "profiles": previous.get("profiles", {}),
+                "scenes": previous.get("scenes", {}),
             }
 
             # Picture delay is meaningful only when /api/hdmi and /api/status
@@ -264,6 +266,20 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 except TesseractVPError as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP source profiles for %s: %s",
+                        self.entry_id,
+                        err,
+                    )
+
+            if (
+                self._last_scenes is None
+                or now - self._last_scenes >= PRESET_DATA_REFRESH_INTERVAL.total_seconds()
+            ):
+                self._last_scenes = now
+                try:
+                    data["scenes"] = await self.api.get_scenes()
+                except TesseractVPError as err:
+                    _LOGGER.warning(
+                        "Unable to refresh Tesseract VP saved scenes for %s: %s",
                         self.entry_id,
                         err,
                     )
