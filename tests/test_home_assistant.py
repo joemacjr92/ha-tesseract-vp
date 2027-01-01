@@ -834,3 +834,38 @@ async def test_webhook_services_require_endpoint_configuration(hass, monkeypatch
                 {"device_id": device.id},
                 blocking=True,
             )
+
+
+
+async def test_options_flow_creates_random_local_webhook_id(hass):
+    """Webhook endpoint options require an IPv4 address and persist a random ID."""
+    entry = _entry()
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] == "form"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={"webhook_host": "192.0.2.50", "webhook_port": 8123},
+    )
+
+    assert result["type"] == "create_entry"
+    assert result["data"]["webhook_host"] == "192.0.2.50"
+    assert result["data"]["webhook_port"] == 8123
+    assert isinstance(result["data"]["webhook_id"], str)
+    assert len(result["data"]["webhook_id"]) >= 24
+
+
+async def test_options_flow_rejects_non_ipv4_webhook_host(hass):
+    """The Cube webhook target must use a literal IPv4 address."""
+    entry = _entry()
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={"webhook_host": "homeassistant.local", "webhook_port": 8123},
+    )
+
+    assert result["type"] == "form"
+    assert result["errors"] == {"webhook_host": "invalid_ip"}
