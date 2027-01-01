@@ -1,0 +1,26 @@
+name: Validate
+
+on:
+  push:
+    branches: [feature-validation, tests-and-docs]
+  pull_request:
+    branches: [main, feature-validation]
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/ruff-action@v3
+        with:
+          args: check .
+  validate-json:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate integration JSON
+        run: |
+          python -m json.tool custom_components/tesseract_vp/manifest.json >/dev/null
+          python -m json.tool custom_components/tesseract_vp/strings.json >/dev/null
+          python -m json.tool custom_components/tesseract_vp/translations/en.json >/dev/null
