@@ -9,8 +9,9 @@ HDMI_REFRESH_INTERVAL = timedelta(seconds=15)
 STATUS_REFRESH_INTERVAL = timedelta(seconds=30)
 MATCH_REFRESH_INTERVAL = timedelta(seconds=30)
 HEALTH_REFRESH_INTERVAL = timedelta(seconds=60)
+DTM_PRESETS_REFRESH_INTERVAL = timedelta(seconds=60)
 
-PLATFORMS = ["sensor", "binary_sensor", "switch"]
+PLATFORMS = ["sensor", "binary_sensor", "switch", "number", "button"]
 
 # These are the literal keys in the API's event state object.
 EVENT_STATE_KEYS = {

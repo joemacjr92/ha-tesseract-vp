@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import (
 from .api import TesseractVPApi, TesseractVPError
 from .const import (
     DOMAIN,
+    DTM_PRESETS_REFRESH_INTERVAL,
     EVENT_POLL_INTERVAL,
     HDMI_REFRESH_INTERVAL,
     HEALTH_REFRESH_INTERVAL,
@@ -49,6 +50,16 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_status: float | None = None
         self._last_match: float | None = None
         self._last_health: float | None = None
+        self._last_dtm_presets: float | None = None
+
+    async def async_refresh_status(self) -> dict[str, Any]:
+        """Refresh status immediately after a user-initiated setting change."""
+        status = await self.api.get_status()
+        data = dict(self.data or {})
+        data["status"] = status
+        self._last_status = time.monotonic()
+        self.async_set_updated_data(data)
+        return status
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch events and selectively refresh ancillary API data."""
@@ -99,6 +110,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "status": previous.get("status", {}),
                 "match": previous.get("match", {}),
                 "health": previous.get("health", {}),
+                "dtm_presets": previous.get("dtm_presets", {}),
             }
 
             # These endpoints are supplementary. A failure must not make the
@@ -157,6 +169,21 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 except TesseractVPError as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP audio match for %s: %s",
+                        self.entry_id,
+                        err,
+                    )
+
+            if (
+                self._last_dtm_presets is None
+                or now - self._last_dtm_presets
+                >= DTM_PRESETS_REFRESH_INTERVAL.total_seconds()
+            ):
+                self._last_dtm_presets = now
+                try:
+                    data["dtm_presets"] = await self.api.get_dtm_presets()
+                except TesseractVPError as err:
+                    _LOGGER.warning(
+                        "Unable to refresh Tesseract VP DTM presets for %s: %s",
                         self.entry_id,
                         err,
                     )

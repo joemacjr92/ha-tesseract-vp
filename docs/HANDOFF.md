@@ -295,13 +295,24 @@ The user has asked to pick up the pace. Work in related batches and avoid unnece
 - No PR, merge, tag, release, or edits to `main` without explicit separate approval.
 - At the start of a new chat, read this handoff and inspect the current remote branch/CI state before acting. The user has approved the broad feature-expansion direction; proceed with safe code and test work once the relevant API contracts are verified. Ask only when an unresolved API fact, live write, or consequential action requires user input.
 
+### First feature batch — implementation in progress
+
+Implemented on `feature-validation`:
+- Added **SDR Target Nits** and **HDR Target Nits** as configuration-category Number entities. Values come from `/api/status.params`; bounds use device-reported limits when available and the verified installed-device range (20–10,000 nits) as fallback. The control step is 1 nit.
+- Added three configuration-category DTM preset recall buttons. Slot names are read from `GET /api/dtm-presets` and exposed as button attributes. The API does not report the active slot, so the integration deliberately avoids a synchronized Select.
+- Added serialized form-encoded `POST /api/params` support and immediate status readback after number changes.
+- Added periodic DTM slot-name refresh, API tests, coordinator coverage, and HA entity/action tests.
+- Kept the measured Tone Mapping Peak sensor unchanged and separate from configured target values.
+
+Validation status: awaiting CI for this commit. No live device writes or live HA validation were performed. Next: review CI, then continue with additional documented tone-mapping parameters using the installed API's exact parameter names and device-reported limits/defaults; expand useful processing/output telemetry after that. Do not add undocumented write controls.
+
 ## 11. Current status summary
 
 The integration is installed and running in the user's actual Home Assistant OS environment. The Priority 1 monitoring expansion has been live-verified: Picture Delay matches Tesseract's UI, Audio Match Delay reports its metadata, and processing/signal entities populate. Playback event delivery and playback/signal updates have also been observed live.
 
 The initial-release code audit is complete. The Device Problem sensor correction is implemented on `feature-validation`, covered by a Home Assistant lifecycle test, and validated by successful CI run #92. Live Home Assistant verification of this corrected health lifecycle has not yet been performed.
 
-The user has approved broad feature expansion on `feature-validation`, not just DTM Preset and peak-nits controls. The requested controls are named **SDR Target Nits** and **HDR Target Nits**, alongside DTM Preset recall. A broad candidate inventory and phased implementation sequence are now documented in Section 8. Home Assistant organization strategy is documented in Section 12. Runtime code has not yet been changed for the expansion because the installed firmware's authoritative API contract for `/api/params`, `/api/dtm-presets`, and active DTM slot readback still needs verification.
+The user has approved broad feature expansion on `feature-validation`, not just DTM Preset and peak-nits controls. The requested controls are named **SDR Target Nits** and **HDR Target Nits**, alongside DTM Preset recall. A broad candidate inventory and phased implementation sequence are now documented in Section 8. Home Assistant organization strategy is documented in Section 12. The first implementation batch now adds SDR Target Nits and HDR Target Nits Number entities, plus three DTM preset recall buttons. The controls use the installed API documentation in `docs/API-nightly-20261229.md`; target values are read from `/api/status.params`, written through form-encoded `POST /api/params`, and confirmed by an immediate status refresh. DTM slot names are read from `GET /api/dtm-presets`; the API does not report the active slot, so the integration intentionally exposes action buttons rather than a misleading synchronized Select. The existing measured Tone Mapping Peak sensor remains separate.
 
 No Home Assistant configuration changes, PR, merge, tag, or release were made. `main` remains untouched.
 

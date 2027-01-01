@@ -77,6 +77,18 @@ class TesseractVPApi:
         """Read the current source audio-match delay without changing settings."""
         return await self._request("GET", "/api/match")
 
+    async def get_dtm_presets(self) -> dict[str, Any]:
+        """Read the three named DTM-only preset slots."""
+        return await self._request("GET", "/api/dtm-presets")
+
+    async def set_params(self, params: dict[str, int | float]) -> dict[str, Any]:
+        """Update live processing parameters using the documented form body."""
+        return await self._request(
+            "POST",
+            "/api/params",
+            data={key: str(value) for key, value in params.items()},
+        )
+
     async def get_health(self) -> dict[str, Any]:
         return await self._request("GET", "/api/health")
 

@@ -77,7 +77,16 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
                 "ahead": 2,
                 "state": "settling",
             },
-            "params": {"hdmi_ahead": 1, "ahead_frames": 2},
+            "params": {
+                "hdmi_ahead": 1,
+                "ahead_frames": 2,
+                "target_nits": 100,
+                "target_nits_hdr": 100,
+            },
+            "limits": {
+                "target_nits": {"min": 20, "max": 10000, "default": 100},
+                "target_nits_hdr": {"min": 20, "max": 10000, "default": 100},
+            },
             "peak": {"nits": 100, "key": "target_nits"},
             "dtm": {"active": True, "held": False, "reason": ""},
         },
@@ -87,6 +96,13 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
             "ahead": False, "ready": True, "playing": False,
         },
         "get_health": {"problems": []},
+        "get_dtm_presets": {
+            "slots": [
+                {"slot": 1, "name": "Cinema"},
+                {"slot": 2, "name": "Bright"},
+                {"slot": 3, "name": "Reference"},
+            ]
+        },
     }
     for method, response in responses.items():
         monkeypatch.setattr(
@@ -94,6 +110,7 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
         )
     for method in (
         "set_hdmi",
+        "set_params",
         "run_scene",
         "load_preset",
         "load_dtm_preset",
@@ -143,6 +160,14 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         == "3.89"
     )
     assert hass.states.get("sensor.theater_tesseract_input_decoder").state == "HEVC"
+    assert hass.states.get("number.theater_tesseract_sdr_target_nits").state == "100.0"
+    assert hass.states.get("number.theater_tesseract_hdr_target_nits").state == "100.0"
+    assert hass.states.get("button.theater_tesseract_recall_dtm_preset_1") is not None
+    assert (
+        hass.states.get("button.theater_tesseract_recall_dtm_preset_1")
+        .attributes["preset_name"]
+        == "Cinema"
+    )
 
 
 async def test_config_entry_unloads_cleanly(hass, monkeypatch):
@@ -256,6 +281,54 @@ async def test_hdmi_switch_calls_device(hass, monkeypatch):
     )
 
     TesseractVPApi.set_hdmi.assert_awaited_once_with(False)
+
+async def test_target_nits_number_writes_and_reads_back(hass, monkeypatch):
+    """Target-nits number controls write documented params and refresh status."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {
+            "entity_id": "number.theater_tesseract_sdr_target_nits",
+            "value": 150,
+        },
+        blocking=True,
+    )
+
+    TesseractVPApi.set_params.assert_awaited_once_with({"target_nits": 150})
+
+
+async def test_dtm_preset_button_recalls_slot_without_claiming_active_slot(
+    hass, monkeypatch
+):
+    """DTM preset buttons recall a slot and expose its name, not active state."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    await hass.services.async_call(
+        "button",
+        "press",
+        {"entity_id": "button.theater_tesseract_recall_dtm_preset_2"},
+        blocking=True,
+    )
+
+    TesseractVPApi.load_dtm_preset.assert_awaited_once_with(2)
+    state = hass.states.get("button.theater_tesseract_recall_dtm_preset_2")
+    assert state.attributes["preset_name"] == "Bright"
+    assert "active" not in state.attributes
+
 
 async def test_device_problem_sensor_health_lifecycle(hass, monkeypatch):
     """Unknown health becomes healthy/problem as valid API snapshots arrive."""

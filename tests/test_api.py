@@ -72,6 +72,36 @@ async def test_status_and_match_use_read_only_get_requests():
 
 
 @pytest.mark.asyncio
+async def test_dtm_presets_uses_read_only_get_request():
+    session = FakeSession({"slots": [{"slot": 1, "name": "Cinema"}]})
+    api = TesseractVPApi("cube.local", 8090, session)
+
+    result = await api.get_dtm_presets()
+
+    assert result["slots"][0]["name"] == "Cinema"
+    assert session.calls == [
+        ("GET", "http://cube.local:8090/api/dtm-presets", None, None)
+    ]
+
+
+@pytest.mark.asyncio
+async def test_set_params_posts_form_encoded_parameter_values():
+    session = FakeSession({"ok": True})
+    api = TesseractVPApi("cube.local", 8090, session)
+
+    await api.set_params({"target_nits": 150, "target_nits_hdr": 190})
+
+    assert session.calls == [
+        (
+            "POST",
+            "http://cube.local:8090/api/params",
+            None,
+            {"target_nits": "150", "target_nits_hdr": "190"},
+        )
+    ]
+
+
+@pytest.mark.asyncio
 async def test_hdmi_switch_posts_on_parameter():
     session = FakeSession({"ok": True})
     api = TesseractVPApi("cube.local", 8090, session)

@@ -48,6 +48,9 @@ def _api(events: list[dict], *, info_error: Exception | None = None):
             return_value={"path": "hdmi", "rate": "24", "sound": "eac3", "ms": 0}
         ),
         get_health=AsyncMock(return_value={"problems": []}),
+        get_dtm_presets=AsyncMock(
+            return_value={"slots": [{"slot": 1, "name": "Cinema"}]}
+        ),
     )
 
 
@@ -107,6 +110,7 @@ async def test_supplementary_endpoint_failure_keeps_event_state_available(
     assert data["status"]["curve_peak"] == 151
     assert data["match"]["ms"] == 0
     assert data["health"]["problems"] == []
+    assert data["dtm_presets"]["slots"][0]["name"] == "Cinema"
 
 
 async def test_status_and_match_are_refreshed_as_read_only_snapshots(
