@@ -226,3 +226,19 @@ async def test_rejects_non_object_json_response():
 
     with pytest.raises(TesseractVPError):
         await api.get_name()
+
+
+
+@pytest.mark.asyncio
+async def test_pjlink_and_edid_use_read_only_get_requests():
+    """PJLink and EDID diagnostics use GET only; no device commands are sent."""
+    session = FakeSession({"ok": True})
+    api = TesseractVPApi("cube.local", 8090, session)
+
+    await api.get_pjlink()
+    await api.get_edid()
+
+    assert session.calls == [
+        ("GET", "http://cube.local:8090/api/pjlink", None, None),
+        ("GET", "http://cube.local:8090/api/edid", None, None),
+    ]
