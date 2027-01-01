@@ -26,24 +26,24 @@ class TesseractBinarySensorDescription(BinarySensorEntityDescription):
 
 BINARY_SENSORS = (
     TesseractBinarySensorDescription(
-        key="playing", name="Playing", state_key="playing", icon="mdi:play-circle"
+        key="playing", name="Playback Playing", state_key="playing", icon="mdi:play-circle"
     ),
     TesseractBinarySensorDescription(
-        key="paused", name="Paused", state_key="paused", icon="mdi:pause-circle"
+        key="paused", name="Playback Paused", state_key="paused", icon="mdi:pause-circle"
     ),
     TesseractBinarySensorDescription(
-        key="watching", name="Watching", state_key="watching", icon="mdi:movie-open"
+        key="watching", name="Playback Watching", state_key="watching", icon="mdi:movie-open"
     ),
     TesseractBinarySensorDescription(
         key="allm",
-        name="ALLM",
+        name="Input ALLM",
         state_key="allm",
         icon="mdi:gamepad-variant",
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     TesseractBinarySensorDescription(
         key="dtm",
-        name="Dynamic tone mapping",
+        name="Tone Mapping Active",
         state_key="dtm",
         icon="mdi:brightness-6",
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -90,7 +90,7 @@ class TesseractVPBinarySensor(TesseractVPEntity, BinarySensorEntity):
 class TesseractDTMHeldBinarySensor(TesseractVPEntity, BinarySensorEntity):
     """Report whether the DTM processor is holding its current scene state."""
 
-    _attr_name = "DTM Held"
+    _attr_name = "Tone Mapping DTM Held"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:pause-circle"
 
@@ -107,7 +107,7 @@ class TesseractDTMHeldBinarySensor(TesseractVPEntity, BinarySensorEntity):
 class TesseractVPProblemSensor(TesseractVPEntity, BinarySensorEntity):
     """Report active problems from the Tesseract VP health endpoint."""
 
-    _attr_name = "Device problem"
+    _attr_name = "Device Health Problem"
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_entity_registry_enabled_default = True
