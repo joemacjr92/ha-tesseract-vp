@@ -995,7 +995,7 @@ def _make_test_edid(name: str) -> str:
     raw = bytearray(256)
     raw[8:10] = (0x4C2D).to_bytes(2, "big")  # SAM vendor ID
     descriptor = bytearray(18)
-    descriptor[:5] = b"\\x00\\x00\\x00\\xfc\\x00"
+    descriptor[:5] = b"\x00\x00\x00\\xfc\x00"
     encoded = name.encode("ascii")[:13]
     descriptor[5 : 5 + len(encoded)] = encoded
     raw[54:72] = descriptor
