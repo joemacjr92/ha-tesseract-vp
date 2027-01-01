@@ -251,7 +251,7 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     ).attributes["friendly_name"] == (
         "Theater Tesseract Tone Mapping Adjustment Brightness"
     )
-    navigation_up = registry.async_get("button.theater_tesseract_navigation_up")
+    navigation_up = entity_registry.async_get("button.theater_tesseract_navigation_up")
     assert navigation_up is not None
     assert navigation_up.entity_category is None
     assert hass.states.get("button.theater_tesseract_navigation_up").attributes[
