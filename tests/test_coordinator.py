@@ -301,3 +301,26 @@ async def test_periodic_hdmi_failure_invalidates_previously_held_picture_delay(
 
     third = await coordinator._async_update_data()
     assert third["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
+
+
+
+async def test_periodic_status_failure_invalidates_previously_held_picture_delay(
+    hass: HomeAssistant,
+):
+    """A later status-read failure invalidates the paired delay snapshot."""
+    api = _api([_batch(1, []), _batch(2, [])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    first = await coordinator._async_update_data()
+    assert first["picture_delay"] is not None
+
+    api.get_status.side_effect = [
+        TesseractVPConnectionError("periodic status read failed"),
+        {"hdmi_delay": {"state": "held", "us": 149773}},
+    ]
+    coordinator._last_status = 0
+    second = await coordinator._async_update_data()
+    assert second["picture_delay"] is None
+
+    third = await coordinator._async_update_data()
+    assert third["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
