@@ -28,6 +28,14 @@
       "hdmi_input_range": {
         "name": "HDMI Input Range"
       }
+    },
+    "sensor": {
+      "pjlink_status": {
+        "name": "PJLink status"
+      },
+      "edid_status": {
+        "name": "EDID status"
+      }
     }
   },
   "options": {
