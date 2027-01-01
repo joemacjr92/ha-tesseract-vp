@@ -271,7 +271,7 @@ async def test_removed_webhook_url_restores_fast_event_polling(hass: HomeAssista
     coordinator._last_event_id = 1
     coordinator._first_refresh = False
     coordinator._webhook_confirmed = True
-    coordinator._last_webhook_check = 0
+    coordinator._last_webhook_check = None
     coordinator._set_event_poll_interval(15)
 
     await coordinator._async_update_data()
