@@ -57,6 +57,16 @@ async def test_diagnostics_redact_host_and_media_file_paths(hass, monkeypatch):
     )
     monkeypatch.setattr(
         TesseractVPApi,
+        "get_pjlink",
+        AsyncMock(return_value={"ready": False, "last": {}, "black": {}}),
+    )
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_edid",
+        AsyncMock(return_value={"mode": 0, "applied": 0, "src": "receiver", "len": 0}),
+    )
+    monkeypatch.setattr(
+        TesseractVPApi,
         "get_dtm_presets",
         AsyncMock(return_value={"slots": []}),
     )
