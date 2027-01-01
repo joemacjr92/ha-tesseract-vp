@@ -61,15 +61,16 @@ release-ready code.
   `/api/status` (30 s), `/api/match` (30 s), `/api/health` (60 s),
   and DTM/preset/profile metadata (60 s).
 - Automation services: run a named scene, load a saved preset, load a DTM preset,
-  and assign a preset to a source profile.
+  assign a preset to a source profile, and explicitly register, unregister, or
+  test the optional webhook.
 - No writes to Tesseract webhooks, rules, profiles, scenes, or settings during
   setup. Optional webhooks are configured in the integration options with a
   Home Assistant IPv4 address and port; this creates a random, local-only HA
   webhook endpoint but does not register it on the Cube. If you disable the
   listener, its last URL is retained so the unregister service can still remove
   it from the Cube. Unregister before changing the advertised host or port.
-  Explicit services
-  register the URL while preserving other destinations, remove only this
+  Explicit services register the URL while preserving other destinations,
+  remove only this
   integration's URL, and test delivery with `POST /api/webhooks?try=1` plus
   confirmation that the event actually reached this integration.
 
