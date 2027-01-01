@@ -269,11 +269,7 @@ class TesseractAspectRatioSelect(TesseractVPEntity, SelectEntity):
         if option not in ASPECT_RATIO_VALUES:
             raise HomeAssistantError(f"Unsupported aspect ratio: {option}")
         try:
-            await self.coordinator.api.set_params(
-                {"aspect_force": ASPECT_RATIO_VALUES[option]}
-            )
+            await self.coordinator.api.set_params({"aspect_force": ASPECT_RATIO_VALUES[option]})
             await self.coordinator.async_refresh_status()
         except TesseractVPError as err:
-            raise HomeAssistantError(
-                f"Unable to update or confirm aspect ratio: {err}"
-            ) from err
+            raise HomeAssistantError(f"Unable to update or confirm aspect ratio: {err}") from err

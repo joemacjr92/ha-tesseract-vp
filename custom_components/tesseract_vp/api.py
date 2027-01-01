@@ -71,14 +71,11 @@ class TesseractVPApi:
 
     async def get_status(self, *, lite: bool = False) -> dict[str, Any]:
         """Read processing and HDMI timing status without changing settings."""
-        params = {"lite": 1} if lite else None
-        return await self._request("GET", "/api/status", params=params)
+        return await self._request("GET", "/api/status", params={"lite": 1} if lite else None)
 
     async def set_osd(self, visible: bool) -> dict[str, Any]:
         """Show or hide the on-screen display."""
-        return await self._request(
-            "POST", "/api/osd", params={"show": 1 if visible else 0}
-        )
+        return await self._request("POST", "/api/osd", params={"show": 1 if visible else 0})
 
     async def send_key(self, code: int) -> dict[str, Any]:
         """Send a documented Android navigation key code."""

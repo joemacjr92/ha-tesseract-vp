@@ -1183,11 +1183,11 @@ async def test_native_osd_and_navigation_buttons(hass, monkeypatch):
     )
     await hass.services.async_call(
         "button", "press",
-        {"entity_id": "button.theater_tesseract_nav_up"}, blocking=True
+        {"entity_id": "button.theater_tesseract_up"}, blocking=True
     )
     await hass.services.async_call(
         "button", "press",
-        {"entity_id": "button.theater_tesseract_nav_select"}, blocking=True
+        {"entity_id": "button.theater_tesseract_select"}, blocking=True
     )
     TesseractVPApi.set_osd.assert_awaited_once_with(True)
     assert TesseractVPApi.send_key.await_args_list == [call(19), call(23)]
