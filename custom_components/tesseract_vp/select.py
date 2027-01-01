@@ -192,7 +192,6 @@ class TesseractOutputSelect(TesseractVPEntity, SelectEntity):
 class TesseractLoadPresetSelect(TesseractVPEntity, SelectEntity):
     """Action-only selector for loading a saved complete preset."""
 
-    _attr_entity_category = EntityCategory.CONFIG
     _attr_icon = "mdi:folder-download"
 
     def __init__(self, coordinator, entry_id) -> None:
