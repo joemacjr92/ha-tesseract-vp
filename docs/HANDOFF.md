@@ -2,9 +2,13 @@
 
 **Repository:** joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
-**Current phase:** First three feature batches implemented and CI-validated on `feature-validation`; installation is the assumed starting point for the next phase. New controls have not been live-write-tested.  
-**Current branch HEAD before this documentation update:** `1f6ee961ef489357a38d0a591e7303ab056d487b`  
-**Latest successful CI run:** [Run #108 — 53188817848](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53188817848)
+**Current phase:** Three initial feature batches are implemented; the output-configuration batch is now being added from the user's read-only device snapshot. Installation is the assumed starting point. New controls have not been live-write-tested.  
+**Branch HEAD at start of this batch:** `98cc6116c58e7f2b0b0fbdd2d1a627a40300cf55`  
+**Latest successful CI run at start of this batch:** [Run #108 — 53188817848](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53188817848)
+
+### New-chat continuity rule
+
+Do not ask the user to re-fetch or paste the same `/api/status`, `/api/picture`, or `/api/edid` data at the start of every chat. The read-only snapshots and their interpretation are recorded in Section 13 below. Treat those snapshots as the current evidence baseline; ask for a new snapshot only when a specific unresolved question genuinely requires a different device mode or a fresh state. At the start of each session, inspect this handoff and the remote branch/CI state first.
 
 - [Working branch](https://github.com/joemacjr92/ha-tesseract-vp/tree/feature-validation)
 - [Handoff document](https://github.com/joemacjr92/ha-tesseract-vp/blob/feature-validation/docs/HANDOFF.md)
@@ -350,3 +354,53 @@ The user asked how to keep a larger entity set organized in the HA UI. The integ
 
 This approach uses HA's actual entity categories for the device page and dashboard sections for the finer functional grouping. It also avoids hiding important controls from device-wide actions accidentally: configuration/diagnostic entities are intentionally excluded from default whole-device/area actions and default voice-assistant exposure.
 
+
+
+## 13. Read-only device evidence captured 2027-01-01
+
+The user supplied one read-only snapshot from each endpoint. These are durable project evidence and should be reused across new chats; do not repeatedly ask the user to paste them.
+
+### `GET /api/status`
+
+Relevant current values from `params`:
+
+- `out_hdr=0` (SDR), `out_rate=1` (Match film), `hdmi_range=0` (Auto).
+- `out_gamut=2`, `low_latency=2`.
+- `target_nits=100`, `target_nits_hdr=100`.
+- The active `peak` object is `{"nits":100,"key":"target_nits"}`.
+- DTM reports inactive with reason `no HDR10 frames: SDR or menus`.
+
+Relevant device limits:
+
+- `out_hdr: [0,3]`, `out_rate: [0,120]`, `hdmi_range: [0,2]`.
+- `out_gamut: [0,2]`, `low_latency: [0,2]`.
+- `target_nits_hdr: [20,10000]`.
+
+Relevant device defaults:
+
+- `target_nits_hdr=0`, while the current configured value is 100 and its minimum allowed value is 20.
+- `out_hdr=0`, `out_rate=1`, `hdmi_range=0`, `out_gamut=2`, `low_latency=2`.
+
+Interpretation and implementation decisions:
+
+- The HDR Target Nits zero-default hypothesis is strengthened: the current active peak key is `target_nits`, DTM says no HDR10 frames are present, and `target_nits_hdr` is configured to 100 even though its device default is zero and its valid minimum is 20. This is consistent with zero being an inactive/default sentinel when the HDR target is not active. It does not yet prove behavior in HDR10 output mode. Keep zero non-writable and do not relabel it Auto/inherit.
+- The API reference explicitly defines `out_hdr`: 0 SDR, 1 HDR10, 2 HDR passthrough, 3 SDR-gamma picture with HDR films flagged HDR10.
+- The API reference explicitly defines `out_rate`: 0 app default, 1 match the film. Although its reported numeric limit is [0,120], expose only these two documented values.
+- The API reference explicitly defines `hdmi_range`: 0 Auto (follows the source AVI flag), 1 Limited, 2 Full.
+- The status snapshot reports `out_gamut` and `low_latency` numeric ranges but does not define the labels/semantics of their values. Do not expose them as Selects or guess the mapping until authoritative option descriptions are available.
+
+### `GET /api/picture`
+
+Snapshot: `frame=0`, `source="video"`, `target=100`, `rows=[0,0]`, and all channel, white-clip, black-zero, percentile, mean, APL, and average-nits metrics are zero. This is an idle/empty diagnostic snapshot, not evidence of active clipping or black crush. Revisit during active video only if a specific picture-diagnostic feature is being evaluated; do not add routine polling of this endpoint.
+
+### `GET /api/edid`
+
+Snapshot: `mode=1`, `applied=1`, empty `msg`, source `builder` / label `Builder`, generated EDID length 256 bytes. The generated EDID identifies as `Cube VP`; the receiver EDID identifies as `DRAGON`. This confirms the builder EDID is selected and applied and provides a useful baseline for a future compact EDID/receiver diagnostic. Do not poll it routinely unless a concrete use case justifies it.
+
+### Output configuration batch — implementation plan/status
+
+- Implement native Configuration Select entities for Output HDR Mode, Output Frame Rate, and HDMI Input Range, using only the explicit API mappings above.
+- Use serialized `POST /api/params` writes and immediate `GET /api/status` readback. Do not use optimistic state.
+- Preserve existing unique IDs and categories. No live setting writes are part of code validation.
+- Defer `out_gamut` and `low_latency` until their enum labels/meanings are documented.
+- Add API/entity tests, translation entries, README notes, and update this handoff with commit and CI results.

@@ -37,6 +37,13 @@ release-ready code.
 - Source-profile Select entities for Game, HDMI, Film, Video, and SDR. Options
   are populated from saved presets; current assignments are read from
   `/api/profiles` and changes are sent only on user selection.
+- Output configuration Select entities for Output HDR Mode (`out_hdr`),
+  Output Frame Rate (`out_rate`), and HDMI Input Range (`hdmi_range`).
+  Choices are limited to the explicit mappings in the installed API reference;
+  every change is followed by `/api/status` readback.
+- `out_gamut` and `low_latency` are not exposed yet: the current status
+  snapshot supplies numeric ranges but the API reference does not define the
+  meaning of each enum value, so the integration does not guess labels.
 - HA device-page organization: primary playback entities remain uncategorized,
   adjustable controls and the HDMI switch use Configuration, and technical
   signal/processing/health telemetry uses Diagnostic. No dashboard is created

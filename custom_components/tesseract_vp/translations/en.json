@@ -16,5 +16,18 @@
     "abort": {
       "already_configured": "This Tesseract VP is already configured."
     }
+  },
+  "entity": {
+    "select": {
+      "output_hdr_mode": {
+        "name": "Output HDR Mode"
+      },
+      "output_frame_rate": {
+        "name": "Output Frame Rate"
+      },
+      "hdmi_input_range": {
+        "name": "HDMI Input Range"
+      }
+    }
   }
 }

@@ -85,6 +85,9 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
                 "target_nits_hdr": 100,
                 "clip_nits": 4000,
                 "punch": 4,
+                "out_hdr": 0,
+                "out_rate": 1,
+                "hdmi_range": 0,
             },
             "limits": {
                 "target_nits": [20, 10000],
@@ -93,6 +96,9 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
                 "punch": [0, 10],
                 "ahead_frames": [0, 2],
                 "hdmi_ahead": [0, 2],
+                "out_hdr": [0, 3],
+                "out_rate": [0, 120],
+                "hdmi_range": [0, 2],
             },
             "defaults": {
                 "target_nits": 100,
@@ -101,6 +107,9 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
                 "punch": 4,
                 "ahead_frames": 2,
                 "hdmi_ahead": 1,
+                "out_hdr": 0,
+                "out_rate": 1,
+                "hdmi_range": 0,
             },
             "black_floor": {"floor": 0.0088, "off": 0.0, "watched": 1591},
             "peak": {"nits": 100, "key": "target_nits"},
@@ -233,6 +242,121 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         hass.states.get("select.theater_tesseract_game_profile").state
         == "No preset"
     )
+
+
+async def test_output_configuration_selects_write_and_read_back(
+    hass, monkeypatch
+):
+    """Output selectors write documented values and expose device readback."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    status = {
+        "params": {"out_hdr": 0, "out_rate": 1, "hdmi_range": 0},
+    }
+
+    async def apply_params(params):
+        status["params"].update(params)
+        return {"ok": True}
+
+    monkeypatch.setattr(
+        TesseractVPApi, "get_status", AsyncMock(return_value=status)
+    )
+    monkeypatch.setattr(
+        TesseractVPApi, "set_params", AsyncMock(side_effect=apply_params)
+    )
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    for entity_id in (
+        "select.theater_tesseract_output_hdr_mode",
+        "select.theater_tesseract_output_frame_rate",
+        "select.theater_tesseract_hdmi_input_range",
+    ):
+        entity = registry.async_get(entity_id)
+        assert entity is not None
+        assert entity.entity_category == EntityCategory.CONFIG
+
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {
+            "entity_id": "select.theater_tesseract_output_hdr_mode",
+            "option": "HDR10",
+        },
+        blocking=True,
+    )
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {
+            "entity_id": "select.theater_tesseract_output_frame_rate",
+            "option": "Application default",
+        },
+        blocking=True,
+    )
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {
+            "entity_id": "select.theater_tesseract_hdmi_input_range",
+            "option": "Full",
+        },
+        blocking=True,
+    )
+
+    assert hass.states.get(
+        "select.theater_tesseract_output_hdr_mode"
+    ).state == "HDR10"
+    assert hass.states.get(
+        "select.theater_tesseract_output_frame_rate"
+    ).state == "Application default"
+    assert hass.states.get(
+        "select.theater_tesseract_hdmi_input_range"
+    ).state == "Full"
+    assert TesseractVPApi.set_params.await_args_list == [
+        pytest.call({"out_hdr": 1}),
+        pytest.call({"out_rate": 0}),
+        pytest.call({"hdmi_range": 2}),
+    ]
+
+
+async def test_output_select_does_not_optimistically_change_on_write_error(
+    hass, monkeypatch
+):
+    """A failed write leaves the selected state at the last device readback."""
+    from homeassistant.exceptions import HomeAssistantError
+    from custom_components.tesseract_vp.api import TesseractVPApi, TesseractVPError
+
+    await _patch_api(monkeypatch)
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "set_params",
+        AsyncMock(side_effect=TesseractVPError("device rejected setting")),
+    )
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "select",
+            "select_option",
+            {
+                "entity_id": "select.theater_tesseract_output_hdr_mode",
+                "option": "HDR10",
+            },
+            blocking=True,
+        )
+
+    assert hass.states.get(
+        "select.theater_tesseract_output_hdr_mode"
+    ).state == "SDR"
+    TesseractVPApi.set_params.assert_awaited_once_with({"out_hdr": 1})
 
 
 async def test_config_entry_unloads_cleanly(hass, monkeypatch):

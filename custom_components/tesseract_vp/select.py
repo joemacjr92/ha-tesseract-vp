@@ -22,6 +22,29 @@ PROFILE_KINDS = (
     ("sdr", "SDR Profile"),
 )
 
+# Only options explicitly defined by the installed API reference are exposed.
+OUTPUT_CONTROLS = (
+    (
+        "output_hdr_mode",
+        "Output HDR Mode",
+        "out_hdr",
+        ((0, "SDR"), (1, "HDR10"), (2, "HDR passthrough"),
+         (3, "SDR gamma with HDR flag")),
+    ),
+    (
+        "output_frame_rate",
+        "Output Frame Rate",
+        "out_rate",
+        ((0, "Application default"), (1, "Match film")),
+    ),
+    (
+        "hdmi_input_range",
+        "HDMI Input Range",
+        "hdmi_range",
+        ((0, "Auto"), (1, "Limited"), (2, "Full")),
+    ),
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -31,8 +54,16 @@ async def async_setup_entry(
     """Set up one selector for each source kind."""
     coordinator = hass.data["tesseract_vp"][entry.entry_id]
     async_add_entities(
-        TesseractSourceProfileSelect(coordinator, entry.entry_id, *profile)
-        for profile in PROFILE_KINDS
+        [
+            *(
+                TesseractSourceProfileSelect(coordinator, entry.entry_id, *profile)
+                for profile in PROFILE_KINDS
+            ),
+            *(
+                TesseractOutputSelect(coordinator, entry.entry_id, *control)
+                for control in OUTPUT_CONTROLS
+            ),
+        ]
     )
 
 
@@ -100,4 +131,59 @@ class TesseractSourceProfileSelect(TesseractVPEntity, SelectEntity):
         except TesseractVPError as err:
             raise HomeAssistantError(
                 f"Unable to update the {self._kind} source profile: {err}"
+            ) from err
+
+
+
+class TesseractOutputSelect(TesseractVPEntity, SelectEntity):
+    """Select a documented Tesseract output configuration option."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(
+        self, coordinator, entry_id, unique_key, name, parameter, choices
+    ) -> None:
+        super().__init__(coordinator, entry_id, unique_key)
+        self._attr_translation_key = unique_key
+        self._attr_icon = (
+            "mdi:high-definition"
+            if parameter == "out_hdr"
+            else "mdi:film"
+            if parameter == "out_rate"
+            else "mdi:video-range"
+        )
+        self._parameter = parameter
+        self._choices = choices
+
+    @property
+    def options(self) -> list[str]:
+        """Return only options documented for this API parameter."""
+        return [label for _, label in self._choices]
+
+    @property
+    def current_option(self) -> str | None:
+        """Return the option matching the latest device-reported value."""
+        status = self.coordinator.data.get("status", {})
+        params = status.get("params", {})
+        value = params.get(self._parameter) if isinstance(params, dict) else None
+        if isinstance(value, bool):
+            return None
+        for api_value, label in self._choices:
+            if value == api_value:
+                return label
+        return None
+
+    async def async_select_option(self, option: str) -> None:
+        """Write the selected API value, then refresh from device readback."""
+        values = {label: api_value for api_value, label in self._choices}
+        if option not in values:
+            raise HomeAssistantError(f"Unsupported option for {self.name}: {option}")
+        try:
+            await self.coordinator.api.set_params(
+                {self._parameter: values[option]}
+            )
+            await self.coordinator.async_refresh_status()
+        except TesseractVPError as err:
+            raise HomeAssistantError(
+                f"Unable to update or confirm {self.name}: {err}"
             ) from err
