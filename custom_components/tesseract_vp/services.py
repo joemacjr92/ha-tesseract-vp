@@ -64,7 +64,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         """Append the integration URL without replacing existing destinations."""
         coordinator = _get_coordinator(hass, call.data["device_id"])
         url = coordinator.webhook_url
-        if not url:
+        if not url or not coordinator.webhook_endpoint_enabled:
             raise HomeAssistantError(
                 "Configure the optional Home Assistant webhook host in "
                 "the integration options first"
@@ -122,8 +122,10 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         """Test one URL and require a receipt at the local HA endpoint."""
         coordinator = _get_coordinator(hass, call.data["device_id"])
         url = coordinator.webhook_url
-        if not url:
-            raise HomeAssistantError("No Home Assistant webhook endpoint is configured")
+        if not url or not coordinator.webhook_endpoint_enabled:
+            raise HomeAssistantError(
+                "No active Home Assistant webhook endpoint is configured"
+            )
         try:
             configured = await coordinator.api.get_webhooks()
         except TesseractVPError as err:
