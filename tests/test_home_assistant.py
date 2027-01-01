@@ -211,16 +211,16 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert hass.states.get("sensor.theater_tesseract_source") is not None
-    assert hass.states.get("binary_sensor.theater_tesseract_playing") is not None
+    assert hass.states.get("sensor.theater_tesseract_playback_source") is not None
+    assert hass.states.get("binary_sensor.theater_tesseract_playback_playing") is not None
     assert hass.states.get("switch.theater_tesseract_hdmi_input") is not None
     entity_registry = er.async_get(hass)
-    source_entity = entity_registry.async_get("sensor.theater_tesseract_source")
+    source_entity = entity_registry.async_get("sensor.theater_tesseract_playback_source")
     input_entity = entity_registry.async_get(
         "sensor.theater_tesseract_input_resolution"
     )
     hdmi_switch = entity_registry.async_get("switch.theater_tesseract_hdmi_input")
-    allm_entity = entity_registry.async_get("binary_sensor.theater_tesseract_allm")
+    allm_entity = entity_registry.async_get("binary_sensor.theater_tesseract_input_allm")
     assert source_entity.entity_category is None
     assert input_entity.entity_category == EntityCategory.DIAGNOSTIC
     assert hdmi_switch.entity_category == EntityCategory.CONFIG
@@ -229,23 +229,23 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         hass.states.get("sensor.theater_tesseract_input_resolution").state
         == "3840x2160"
     )
-    picture_delay = hass.states.get("sensor.theater_tesseract_picture_delay")
+    picture_delay = hass.states.get("sensor.theater_tesseract_synchronization_picture_delay")
     assert picture_delay.state == "151.6"
     assert picture_delay.attributes["target_delay_ms"] == 151.6
     assert picture_delay.attributes["configured_hdmi_lookahead_frames"] == 1
     assert picture_delay.attributes["runtime_ahead_frames"] == 2
-    assert hass.states.get("sensor.theater_tesseract_audio_match_delay").state == "0.0"
+    assert hass.states.get("sensor.theater_tesseract_synchronization_audio_match_delay").state == "0.0"
     assert (
         hass.states.get("sensor.theater_tesseract_tone_mapping_peak").state == "151.0"
     )
-    assert hass.states.get("sensor.theater_tesseract_scene_cuts").state == "2"
+    assert hass.states.get("sensor.theater_tesseract_tone_mapping_scene_cuts").state == "2"
     assert (
-        hass.states.get("sensor.theater_tesseract_detected_vertical_bars").state
+        hass.states.get("sensor.theater_tesseract_tone_mapping_detected_vertical_bars").state
         == "3.89"
     )
     assert hass.states.get("sensor.theater_tesseract_input_decoder").state == "HEVC"
-    assert hass.states.get("number.theater_tesseract_sdr_target_nits").state == "100.0"
-    hdr_target = hass.states.get("number.theater_tesseract_hdr_target_nits")
+    assert hass.states.get("number.theater_tesseract_tone_mapping_sdr_target_nits").state == "100.0"
+    hdr_target = hass.states.get("number.theater_tesseract_tone_mapping_hdr_target_nits")
     assert hdr_target.state == "100.0"
     assert hdr_target.attributes["device_default"] == 0
     assert hdr_target.attributes["device_limits"] == [20, 10000]
@@ -254,24 +254,24 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         == "4000.0"
     )
     assert hass.states.get("number.theater_tesseract_tone_mapping_punch").state == "4.0"
-    assert hass.states.get("number.theater_tesseract_lookahead_frames").state == "2.0"
+    assert hass.states.get("number.theater_tesseract_tone_mapping_lookahead_frames").state == "2.0"
     assert (
         hass.states.get("number.theater_tesseract_hdmi_lookahead_frames").state
         == "1.0"
     )
-    black_floor = hass.states.get("sensor.theater_tesseract_black_floor_estimate")
+    black_floor = hass.states.get("sensor.theater_tesseract_tone_mapping_black_floor_estimate")
     assert black_floor.state == "0.0088"
     assert black_floor.attributes["watched"] == 1591
-    assert hass.states.get("sensor.theater_tesseract_raw_peak").state == "147.0"
+    assert hass.states.get("sensor.theater_tesseract_tone_mapping_raw_peak").state == "147.0"
     assert (
-        hass.states.get("sensor.theater_tesseract_average_highlights").state
+        hass.states.get("sensor.theater_tesseract_tone_mapping_average_highlights").state
         == "119.7"
     )
-    assert hass.states.get("sensor.theater_tesseract_scene_target").state == "110.0"
-    assert hass.states.get("sensor.theater_tesseract_target_raw").state == "125.0"
-    assert hass.states.get("sensor.theater_tesseract_cluster_peak").state == "142.0"
+    assert hass.states.get("sensor.theater_tesseract_tone_mapping_scene_target").state == "110.0"
+    assert hass.states.get("sensor.theater_tesseract_tone_mapping_target_raw").state == "125.0"
+    assert hass.states.get("sensor.theater_tesseract_tone_mapping_cluster_peak").state == "142.0"
     assert (
-        hass.states.get("sensor.theater_tesseract_dtm_reason").state == "unknown"
+        hass.states.get("sensor.theater_tesseract_tone_mapping_dtm_reason").state == "unknown"
     )
     assert hass.states.get("binary_sensor.theater_tesseract_dtm_held").state == "off"
     assert hass.states.get("button.theater_tesseract_recall_dtm_preset_1") is not None
@@ -287,7 +287,7 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         "select",
         "select_option",
         {
-            "entity_id": "select.theater_tesseract_load_preset",
+            "entity_id": "select.theater_tesseract_presets_load_preset",
             "option": "Cinema",
         },
         blocking=True,
@@ -298,13 +298,13 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         {"entity_id": "button.theater_tesseract_run_scene_movie_night"},
         blocking=True,
     )
-    load_preset = hass.states.get("select.theater_tesseract_load_preset")
+    load_preset = hass.states.get("select.theater_tesseract_presets_load_preset")
     assert load_preset is not None
     assert load_preset.attributes["action_only"] is True
     assert load_preset.attributes["active_preset_readback"] is False
     assert load_preset.state == "unknown"
     assert (
-        hass.states.get("select.theater_tesseract_game_profile").state
+        hass.states.get("select.theater_tesseract_profiles_game_profile").state
         == "No preset"
     )
 
@@ -341,7 +341,7 @@ async def test_output_configuration_selects_write_and_read_back(
     for entity_id in (
         "select.theater_tesseract_output_hdr_mode",
         "select.theater_tesseract_output_frame_rate",
-        "select.theater_tesseract_hdmi_input_range",
+        "select.theater_tesseract_input_hdmi_range",
     ):
         entity = registry.async_get(entity_id)
         assert entity is not None
@@ -369,7 +369,7 @@ async def test_output_configuration_selects_write_and_read_back(
         "select",
         "select_option",
         {
-            "entity_id": "select.theater_tesseract_hdmi_input_range",
+            "entity_id": "select.theater_tesseract_input_hdmi_range",
             "option": "Full",
         },
         blocking=True,
@@ -382,7 +382,7 @@ async def test_output_configuration_selects_write_and_read_back(
         "select.theater_tesseract_output_frame_rate"
     ).state == "Application default"
     assert hass.states.get(
-        "select.theater_tesseract_hdmi_input_range"
+        "select.theater_tesseract_input_hdmi_range"
     ).state == "Full"
     assert TesseractVPApi.set_params.await_args_list == [
         call({"out_hdr": 1}),
@@ -626,7 +626,7 @@ async def test_target_nits_number_writes_and_reads_back(hass, monkeypatch):
         "number",
         "set_value",
         {
-            "entity_id": "number.theater_tesseract_sdr_target_nits",
+            "entity_id": "number.theater_tesseract_tone_mapping_sdr_target_nits",
             "value": 150,
         },
         blocking=True,
@@ -694,7 +694,7 @@ async def test_dtm_preset_button_recalls_slot_without_claiming_active_slot(
     assert state is not None
     assert state.attributes["preset_name"] == "Bright"
     assert state.attributes["friendly_name"].endswith(
-        "Recall DTM Preset 2: Bright"
+        "Tone Mapping Recall DTM Preset 2: Bright"
     )
     assert "active" not in state.attributes
 
@@ -747,27 +747,27 @@ async def test_source_profile_select_updates_and_clears_mapping(hass, monkeypatc
         "select",
         "select_option",
         {
-            "entity_id": "select.theater_tesseract_game_profile",
+            "entity_id": "select.theater_tesseract_profiles_game_profile",
             "option": "Bright",
         },
         blocking=True,
     )
 
-    assert hass.states.get("select.theater_tesseract_game_profile").state == "Bright"
+    assert hass.states.get("select.theater_tesseract_profiles_game_profile").state == "Bright"
     TesseractVPApi.set_profile.assert_awaited_once_with("game", "Bright")
 
     await hass.services.async_call(
         "select",
         "select_option",
         {
-            "entity_id": "select.theater_tesseract_game_profile",
+            "entity_id": "select.theater_tesseract_profiles_game_profile",
             "option": "No preset",
         },
         blocking=True,
     )
 
     assert (
-        hass.states.get("select.theater_tesseract_game_profile").state == "No preset"
+        hass.states.get("select.theater_tesseract_profiles_game_profile").state == "No preset"
     )
     assert TesseractVPApi.set_profile.await_count == 2
     assert TesseractVPApi.set_profile.await_args_list[1].args == ("game", "")
@@ -796,7 +796,7 @@ async def test_device_problem_sensor_health_lifecycle(hass, monkeypatch):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    entity_id = "binary_sensor.theater_tesseract_device_problem"
+    entity_id = "binary_sensor.theater_tesseract_device_health_problem"
     assert hass.states.get(entity_id).state == "unknown"
 
     coordinator = hass.data[DOMAIN][entry.entry_id]
@@ -1048,8 +1048,8 @@ async def test_pjlink_and_edid_diagnostic_entities_and_recovery(hass, monkeypatc
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    pjlink_id = "sensor.theater_tesseract_pjlink_status"
-    edid_id = "sensor.theater_tesseract_edid_status"
+    pjlink_id = "sensor.theater_tesseract_projector_pjlink_status"
+    edid_id = "sensor.theater_tesseract_output_edid_status"
     assert hass.states.get(pjlink_id).state == "unknown"
     assert hass.states.get(edid_id).state == "unknown"
 
@@ -1138,19 +1138,19 @@ async def test_uc_parity_aspect_ratio_and_picture_controls(hass, monkeypatch):
     await hass.services.async_call(
         "select", "select_option",
         {
-            "entity_id": "select.theater_tesseract_aspect_ratio_override",
+            "entity_id": "select.theater_tesseract_picture_aspect_ratio_override",
             "option": "2.39",
         },
         blocking=True,
     )
     await hass.services.async_call(
         "number", "set_value",
-        {"entity_id": "number.theater_tesseract_brightness", "value": 2},
+        {"entity_id": "number.theater_tesseract_tone_mapping_brightness", "value": 2},
         blocking=True,
     )
     await hass.services.async_call(
         "number", "set_value",
-        {"entity_id": "number.theater_tesseract_highlights", "value": -1},
+        {"entity_id": "number.theater_tesseract_tone_mapping_highlights", "value": -1},
         blocking=True,
     )
     assert TesseractVPApi.set_params.await_args_list == [
@@ -1179,15 +1179,15 @@ async def test_native_osd_and_navigation_buttons(hass, monkeypatch):
     await hass.async_block_till_done()
 
     await hass.services.async_call(
-        "button", "press", {"entity_id": "button.theater_tesseract_osd"}, blocking=True
+        "button", "press", {"entity_id": "button.theater_tesseract_navigation_osd"}, blocking=True
     )
     await hass.services.async_call(
         "button", "press",
-        {"entity_id": "button.theater_tesseract_up"}, blocking=True
+        {"entity_id": "button.theater_tesseract_navigation_up"}, blocking=True
     )
     await hass.services.async_call(
         "button", "press",
-        {"entity_id": "button.theater_tesseract_select"}, blocking=True
+        {"entity_id": "button.theater_tesseract_navigation_select"}, blocking=True
     )
     TesseractVPApi.set_osd.assert_awaited_once_with(True)
     assert TesseractVPApi.send_key.await_args_list == [call(19), call(23)]
@@ -1211,6 +1211,6 @@ async def test_osd_button_refuses_unknown_visibility(hass, monkeypatch):
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call(
             "button", "press",
-            {"entity_id": "button.theater_tesseract_osd"}, blocking=True
+            {"entity_id": "button.theater_tesseract_navigation_osd"}, blocking=True
         )
     TesseractVPApi.set_osd.assert_not_awaited()
