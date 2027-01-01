@@ -92,7 +92,15 @@ class TesseractVPProblemSensor(TesseractVPEntity, BinarySensorEntity):
 
     @property
     def is_on(self):
-        return bool(self.coordinator.data.get("health", {}).get("problems", []))
+        health = self.coordinator.data.get("health")
+        if not isinstance(health, dict):
+            return None
+
+        problems = health.get("problems")
+        if not isinstance(problems, list):
+            return None
+
+        return bool(problems)
 
     @property
     def extra_state_attributes(self):
