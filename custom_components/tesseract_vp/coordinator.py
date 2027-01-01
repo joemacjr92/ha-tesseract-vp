@@ -27,7 +27,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Poll the event cursor and refresh slower-changing detail endpoints."""
 
     def __init__(
-        self, hass: HomeAssistant, api: TesseractVPApi, entry_id: str
+        self, hass: HomeAssistant, api: TesseractVPApi, entry_id: str, device_name: str
     ) -> None:
         super().__init__(
             hass,
@@ -37,6 +37,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.api = api
         self.entry_id = entry_id
+        self.device_name = device_name
         self._last_event_id = 0
         self._first_refresh = True
         self._last_info: datetime | None = None
@@ -65,6 +66,8 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         first_id,
                     )
 
+            # The first request supplies a state snapshot and may include the
+            # previous 64 events. Do not replay those historical events into HA.
             if not self._first_refresh:
                 for event in events:
                     event_id = int(event.get("id", 0))
@@ -77,6 +80,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._last_event_id = max(self._last_event_id, last)
             self._first_refresh = False
 
+            previous = self.data or {}
             data: dict[str, Any] = {
                 "state": state,
                 "last": self._last_event_id,
@@ -87,19 +91,19 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 data["info"] = await self.api.get_info()
                 self._last_info = now
             else:
-                data["info"] = (self.data or {}).get("info", {})
+                data["info"] = previous.get("info", {})
 
             if self._last_hdmi is None or (now - self._last_hdmi).total_seconds() >= HDMI_REFRESH_INTERVAL.total_seconds():
                 data["hdmi"] = await self.api.get_hdmi()
                 self._last_hdmi = now
             else:
-                data["hdmi"] = (self.data or {}).get("hdmi", {})
+                data["hdmi"] = previous.get("hdmi", {})
 
             if self._last_health is None or (now - self._last_health).total_seconds() >= HEALTH_REFRESH_INTERVAL.total_seconds():
                 data["health"] = await self.api.get_health()
                 self._last_health = now
             else:
-                data["health"] = (self.data or {}).get("health", {})
+                data["health"] = previous.get("health", {})
 
             return data
         except (TesseractVPError, TypeError, ValueError) as err:
