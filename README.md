@@ -37,11 +37,11 @@ tip still needs a completed Actions run. HACS compliance is intentionally deferr
   black-floor estimate.
 - UC-parity picture controls: 18 additional Number sliders (Brightness, Punch, Highlights, Highlight Colour, Shadows, Depth, Scene Brightness, Mid-tone Scaling, Mid-tone Contrast, Highlight Brightness, Highlight Dimming, White-hot, Clip Guard, Shadow Depth, Shadow Detail, Deep Lift, Auto Black Floor Limit, and Auto Black Floor Speed). Their UC-defined ranges, steps, API scales, offsets and precision are retained; live values and limits come from `/api/status`. Writes update only the selected `/api/params` key and refresh status. The Aspect Ratio Override Select offers Auto, 1.78, 1.85, 2.00, 2.20, 2.39 and 2.76. OSD and six navigation buttons are available; OSD toggling first reads visibility and refuses to guess if it is unknown.\n- Configuration controls: SDR Target Nits, HDR Target Nits, Tone Mapping Clip
   Nits, Tone Mapping Punch, Lookahead Frames, and HDMI Lookahead Frames Number
-  entities, plus three DTM preset recall buttons. Values and limits are read
-  from device status and written only when a user changes a control; DTM slot
-  names are discovered from `/api/dtm-presets` and used in the visible button
-  names (for example, `Tone Mapping Recall DTM Preset 1: Cinema`). Names refresh with the
-  API metadata; the stable entity IDs remain slot-based.
+  entities. Values and limits are read from device status and written only when
+  a user changes a control. DTM preset recall buttons are ordinary uncategorized
+  operational actions; their saved slot names are discovered from
+  `/api/dtm-presets` and used in the visible names (for example,
+  `Tone Mapping Recall DTM Preset 1: Cinema`).
 - Diagnostic Black Floor Estimate sensor from `/api/status.black_floor`.
 - Read-only Diagnostic PJLink Status sensor from `GET /api/pjlink`, refreshed every
   60 seconds. It reports connection readiness, last command/reply/latency, API
@@ -64,10 +64,7 @@ tip still needs a completed Actions run. HACS compliance is intentionally deferr
   saved scene. The selector deliberately has no current selection because the
   API does not provide reliable active-preset readback. Reload the integration
   after editing the Cube's saved scene list to rebuild the scene buttons.
-- HA device-page organization: Playback, Input, Output, Tone Mapping, Tone Mapping Adjustment, Synchronization, Navigation, Profiles, Presets, Scenes, Projector, and Device Health prefixes organize related names. Primary playback entities remain uncategorized,
-  adjustable controls and the HDMI switch use Configuration, and technical
-  signal/processing/health telemetry uses Diagnostic. No dashboard is created
-  or modified automatically.
+- HA device-page organization: Playback, Input, Output, Tone Mapping, Tone Mapping Adjustment, Synchronization, Navigation, Profiles, Presets, Scenes, Projector, and Device Health prefixes organize related names. Persistent settings use Configuration; technical signal/processing/health telemetry uses Diagnostic. Routine operational actions (Navigation, DTM preset recall, scene execution), the HDMI video-layer switch, and the action-only Load Preset selector are uncategorized. No dashboard is created or modified automatically.
 - Binary sensors: playing, paused, watching, ALLM, dynamic tone mapping, DTM
   Held, and device health problems.
 - HDMI input switch using `GET /api/hdmi` and `POST /api/hdmi?on=1|0`.
@@ -183,6 +180,6 @@ Entity names use functional prefixes so related items are easier to find on the 
 - **Profiles**, **Presets**, and **Scenes** — their related assignment and recall actions.
 - **Projector**, **Output**, and **Device Health** — PJLink, EDID, and device-health diagnostics.
 
-Home Assistant still separates entities by platform and entity category (Configuration, Diagnostic, or uncategorized). Functional prefixes provide consistent naming within those sections; they do not create custom Device-page folders. Input/output signal sensors remain Diagnostic, while playback/session sensors remain uncategorized and controls retain Configuration. No dashboard is included or prescribed.
+Home Assistant still separates entities by platform and entity category (Configuration, Diagnostic, or uncategorized). Functional prefixes provide consistent naming within those sections; they do not create custom Device-page folders. Input/output signal sensors remain Diagnostic, playback/session sensors and routine operational actions remain uncategorized, and persistent settings retain Configuration. No dashboard is included or prescribed.
 
 Names are presentation only. Entity unique IDs and API behavior are preserved, so existing entity-registry IDs remain stable on an installed Home Assistant instance. No entities are disabled or removed as part of this organization work.
