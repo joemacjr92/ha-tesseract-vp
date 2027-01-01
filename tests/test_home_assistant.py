@@ -8,6 +8,7 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.tesseract_vp.api import TesseractVPConnectionError
 from custom_components.tesseract_vp.const import DOMAIN
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
@@ -255,3 +256,37 @@ async def test_hdmi_switch_calls_device(hass, monkeypatch):
     )
 
     TesseractVPApi.set_hdmi.assert_awaited_once_with(False)
+
+async def test_device_problem_sensor_health_lifecycle(hass, monkeypatch):
+    """Unknown health becomes healthy/problem as valid API snapshots arrive."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_health",
+        AsyncMock(
+            side_effect=[
+                TesseractVPConnectionError("temporary connection error"),
+                {"problems": []},
+                {"problems": ["Example device problem"]},
+                {"problems": []},
+            ]
+        ),
+    )
+    entry = _entry()
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    entity_id = "binary_sensor.theater_tesseract_device_problem"
+    assert hass.states.get(entity_id).state == "unknown"
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    for expected_state in ("off", "on", "off"):
+        coordinator._last_health = None
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(entity_id).state == expected_state
+
