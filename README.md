@@ -40,7 +40,7 @@ tip still needs a completed Actions run. HACS compliance is intentionally deferr
   entities, plus three DTM preset recall buttons. Values and limits are read
   from device status and written only when a user changes a control; DTM slot
   names are discovered from `/api/dtm-presets` and used in the visible button
-  names (for example, `Recall DTM Preset 1: Cinema`). Names refresh with the
+  names (for example, `Tone Mapping Recall DTM Preset 1: Cinema`). Names refresh with the
   API metadata; the stable entity IDs remain slot-based.
 - Diagnostic Black Floor Estimate sensor from `/api/status.black_floor`.
 - Read-only Diagnostic PJLink Status sensor from `GET /api/pjlink`, refreshed every
@@ -64,7 +64,7 @@ tip still needs a completed Actions run. HACS compliance is intentionally deferr
   saved scene. The selector deliberately has no current selection because the
   API does not provide reliable active-preset readback. Reload the integration
   after editing the Cube's saved scene list to rebuild the scene buttons.
-- HA device-page organization: primary playback entities remain uncategorized,
+- HA device-page organization: Playback, Input, Output, Tone Mapping, Tone Mapping Adjustment, Synchronization, Navigation, Profiles, Presets, Scenes, Projector, and Device Health prefixes organize related names. Primary playback entities remain uncategorized,
   adjustable controls and the HDMI switch use Configuration, and technical
   signal/processing/health telemetry uses Diagnostic. No dashboard is created
   or modified automatically.
