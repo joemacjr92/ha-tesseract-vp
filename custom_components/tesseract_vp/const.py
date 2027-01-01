@@ -6,6 +6,8 @@ DEFAULT_PORT = 8090
 EVENT_POLL_INTERVAL = timedelta(seconds=2)
 INFO_REFRESH_INTERVAL = timedelta(seconds=30)
 HDMI_REFRESH_INTERVAL = timedelta(seconds=15)
+STATUS_REFRESH_INTERVAL = timedelta(seconds=30)
+MATCH_REFRESH_INTERVAL = timedelta(seconds=30)
 HEALTH_REFRESH_INTERVAL = timedelta(seconds=60)
 
 PLATFORMS = ["sensor", "binary_sensor", "switch"]
