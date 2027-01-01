@@ -1,102 +1,94 @@
-# Next implementation phase: Tesseract VP Home Assistant integration
+# Next chat: Home Assistant entity review and API opportunity audit
 
 **Repository:** https://github.com/joemacjr92/ha-tesseract-vp  
-**Working branch:** `feature-validation`  
-**PJLink/EDID implementation baseline:** `3551b115ad3c5cac4c88c74571a91aa6cc19ab22` (current code/test tip before the documentation update; final automatic CI run is still pending)  
-**API contract:** `docs/API-nightly-20261229.md`  
-**Handoff:** `docs/HANDOFF.md`  
-**Previous baseline CI:** [Run #212](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53206284784) passed all four jobs (58 tests, Ruff, Hassfest, JSON). The PJLink/EDID feature's final CI result must be taken from the latest run on the final documentation commit.
+**Working branch:** `feature-validation` ONLY  
+**API reference:** `docs/API-nightly-20261229.md`  
+**Continuity:** Read `docs/HANDOFF.md`, especially Section 18, and this file before proceeding.
 
-## Starting assumptions
+## Starting point
 
-- Assume the latest `feature-validation` integration is installed and loaded successfully in Home Assistant unless the user reports a problem. Do not begin with installation troubleshooting.
-- Current entity inventory: 41 sensors, 7 binary sensors, 1 HDMI input switch, 6 Number controls, 12 Select entities, 3 DTM recall buttons, plus one button per saved scene.
-- Implemented functionality includes playback/event monitoring, input/output signal parsing, settled Picture Delay, Audio Match Delay, processing/DTM telemetry, named DTM recall buttons, source-profile Selects, output HDR mode/frame-rate/HDMI range Selects, action-only Load Preset, saved-scene buttons, optional opt-in webhooks, HA entity categories, read-only PJLink diagnostics (60 s), and compact EDID diagnostics (5 min).
-- DTM preset names are read from `GET /api/dtm-presets`; stable entity IDs remain slot-based. The API does not provide active DTM slot readback. DTM slot saving remains deferred.
-- PJLink/EDID implementation code and tests are on `feature-validation`; the code/test tip before this documentation update is `3551b115ad3c5cac4c88c74571a91aa6cc19ab22`. The first intermediate run #222 failed; Ruff findings, malformed-EDID parsing, coordinator cache-test setup, and diagnostics mocks were corrected afterward. Inspect the latest Actions run on the final documentation commit before further work; do not assume an intermediate run is representative.
-- HACS compliance is explicitly on hold. Do not re-add the HACS workflow job or work on license, repository description/topics, or brand artwork unless the user reopens HACS.
-- Remote GitHub is authoritative. Work only on `feature-validation`; `main` remains untouched.
-- Do not create a PR, merge, tag, release, or publish anything without explicit approval.
+The user is installing/testing the latest native HA integration update. Assume installation succeeded unless the user reports a problem.
 
-## First task: read the current remote state
+Latest known implementation commit: `a40b7681b83d36a8cf8a47a2430f60d2b806665f`. Latest known Actions run: [#245](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53210489674), successful; Ruff, Hassfest, JSON validation, and 65 pytest tests passed. Fetch the remote branch and inspect the newest Actions run again before any work.
 
-1. Fetch the current remote branch head and inspect the latest Actions run. Do not assume the documentation baseline SHA is still current.
-2. Read `docs/HANDOFF.md`, this file, the README, and `docs/API-nightly-20261229.md`.
-3. Inspect current API client/coordinator/entity/test code before editing. Preserve existing entity IDs, categories, and behavior.
-4. Treat the captured read-only evidence in Sections 13 and 16 of the handoff as the baseline. Do not ask the user to re-paste the same status or EDID snapshots unless a specific question needs a new operating condition.
-
-## Next implementation target: evaluate cached CEC summary
-
-PJLink and EDID read-only diagnostics are implemented. The next task is an evidence-based evaluation of whether one compact CEC summary sensor adds useful information beyond the existing integration. The API reference states that `GET /api/cec` reads the CEC driver's cached frame log and does not put anything on the bus.
-
-### 1. Cached CEC summary — evaluate, do not scan
-
-Review the documented response fields: generation, own logical/physical address, scan state/age, cached devices, active route, audio volume/mute, route rules, Fire OS behavior, and recent log.
-
-- Inspect the exact API reference and existing code/test structure before proposing fields.
-- If worthwhile, prefer one Diagnostic summary sensor with a small, stable set of attributes (cached device count/identities, active route, scan age/state, and audio status); avoid per-device entities unless identity stability and entity churn are justified.
-- Use only `GET /api/cec`. Do not call `POST /api/cec?do=scan`; a scan consumes bus time. Do not add CEC power, routing, key, volume, or configuration controls.
-- Choose a conservative refresh interval because the device serializes API requests. Retain last-good data and test initial failure/recovery.
-- Evaluate first and document the recommendation before adding the sensor; do not assume a CEC sensor is automatically useful.
-
-### 2. Picture diagnostics — wait for active-video evidence
-
-The recorded `GET /api/picture` snapshot was idle (`frame=0`, all measured values zero). It cannot establish active clipping, crush, levels, or picture statistics.
-
-- Obtain a fresh `GET /api/picture` sample while real video is actively playing before designing an entity.
-- Do not poll `/api/picture` routinely or build an entity from the idle sample.
-
-## Additional API candidates
-
-- `GET /api/picture`: potentially useful clipping/crush/output-level diagnostics. The captured snapshot was idle (frame 0 and zero metrics); obtain an active-video sample before designing an entity. Do not add routine polling yet.
-- `GET /api/calib` and `GET /api/lut-library`: specialist SDR/HDR 1D/3D LUT metadata and calibration-state diagnostics. Read-only metadata may be considered later; all LUT uploads, toggles, clearing, patch generation, and Resolve/PGenerator changes remain approval-gated.
-- Existing `/api/status` includes aspect-lock metadata (`kept.why`, `cut`, `cut_most`, `seen_v`, `seen_h`) and histogram/curve data. Inspect the current sensor implementation before adding any additional aspect/masking or processing entities to avoid duplication.
-- Keep `out_gamut` and `low_latency` deferred until their enum meanings are documented. Numeric ranges alone are insufficient to invent labels.
-- Keep `/api/scopes`, `/api/wavehist`, `/api/thumb`, and `/api/frame` out of periodic polling; these are visual/measurement endpoints and Tesseract serializes API requests.
-
-## Testing and documentation requirements
-
-For each approved read-only entity batch:
-- API request construction and payload parsing tests.
-- Coordinator refresh cadence, caching, and endpoint-failure tests.
-- HA entity setup, values, attributes, entity categories, unavailable/malformed payload, and recovery tests.
-- Verify the existing 58 tests continue to pass.
-- Update README, `docs/HANDOFF.md`, and this `docs/NEXT_STEPS.md` with implementation details, exact commits, CI results, deferred items, and the next step.
-- Do not claim live validation unless the user supplies or explicitly authorizes it.
-
-## Hard boundaries
-
-- No live Tesseract setting/profile writes, HDMI changes, PJLink commands, CEC controls/scans, calibration/LUT actions, firmware updates, webhook registration/test/removal, power/sleep changes, or other device-state changes without explicit approval.
-- Do not change the deferred HDMI input switch behavior.
-- Do not touch HTP-1, existing HA automations, or the separate Unfolded Circle integration/repository.
-- No PR, merge, tag, release, publication, manual workflow dispatch, or changes to `main` without explicit approval.
-- HACS work remains deferred.
-- Work in coherent batches. Do not pause for routine approval within the already-approved read-only feature-expansion scope; ask only when an unresolved API fact or consequential action truly requires user input.
-
-
-## PJLink/EDID implementation notes
-
-- PJLink status is a connection-readiness sensor, not a projector power-state sensor. Attributes include the documented last command/reply/latency, API error, and full-black state (0 Off, 1 Waiting, 2 Picture off now), mute count, and skipped count.
-- EDID status uses the captured `mode`, `applied`, `src`, `label`, `now`, `avr`, `len`, `delay`, `delay_ms`, `delay_display_ms`, and `msg` fields. It decodes the builder and receiver monitor-name/vendor identity and generated length; raw EDID strings are not entity attributes.
-- Both endpoints are read-only GETs. PJLink refreshes every 60 s; EDID every 5 min. Errors preserve last-good snapshots and leave initial state Unknown until a valid response arrives.
-- Tests cover GET request shape, cache cadence, failure/recovery, HA entities/categories/attributes, malformed payloads, and raw-EDID exclusion.
-
-## Hard boundaries (carry forward)
-
-- Work only on `feature-validation`; `main` remains untouched.
-- No PR, merge, tag, release, publication, or manual workflow dispatch without explicit approval.
-- HACS remains deferred. Do not change repository metadata, license, or branding.
-- No live Cube setting writes, HDMI changes, PJLink commands, CEC controls/scans, calibration/LUT operations, webhook actions, firmware changes, or other device-state changes without explicit approval.
-- Do not investigate or change the HDMI input switch without approval.
-- Do not guess `out_gamut` or `low_latency` enum meanings. DTM slot saving remains deferred.
-- Do not request another idle `/api/picture` sample; only an active-video sample can resolve that question.
-
-
-## Completed: UC control parity
-
-The cross-repository audit identified three groups of useful UC-only controls; these are now implemented on `feature-validation`:
-- Aspect Ratio Override Select (Auto, 1.78, 1.85, 2.00, 2.20, 2.39, 2.76).
-- All 18 UC picture adjustment Number sliders with original UC ranges/scales and live status readback.
+The recent batch added:
+- Aspect Ratio Override Select.
+- All 18 UC-parity picture adjustment Number controls.
 - OSD toggle and Up/Down/Left/Right/Select/Back buttons.
+- PJLink and EDID read-only Diagnostic sensors were implemented in the immediately preceding batch.
+- Existing useful signal coverage was compared against the UC `/api/info` parser; do not duplicate those sensors.
 
-The UC `/api/info` parser was compared with HA's sensor inventory. HA already covers the useful signal fields; no additional signal sensors were warranted. Do not modify `uc-intg-tesseract`.
+## Main task: show the user what exists in HA
+
+Do not start by adding more features. First perform a complete audit of every existing Home Assistant entity and service. Organize the inventory by API endpoint and related functional area, not simply by platform.
+
+For each individual entity, show:
+- Friendly name and actual entity ID/unique ID.
+- Entity platform (sensor, binary sensor, number, select, button, switch).
+- API endpoint or source data.
+- Brief plain-English description of what it reports or controls.
+- Functional class: primary status, everyday control, advanced/specialist control, or diagnostic.
+- Your recommendation and why: Keep enabled or Candidate to disable.
+- An explicit **Keep** / **Disable** checkbox or equivalent decision control for the user.
+
+Important: disabling is not removing. Preserve the entity definition, unique ID, and code. Do not delete entities, remove API support, or apply any disable choice until the user has reviewed and explicitly confirmed it. Separate your recommendation from the user's decision; do not treat a suggested default as consent.
+
+Include dynamic entities such as saved-scene buttons and explain their count depends on the device's saved scenes. Include services and webhook capabilities in a separate section, even though they are not entities.
+
+Review the usefulness of the current entities critically:
+- Is every low-level DTM metric useful in HA, or would it be better as attributes/diagnostics?
+- Are all 20 input/output signal sensors valuable outside troubleshooting?
+- Do PJLink and EDID diagnostics justify their refresh and entity clutter?
+- Are all 18 picture adjustment sliders useful as HA entities?
+- Are OSD/navigation buttons useful in dashboards/automations?
+- Is the action-only Load Preset Select intuitive, or should users rely on services/buttons?
+- Is the HDMI input switch worth exposing, given that it changes the video path?
+- Are profile, scene, and DTM controls duplicated across services and entities?
+- Can entity categories and dashboard organization solve clutter without disabling useful entities?
+
+Use clear endpoint groupings. Do not make one unstructured list or only give platform totals. Recompute the entity counts from the current remote source; previous documentation counts may be stale.
+
+## Secondary task: what else could HA expose?
+
+Read the complete API reference and compare it with current code. Produce a separate prioritized opportunity list. For each candidate, explain:
+- What the API provides and the relevant endpoint/method.
+- What HA entity, service, or event would be added.
+- Practical user/automation value.
+- Polling/request cost and impact on the serialized API.
+- Risk, reversibility, and any required live evidence.
+- Whether it is read-only or state-changing.
+
+Consider cached CEC summary and read-only calibration/LUT metadata, but do not assume they should be implemented. Do not interpret the known idle `/api/picture` sample as meaningful active-video data.
+
+## Likely areas to scrutinize
+
+- `/api/events`: playback and session state.
+- `/api/info`: input/output signal details.
+- `/api/status`: DTM telemetry, picture controls, processing values, aspect metadata.
+- `/api/hdmi`: input state and picture delay (paired with status).
+- `/api/match`: audio match delay.
+- `/api/health`: device health.
+- `/api/pjlink`: projector connection/full-black diagnostics.
+- `/api/edid`: EDID identity and applied-state diagnostics.
+- `/api/dtm-presets`: saved DTM names and recall actions.
+- `/api/profiles`, saved presets and `/api/scenes`: profiles, preset actions and scene buttons.
+- `/api/osd` / `/api/key`: remote-style controls.
+- `/api/cec`: cached CEC state only; never scan the bus.
+- `/api/calib` and `/api/lut-library`: read-only metadata only.
+
+## Boundaries
+
+- Work only on `feature-validation`; `main` is release-ready and must remain untouched.
+- GitHub remote is authoritative. Inspect code/docs/tests before speculation or edits.
+- Do not touch `joemacjr92/uc-intg-tesseract` or any UC repository.
+- No live Tesseract settings writes, HDMI switching, PJLink commands, CEC scans/controls, webhook registration/testing/removal, calibration/LUT operations, firmware changes, or other device-state changes without explicit approval.
+- Do not change HA configuration or automations.
+- No PR, merge, tag, release, publication, or manual workflow dispatch without explicit approval.
+- HACS remains on hold.
+- Do not guess `out_gamut` or `low_latency` enum meanings.
+- Do not poll `/api/picture`, `/api/scopes`, `/api/wavehist`, `/api/thumb`, or `/api/frame` routinely. An active-video picture sample is required before interpreting picture metrics.
+- Do not implement the new API candidates during the inventory phase. First present the complete Keep/Disable review and prioritized opportunities, then wait for the user's decisions.
+
+## Expected outcome
+
+A complete, readable, endpoint-organized HA entity inventory with an individual Keep/Disable decision for every current entity, plus a separate ranked list of worthwhile additions. The user will make the curation decisions in the new chat. After explicit confirmation, implement only the approved enable/disable choices and update documentation/tests/counts.
