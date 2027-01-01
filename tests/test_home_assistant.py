@@ -170,11 +170,12 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
         )
 
 
-def _entry() -> MockConfigEntry:
+def _entry(*, options: dict | None = None) -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         title="Theater Tesseract",
         data={CONF_HOST: "192.0.2.20", CONF_PORT: 8090},
+        options=options or {},
     )
 
 
@@ -691,3 +692,53 @@ async def test_device_problem_sensor_health_lifecycle(hass, monkeypatch):
         await hass.async_block_till_done()
         assert hass.states.get(entity_id).state == expected_state
 
+
+
+
+async def test_webhook_registration_preserves_other_urls_and_removes_only_own(
+    hass, monkeypatch
+):
+    """Explicit webhook management never overwrites unrelated destinations."""
+    await _patch_api(monkeypatch)
+    entry = _entry(
+        options={
+            "webhook_host": "192.0.2.50",
+            "webhook_port": 8123,
+            "webhook_id": "random-test-webhook-id",
+        }
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    assert coordinator.webhook_url == (
+        "http://192.0.2.50:8123/api/webhook/random-test-webhook-id"
+    )
+    api = coordinator.api
+    urls = ["http://192.0.2.99:8123/api/webhook/other"]
+
+    async def get_urls():
+        return {"urls": list(urls)}
+
+    async def set_urls(new_urls):
+        urls[:] = new_urls.splitlines() if isinstance(new_urls, str) else new_urls
+        return {"ok": True}
+
+    api.get_webhooks.side_effect = get_urls
+    api.set_webhooks.side_effect = set_urls
+    device = dr.async_get(hass).async_get_device({(DOMAIN, entry.entry_id)})
+    assert device is not None
+
+    await hass.services.async_call(
+        DOMAIN, "register_webhook", {"device_id": device.id}, blocking=True
+    )
+    assert urls == [
+        "http://192.0.2.99:8123/api/webhook/other",
+        coordinator.webhook_url,
+    ]
+
+    await hass.services.async_call(
+        DOMAIN, "unregister_webhook", {"device_id": device.id}, blocking=True
+    )
+    assert urls == ["http://192.0.2.99:8123/api/webhook/other"]
