@@ -17,12 +17,14 @@ from .api import TesseractVPApi, TesseractVPError
 from .const import (
     DOMAIN,
     DTM_PRESETS_REFRESH_INTERVAL,
+    EDID_REFRESH_INTERVAL,
     EVENT_POLL_INTERVAL,
     HDMI_REFRESH_INTERVAL,
     HEALTH_REFRESH_INTERVAL,
     INFO_REFRESH_INTERVAL,
     MATCH_REFRESH_INTERVAL,
     PRESET_DATA_REFRESH_INTERVAL,
+    PJLINK_REFRESH_INTERVAL,
     STATUS_REFRESH_INTERVAL,
 )
 from .events import parse_event_batch
@@ -53,6 +55,8 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_status: float | None = None
         self._last_match: float | None = None
         self._last_health: float | None = None
+        self._last_pjlink: float | None = None
+        self._last_edid: float | None = None
         self._last_dtm_presets: float | None = None
         self._last_preset_data: float | None = None
         self._last_scenes: float | None = None
@@ -220,6 +224,8 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "picture_delay": previous.get("picture_delay"),
                 "match": previous.get("match", {}),
                 "health": previous.get("health", {}),
+                "pjlink": previous.get("pjlink"),
+                "edid": previous.get("edid"),
                 "dtm_presets": previous.get("dtm_presets", {}),
                 "presets": previous.get("presets", {}),
                 "profiles": previous.get("profiles", {}),
@@ -420,6 +426,39 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 except TesseractVPError as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP health for %s: %s",
+                        self.entry_id,
+                        err,
+                    )
+
+            # PJLink GET exposes the Cube's cached projector connection and
+            # last-response telemetry; it does not send a PJLink command.
+            if (
+                self._last_pjlink is None
+                or now - self._last_pjlink >= PJLINK_REFRESH_INTERVAL.total_seconds()
+            ):
+                self._last_pjlink = now
+                try:
+                    data["pjlink"] = await self.api.get_pjlink()
+                except TesseractVPError as err:
+                    _LOGGER.warning(
+                        "Unable to refresh Tesseract VP PJLink diagnostics for %s: %s",
+                        self.entry_id,
+                        err,
+                    )
+
+            # EDID contains the raw receiver/builder blocks. Cache the compact
+            # parsed entity view from this infrequent read; never publish the
+            # raw EDID strings as entity attributes.
+            if (
+                self._last_edid is None
+                or now - self._last_edid >= EDID_REFRESH_INTERVAL.total_seconds()
+            ):
+                self._last_edid = now
+                try:
+                    data["edid"] = await self.api.get_edid()
+                except TesseractVPError as err:
+                    _LOGGER.warning(
+                        "Unable to refresh Tesseract VP EDID diagnostics for %s: %s",
                         self.entry_id,
                         err,
                     )
