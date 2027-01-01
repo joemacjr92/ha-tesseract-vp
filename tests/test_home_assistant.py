@@ -73,6 +73,13 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
             "seen_v": 0.0389,
             "seen_h": 0,
             "bars_via": "frame",
+            "kept": {
+                "why": "film",
+                "cut": 0.12,
+                "cut_most": 0.2,
+                "seen_v": 0.1,
+                "seen_h": 0.02,
+            },
             "hdmi_delay": {
                 "us": 149773,
                 "target_us": 151625,
@@ -294,11 +301,14 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         == "3.89"
     )
 
-    assert (
-        hass.states.get(
-            "sensor.theater_tesseract_tone_mapping_detected_vertical_bars"
-        ).attributes["retained_shape_reason"] is None
+    retained_bars = hass.states.get(
+        "sensor.theater_tesseract_tone_mapping_detected_vertical_bars"
     )
+    assert retained_bars.attributes["retained_shape_reason"] == "film"
+    assert retained_bars.attributes["retained_cut_fraction"] == 0.12
+    assert retained_bars.attributes["retained_cut_most_fraction"] == 0.2
+    assert retained_bars.attributes["retained_seen_vertical"] == 0.1
+    assert retained_bars.attributes["retained_seen_horizontal"] == 0.02
     assert hass.states.get("sensor.theater_tesseract_input_decoder").state == "HEVC"
     assert (
         hass.states.get("number.theater_tesseract_tone_mapping_sdr_target_nits").state
@@ -1277,8 +1287,8 @@ async def test_mixed_film_controls_and_aspect_shape_buttons(hass, monkeypatch):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    handling_id = "select.theater_tesseract_playback_mixed"
-    keep_id = "select.theater_tesseract_playback_mixed_keep"
+    handling_id = "select.theater_tesseract_playback_mixed_film_handling"
+    keep_id = "select.theater_tesseract_playback_mixed_film_keep_preference"
     assert hass.states.get(handling_id).state == "Follow"
     assert hass.states.get(keep_id).state == "Longest Shown"
     registry = er.async_get(hass)
