@@ -215,7 +215,9 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     assert (
         hass.states.get("binary_sensor.theater_tesseract_playback_playing") is not None
     )
-    assert hass.states.get("switch.theater_tesseract_input_hdmi_video_layer") is not None
+    assert (
+        hass.states.get("switch.theater_tesseract_input_hdmi_video_layer") is not None
+    )
     entity_registry = er.async_get(hass)
     source_entity = entity_registry.async_get(
         "sensor.theater_tesseract_playback_source"
@@ -223,7 +225,9 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     input_entity = entity_registry.async_get(
         "sensor.theater_tesseract_input_resolution"
     )
-    hdmi_switch = entity_registry.async_get("switch.theater_tesseract_input_hdmi_video_layer")
+    hdmi_switch = entity_registry.async_get(
+        "switch.theater_tesseract_input_hdmi_video_layer"
+    )
     allm_entity = entity_registry.async_get(
         "binary_sensor.theater_tesseract_input_allm"
     )
@@ -332,15 +336,24 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         hass.states.get("sensor.theater_tesseract_tone_mapping_dtm_reason").state
         == "unknown"
     )
-    assert hass.states.get("binary_sensor.theater_tesseract_tone_mapping_dtm_held").state == "off"
+    assert (
+        hass.states.get("binary_sensor.theater_tesseract_tone_mapping_dtm_held").state
+        == "off"
+    )
     assert hass.states.get("button.theater_tesseract_recall_dtm_preset_1") is not None
     assert (
         hass.states.get("button.theater_tesseract_recall_dtm_preset_1")
         .attributes["preset_name"]
         == "Cinema"
     )
-    assert hass.states.get("select.theater_tesseract_profiles_film_profile").state == "Cinema"
-    assert hass.states.get("button.theater_tesseract_scenes_run_scene_movie_night") is not None
+    assert (
+        hass.states.get("select.theater_tesseract_profiles_film_profile").state
+        == "Cinema"
+    )
+    assert (
+        hass.states.get("button.theater_tesseract_scenes_run_scene_movie_night")
+        is not None
+    )
 
     await hass.services.async_call(
         "select",
@@ -1025,7 +1038,10 @@ async def test_unsaved_default_scenes_do_not_create_saved_scene_buttons(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert hass.states.get("button.theater_tesseract_scenes_run_scene_movie_night") is None
+    assert (
+        hass.states.get("button.theater_tesseract_scenes_run_scene_movie_night")
+        is None
+    )
 
 
 
