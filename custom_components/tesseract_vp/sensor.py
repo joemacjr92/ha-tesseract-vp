@@ -92,6 +92,12 @@ async def async_setup_entry(
             TesseractPictureDelaySensor(coordinator, entry.entry_id),
             TesseractAudioMatchSensor(coordinator, entry.entry_id),
             TesseractToneMappingPeakSensor(coordinator, entry.entry_id),
+            TesseractDTMMetricSensor(coordinator, entry.entry_id, "raw_peak", "Raw Peak", "raw_peak", "nits"),
+            TesseractDTMMetricSensor(coordinator, entry.entry_id, "average_highlights", "Average Highlights", "avg_hl", None),
+            TesseractDTMMetricSensor(coordinator, entry.entry_id, "scene_target", "Scene Target", "scene_target", "nits"),
+            TesseractDTMMetricSensor(coordinator, entry.entry_id, "target_raw", "Target Raw", "target_raw", "nits"),
+            TesseractDTMMetricSensor(coordinator, entry.entry_id, "cluster_peak", "Cluster Peak", "cluster_peak", "nits"),
+            TesseractDTMReasonSensor(coordinator, entry.entry_id),
             TesseractSceneCutsSensor(coordinator, entry.entry_id),
             TesseractBarsSensor(coordinator, entry.entry_id, "vertical"),
             TesseractBarsSensor(coordinator, entry.entry_id, "horizontal"),
@@ -284,6 +290,45 @@ class TesseractToneMappingPeakSensor(TesseractVPEntity, SensorEntity):
             "dtm_held": dtm.get("held"),
             "dtm_reason": dtm.get("reason"),
         }
+
+
+class TesseractDTMMetricSensor(TesseractVPEntity, SensorEntity):
+    """Expose one numeric DTM measurement as a first-class diagnostic sensor."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:chart-line"
+
+    def __init__(self, coordinator, entry_id, key, name, field, unit):
+        super().__init__(coordinator, entry_id, f"dtm_{key}")
+        self._field = field
+        self._attr_name = name
+        self._attr_native_unit_of_measurement = unit
+
+    @property
+    def native_value(self):
+        status = self.coordinator.data.get("status", {})
+        last = _dict(status, "last")
+        value = status.get(self._field)
+        if value is None:
+            value = last.get(self._field)
+        return _number(value)
+
+
+class TesseractDTMReasonSensor(TesseractVPEntity, SensorEntity):
+    """Explain why DTM is or is not currently active."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_name = "DTM Reason"
+    _attr_icon = "mdi:information-outline"
+
+    def __init__(self, coordinator, entry_id):
+        super().__init__(coordinator, entry_id, "dtm_reason")
+
+    @property
+    def native_value(self):
+        dtm = _dict(self.coordinator.data.get("status", {}), "dtm")
+        reason = dtm.get("reason")
+        return reason if isinstance(reason, str) and reason else None
 
 
 class TesseractBlackFloorSensor(TesseractVPEntity, SensorEntity):
