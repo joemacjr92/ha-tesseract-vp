@@ -314,7 +314,7 @@ Implemented on `feature-validation`:
 - User selections write through the already documented `POST /api/profiles` form body. The explicit `No preset` option clears a mapping by sending an empty preset name.
 - Added 60-second metadata refresh, immediate profile readback after selection, API/coordinator/HA tests, and README feature/limitation corrections.
 
-CI run #98 has passed JSON validation; Ruff identified an import-order issue in the coordinator, which has been corrected in the follow-up commit. The HA profile-selection test is being strengthened to cover state readback and clearing a mapping. No live profile changes were sent to the device.
+CI run #98 and the first CI attempt for #99 identified coordinator import-order issues; the exact Ruff-sorted import order has now been corrected. The HA profile-selection test is strengthened to cover state readback and clearing a mapping. CI rerun is pending. No live profile changes were sent to the device.
 
 ## 11. Current status summary
 
