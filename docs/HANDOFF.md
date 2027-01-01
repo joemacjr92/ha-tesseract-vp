@@ -344,7 +344,7 @@ No Home Assistant configuration changes, PR, merge, tag, or release were made. `
 - Input/output signal sensors, processing/delay telemetry, Black Floor Estimate, ALLM, DTM state, and Device Problem use Diagnostic.
 - Added HA entity-registry assertions to protect this organization. Dashboard sections remain user-managed; no dashboard/configuration edits are performed by the integration.
 
-The user asked how to keep a larger entity set organized in the HA UI. The integration now applies native HA entity categories: playback/status remains uncategorized, user controls are Configuration, and technical telemetry/health is Diagnostic. Home Assistant does not provide arbitrary integration-defined named sections within a device page. The recommended native approach is:
+The user asked how to keep a larger entity set organized in the HA UI. The integration applies native HA entity categories semantically: playback/status and routine operational actions remain uncategorized, persistent settings are Configuration, and technical telemetry/health is Diagnostic. Home Assistant does not provide arbitrary integration-defined named sections within a device page. The recommended native approach is:
 
 - Keep related entities attached to the same Tesseract VP device.
 - Implemented `EntityCategory.CONFIG` for persistent Number controls and configuration Select controls. Routine operational actions are uncategorized so they remain with the device's primary entities.
