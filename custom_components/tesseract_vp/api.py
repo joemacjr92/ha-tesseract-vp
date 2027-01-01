@@ -84,6 +84,15 @@ class TesseractVPApi:
         """Send a documented Android navigation key code."""
         return await self._request("POST", "/api/key", params={"code": code})
 
+
+    async def set_aspect_shape(self, action: str) -> dict[str, Any]:
+        """Set mixed-film aspect retention using a documented shape action."""
+        if action not in {"follow", "lock", "toggle"}:
+            raise ValueError(f"Unsupported aspect shape action: {action}")
+        return await self._request(
+            "POST", "/api/aspect", params={"shape": action}
+        )
+
     async def get_match(self) -> dict[str, Any]:
         """Read the current source audio-match delay without changing settings."""
         return await self._request("GET", "/api/match")
