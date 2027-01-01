@@ -15,12 +15,24 @@ from .entity import TesseractVPEntity
 from .number_specs import PICTURE_CONTROL_SPECS
 
 NUMBER_CONTROLS = (
-    ("sdr_target_nits", "Tone Mapping SDR Target Nits", "target_nits", 20, 10000, "nits"),
-    ("hdr_target_nits", "Tone Mapping HDR Target Nits", "target_nits_hdr", 20, 10000, "nits"),
+    (
+        "sdr_target_nits", "Tone Mapping SDR Target Nits",
+        "target_nits", 20, 10000, "nits"
+    ),
+    (
+        "hdr_target_nits", "Tone Mapping HDR Target Nits",
+        "target_nits_hdr", 20, 10000, "nits"
+    ),
     ("clip_nits", "Tone Mapping Clip Nits", "clip_nits", 0, 10000, "nits"),
     ("tone_mapping_punch", "Tone Mapping Punch", "punch", 0, 10, None),
-    ("lookahead_frames", "Tone Mapping Lookahead Frames", "ahead_frames", 0, 2, "frames"),
-    ("hdmi_lookahead_frames", "Synchronization HDMI Lookahead Frames", "hdmi_ahead", 0, 2, "frames"),
+    (
+        "lookahead_frames", "Tone Mapping Lookahead Frames",
+        "ahead_frames", 0, 2, "frames"
+    ),
+    (
+        "hdmi_lookahead_frames", "Synchronization HDMI Lookahead Frames",
+        "hdmi_ahead", 0, 2, "frames"
+    ),
 )
 
 
