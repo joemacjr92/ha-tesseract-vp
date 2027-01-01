@@ -208,7 +208,7 @@ def _milliseconds(value: Any) -> float | None:
 
 
 def _api_bool(value: Any) -> bool | None:
-    """Parse the API's boolean-like values without treating arbitrary values as false."""
+    """Parse boolean-like API values without treating arbitrary values as false."""
     if isinstance(value, bool):
         return value
     if isinstance(value, int) and value in (0, 1):
@@ -236,8 +236,11 @@ def _edid_identity(value: Any) -> str | None:
     for offset in range(54, min(len(raw), 126), 18):
         descriptor = raw[offset : offset + 18]
         if descriptor[:5] == b"\x00\x00\x00\xfc\x00":
-            name = descriptor[5:18].decode("ascii", errors="ignore").strip(
-                " \x00\r\n"
+            name = (
+                descriptor[5:18]
+                .decode("ascii", errors="ignore")
+                .replace("\x00", "")
+                .strip()
             )
             if name:
                 return name
@@ -327,7 +330,11 @@ class TesseractEDIDSensor(TesseractVPEntity, SensorEntity):
         if not isinstance(edid, dict):
             return None
         applied = _api_bool(edid.get("applied"))
-        return "Applied" if applied is True else "Not applied" if applied is False else None
+        if applied is True:
+            return "Applied"
+        if applied is False:
+            return "Not applied"
+        return None
 
     @property
     def extra_state_attributes(self):
