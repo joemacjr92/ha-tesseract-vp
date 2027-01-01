@@ -877,3 +877,29 @@ async def test_options_flow_rejects_non_ipv4_webhook_host(hass):
 
     assert result["type"] == "form"
     assert result["errors"] == {"webhook_host": "invalid_ip"}
+
+
+
+async def test_unsaved_default_scenes_do_not_create_saved_scene_buttons(
+    hass, monkeypatch
+):
+    """The Cube's fallback scenes are not presented as user-saved scenes."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_scenes",
+        AsyncMock(
+            return_value={
+                "saved": False,
+                "scenes": [{"name": "Movie night", "steps": []}],
+            }
+        ),
+    )
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert hass.states.get("button.theater_tesseract_run_scene_movie_night") is None
