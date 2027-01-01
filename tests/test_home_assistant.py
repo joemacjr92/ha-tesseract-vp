@@ -1115,3 +1115,87 @@ async def test_pjlink_and_edid_diagnostic_entities_and_recovery(hass, monkeypatc
     assert hass.states.get(edid_id).attributes["builder_identity"] is None
     assert hass.states.get(edid_id).attributes["receiver_identity"] is None
     assert hass.states.get(edid_id).attributes["generated_edid_length_bytes"] is None
+
+
+async def test_uc_parity_aspect_ratio_and_picture_controls(hass, monkeypatch):
+    """Aspect override and UC picture sliders write exact API parameters."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    status = {
+        "params": {"aspect_force": 0, "bright_adj": 1.0, "hl_adj": 2.0},
+        "limits": {"bright_adj": [-5, 5], "hl_adj": [-5, 5]},
+    }
+    monkeypatch.setattr(TesseractVPApi, "get_status", AsyncMock(return_value=status))
+    monkeypatch.setattr(TesseractVPApi, "set_params", AsyncMock(return_value={"ok": True}))
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    await hass.services.async_call(
+        "select", "select_option",
+        {"entity_id": "select.theater_tesseract_aspect_ratio_override", "option": "2.39"},
+        blocking=True,
+    )
+    await hass.services.async_call(
+        "number", "set_value",
+        {"entity_id": "number.theater_tesseract_brightness", "value": 2},
+        blocking=True,
+    )
+    await hass.services.async_call(
+        "number", "set_value",
+        {"entity_id": "number.theater_tesseract_highlights", "value": -1},
+        blocking=True,
+    )
+    assert TesseractVPApi.set_params.await_args_list == [
+        call({"aspect_force": 2.39}), call({"bright_adj": 2.0}), call({"hl_adj": 1.0})
+    ]
+
+
+async def test_native_osd_and_navigation_buttons(hass, monkeypatch):
+    """OSD visibility is read before toggling; navigation uses documented keys."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    monkeypatch.setattr(
+        TesseractVPApi, "get_status",
+        AsyncMock(return_value={"osd": 0, "params": {}, "limits": {}}),
+    )
+    monkeypatch.setattr(TesseractVPApi, "set_osd", AsyncMock(return_value={"ok": True}))
+    monkeypatch.setattr(TesseractVPApi, "send_key", AsyncMock(return_value={"ok": True}))
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    await hass.services.async_call(
+        "button", "press", {"entity_id": "button.theater_tesseract_osd"}, blocking=True
+    )
+    await hass.services.async_call(
+        "button", "press", {"entity_id": "button.theater_tesseract_nav_up"}, blocking=True
+    )
+    await hass.services.async_call(
+        "button", "press", {"entity_id": "button.theater_tesseract_nav_select"}, blocking=True
+    )
+    TesseractVPApi.set_osd.assert_awaited_once_with(True)
+    assert TesseractVPApi.send_key.await_args_list == [call(19), call(23)]
+
+
+async def test_osd_button_refuses_unknown_visibility(hass, monkeypatch):
+    """OSD toggle never guesses when the status response omits visibility."""
+    from homeassistant.exceptions import HomeAssistantError
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    monkeypatch.setattr(TesseractVPApi, "get_status", AsyncMock(return_value={"params": {}}))
+    monkeypatch.setattr(TesseractVPApi, "set_osd", AsyncMock(return_value={"ok": True}))
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "button", "press", {"entity_id": "button.theater_tesseract_osd"}, blocking=True
+        )
+    TesseractVPApi.set_osd.assert_not_awaited()

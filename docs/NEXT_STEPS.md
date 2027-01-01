@@ -90,3 +90,13 @@ For each approved read-only entity batch:
 - Do not investigate or change the HDMI input switch without approval.
 - Do not guess `out_gamut` or `low_latency` enum meanings. DTM slot saving remains deferred.
 - Do not request another idle `/api/picture` sample; only an active-video sample can resolve that question.
+
+
+## Completed: UC control parity
+
+The cross-repository audit identified three groups of useful UC-only controls; these are now implemented on `feature-validation`:
+- Aspect Ratio Override Select (Auto, 1.78, 1.85, 2.00, 2.20, 2.39, 2.76).
+- All 18 UC picture adjustment Number sliders with original UC ranges/scales and live status readback.
+- OSD toggle and Up/Down/Left/Right/Select/Back buttons.
+
+The UC `/api/info` parser was compared with HA's sensor inventory. HA already covers the useful signal fields; no additional signal sensors were warranted. Do not modify `uc-intg-tesseract`.

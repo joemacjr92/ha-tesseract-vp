@@ -27,9 +27,13 @@ async def async_setup_entry(
     """Set up one recall button for each DTM preset slot."""
     coordinator = hass.data["tesseract_vp"][entry.entry_id]
     entities = [
+        TesseractNativeButton(coordinator, entry.entry_id, *item)
+        for item in NATIVE_BUTTONS
+    ]
+    entities.extend(
         TesseractDtmPresetButton(coordinator, entry.entry_id, slot)
         for slot in DTM_SLOTS
-    ]
+    )
     scene_payload = coordinator.data.get("scenes", {})
     scenes = (
         scene_payload.get("scenes", [])
@@ -139,3 +143,41 @@ class TesseractSceneButton(TesseractVPEntity, ButtonEntity):
             raise HomeAssistantError(
                 f"Unable to run scene {self._scene_name}: {err}"
             ) from err
+
+
+NATIVE_BUTTONS = (
+    ("osd", "OSD", "osd"),
+    ("nav_up", "Up", "up"),
+    ("nav_down", "Down", "down"),
+    ("nav_left", "Left", "left"),
+    ("nav_right", "Right", "right"),
+    ("nav_select", "Select", "select"),
+    ("nav_back", "Back", "back"),
+)
+NAVIGATION_CODES = {"up": 19, "down": 20, "left": 21, "right": 22, "select": 23, "back": 4}
+
+
+class TesseractNativeButton(TesseractVPEntity, ButtonEntity):
+    """Momentary OSD toggle or Android navigation command."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator, entry_id, unique_id, name, action):
+        super().__init__(coordinator, entry_id, unique_id)
+        self._attr_name = name
+        self._action = action
+        self._attr_icon = "mdi:menu" if action == "osd" else "mdi:remote"
+
+    async def async_press(self):
+        try:
+            if self._action == "osd":
+                status = await self.coordinator.api.get_status(lite=True)
+                visible = status.get("osd")
+                if isinstance(visible, bool) or visible not in (0, 1):
+                    raise HomeAssistantError("Cannot toggle OSD: device visibility is unknown")
+                await self.coordinator.api.set_osd(visible == 0)
+                await self.coordinator.async_refresh_status()
+            else:
+                await self.coordinator.api.send_key(NAVIGATION_CODES[self._action])
+        except TesseractVPError as err:
+            raise HomeAssistantError(f"Unable to execute {self.name}: {err}") from err

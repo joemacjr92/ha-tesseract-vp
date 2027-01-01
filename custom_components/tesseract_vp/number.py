@@ -12,6 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import TesseractVPError
 from .entity import TesseractVPEntity
+from .number_specs import PICTURE_CONTROL_SPECS
 
 NUMBER_CONTROLS = (
     ("sdr_target_nits", "SDR Target Nits", "target_nits", 20, 10000, "nits"),
@@ -31,8 +32,10 @@ async def async_setup_entry(
     """Set up documented numeric processing controls."""
     coordinator = hass.data["tesseract_vp"][entry.entry_id]
     async_add_entities(
-        TesseractTargetNitsNumber(coordinator, entry.entry_id, *description)
-        for description in NUMBER_CONTROLS
+        [
+            *(TesseractTargetNitsNumber(coordinator, entry.entry_id, *description) for description in NUMBER_CONTROLS),
+            *(TesseractPictureNumber(coordinator, entry.entry_id, key, spec) for key, spec in PICTURE_CONTROL_SPECS.items()),
+        ]
     )
 
 
@@ -151,3 +154,63 @@ class TesseractTargetNitsNumber(TesseractVPEntity, NumberEntity):
             raise HomeAssistantError(
                 f"Unable to update or confirm {self.name}: {err}"
             ) from err
+
+
+class TesseractPictureNumber(TesseractVPEntity, NumberEntity):
+    """UC-parity picture adjustment backed by /api/status and /api/params."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_mode = NumberMode.SLIDER
+    _attr_icon = "mdi:tune-vertical"
+
+    def __init__(self, coordinator, entry_id, control, spec):
+        super().__init__(coordinator, entry_id, control)
+        self._control = control
+        self._spec = spec
+        self._attr_name = spec["name"]
+        self._attr_native_step = spec["step"]
+        self._attr_native_min_value = spec["min"]
+        self._attr_native_max_value = spec["max"]
+
+    def _api_to_display(self, value):
+        return round((value - self._spec["offset"]) * self._spec["scale"], self._spec["decimals"])
+
+    def _api_bounds(self):
+        status = self.coordinator.data.get("status", {})
+        params = status.get("params", {}) if isinstance(status, dict) else {}
+        limits = status.get("limits", {}) if isinstance(status, dict) else {}
+        value = params.get(self._spec["api_key"]) if isinstance(params, dict) else None
+        bounds = limits.get(self._spec["api_key"]) if isinstance(limits, dict) else None
+        return value, bounds
+
+    @property
+    def native_value(self):
+        value, _ = self._api_bounds()
+        numeric = _numeric(value)
+        return self._api_to_display(numeric) if numeric is not None else None
+
+    def _limit(self, index, fallback):
+        _, bounds = self._api_bounds()
+        if not isinstance(bounds, (list, tuple)) or len(bounds) != 2:
+            return fallback
+        numeric = _numeric(bounds[index])
+        return self._api_to_display(numeric) if numeric is not None else fallback
+
+    @property
+    def native_min_value(self):
+        return min(self._limit(0, self._spec["min"]), self._limit(1, self._spec["max"]))
+
+    @property
+    def native_max_value(self):
+        return max(self._limit(0, self._spec["min"]), self._limit(1, self._spec["max"]))
+
+    async def async_set_native_value(self, value):
+        numeric = float(value)
+        if not self.native_min_value <= numeric <= self.native_max_value:
+            raise HomeAssistantError(f"{self.name} must be between {self.native_min_value:g} and {self.native_max_value:g}")
+        api_value = numeric / self._spec["scale"] + self._spec["offset"]
+        try:
+            await self.coordinator.api.set_params({self._spec["api_key"]: api_value})
+            await self.coordinator.async_refresh_status()
+        except TesseractVPError as err:
+            raise HomeAssistantError(f"Unable to update or confirm {self.name}: {err}") from err

@@ -48,7 +48,7 @@ The integration package is `custom_components/tesseract_vp`.
 
 ### Entity inventory
 
-Current code defines **41 sensors, 7 binary sensors, 1 switch, 6 Number entities, 3 DTM recall Button entities plus one per saved scene, and 12 Select entities** per configured device.
+Current code defines **41 sensors, 7 binary sensors, 1 switch, 24 Number entities, 10 native/DTM Button entities plus one per saved scene, and 13 Select entities** per configured device.
 
 **Playback/event sensors (6):** Source, HDR format, Output mode, Aspect ratio, Source resolution, Frame rate.
 
@@ -62,11 +62,11 @@ Current code defines **41 sensors, 7 binary sensors, 1 switch, 6 Number entities
 
 **Switch (1):** HDMI input.
 
-**Number controls (6):** SDR Target Nits, HDR Target Nits, Tone Mapping Clip Nits, Tone Mapping Punch, Lookahead Frames, HDMI Lookahead Frames.
+**Number controls (24):** SDR Target Nits, HDR Target Nits, Tone Mapping Clip Nits, Tone Mapping Punch, Lookahead Frames, HDMI Lookahead Frames.
 
-**Buttons (3):** Recall DTM Preset slots 1–3. Slot names are read from `/api/dtm-presets`; the API does not report the active slot, so these are action buttons rather than a stateful Select.
+**Buttons (10):** OSD, Up, Down, Left, Right, Select, Back, and Recall DTM Preset slots 1–3. Slot names are read from `/api/dtm-presets`; the API does not report the active slot, so these are action buttons rather than a stateful Select.
 
-**Selects (12):** Game, HDMI, Film, Video, and SDR source-profile assignments; Output HDR Mode, Output Frame Rate, HDMI Input Range; and action-only Load Preset. Options come from the documented preset/profile APIs. Output Selects write only the explicitly documented values and refresh `/api/status` for readback.
+**Selects (13):** Game, HDMI, Film, Video, and SDR source-profile assignments; Output HDR Mode, Output Frame Rate, HDMI Input Range, Aspect Ratio Override (Auto/1.78/1.85/2.00/2.20/2.39/2.76), and action-only Load Preset. Options come from the documented preset/profile APIs. Output Selects write only the explicitly documented values and refresh `/api/status` for readback.
 
 ### Controls and services
 
@@ -578,3 +578,14 @@ Implemented on `feature-validation` as a read-only feature expansion.
 - CEC: evaluate a compact cached summary using GET only. The API reference explicitly says GET reads the driver's cached frame log and puts nothing on the bus. Do not initiate a scan.
 - Picture: wait for an active-video sample; the captured snapshot is idle (`frame=0`, zero metrics). Do not design or poll a picture sensor from that sample.
 - Keep HACS deferred, DTM slot saving deferred, `out_gamut` and `low_latency` enum meanings unresolved, and the HDMI input switch untouched.
+
+
+## 17. UC feature parity batch — January 1, 2027
+
+Ported the missing established UC controls into the HA integration on `feature-validation` only. The UC repository remains read-only and untouched.
+
+- Added Aspect Ratio Override with the exact seven UC choices and `params.aspect_force` mapping. Readback is from the existing `/api/status` snapshot; changes are confirmed with a status refresh.
+- Added all 18 UC picture adjustment Number sliders. Their ranges, steps, API parameter names, scale, offset, and precision match the UC specifications. Current values and live limits are read from `/api/status`; a missing or malformed individual limit falls back to the UC-defined range. Each user write updates only its parameter and refreshes status.
+- Added OSD and Up/Down/Left/Right/Select/Back buttons. OSD toggling first calls `GET /api/status?lite=1`, requires an explicit 0/1 visibility value, then calls `POST /api/osd?show=1|0`. Navigation uses documented Android key codes through `POST /api/key?code=`.
+- Compared UC signal parser fields with HA sensors. HA already exposes the useful input/output scalar fields, including decoder, FEL, processing, VIC, TMDS clock, trim, PQ sink and output mapping. No duplicate signal entities were added.
+- No live Cube API writes or button presses were performed during implementation. All new controls are categorized as Configuration.

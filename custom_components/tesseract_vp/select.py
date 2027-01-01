@@ -61,6 +61,7 @@ async def async_setup_entry(
                 for control in OUTPUT_CONTROLS
             ),
             TesseractLoadPresetSelect(coordinator, entry.entry_id),
+            TesseractAspectRatioSelect(coordinator, entry.entry_id),
         ]
     )
 
@@ -229,3 +230,46 @@ class TesseractLoadPresetSelect(TesseractVPEntity, SelectEntity):
             raise HomeAssistantError(
                 f"Unable to load or confirm preset {option}: {err}"
             ) from err
+
+
+ASPECT_RATIO_OPTIONS = ("Auto", "1.78", "1.85", "2.00", "2.20", "2.39", "2.76")
+ASPECT_RATIO_VALUES = {
+    "Auto": 0.0, "1.78": 1.78, "1.85": 1.85, "2.00": 2.0,
+    "2.20": 2.2, "2.39": 2.39, "2.76": 2.76,
+}
+
+
+class TesseractAspectRatioSelect(TesseractVPEntity, SelectEntity):
+    """Select the fixed aspect-ratio override supported by the API."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:aspect-ratio"
+
+    def __init__(self, coordinator, entry_id):
+        super().__init__(coordinator, entry_id, "aspect_ratio_override")
+        self._attr_name = "Aspect Ratio Override"
+
+    @property
+    def options(self):
+        return list(ASPECT_RATIO_OPTIONS)
+
+    @property
+    def current_option(self):
+        status = self.coordinator.data.get("status", {})
+        params = status.get("params", {}) if isinstance(status, dict) else {}
+        value = params.get("aspect_force") if isinstance(params, dict) else None
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        for label, api_value in ASPECT_RATIO_VALUES.items():
+            if abs(float(value) - api_value) <= 1e-6:
+                return label
+        return None
+
+    async def async_select_option(self, option):
+        if option not in ASPECT_RATIO_VALUES:
+            raise HomeAssistantError(f"Unsupported aspect ratio: {option}")
+        try:
+            await self.coordinator.api.set_params({"aspect_force": ASPECT_RATIO_VALUES[option]})
+            await self.coordinator.async_refresh_status()
+        except TesseractVPError as err:
+            raise HomeAssistantError(f"Unable to update or confirm aspect ratio: {err}") from err
