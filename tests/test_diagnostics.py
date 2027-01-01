@@ -43,6 +43,16 @@ async def test_diagnostics_redact_host_and_media_file_paths(hass, monkeypatch):
         TesseractVPApi, "get_hdmi", AsyncMock(return_value={"on": True})
     )
     monkeypatch.setattr(
+        TesseractVPApi,
+        "get_status",
+        AsyncMock(return_value={"hdmi_delay": {}, "params": {}}),
+    )
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_match",
+        AsyncMock(return_value={"path": "hdmi", "ms": 0}),
+    )
+    monkeypatch.setattr(
         TesseractVPApi, "get_health", AsyncMock(return_value={"problems": []})
     )
     entry = MockConfigEntry(
