@@ -348,6 +348,8 @@ async def test_pjlink_and_edid_are_cached_and_refreshed_as_supplementary_data(
     """Diagnostics are polled on their own cadence and do not affect event state."""
     api = _api([_batch(1, []), _batch(2, [])])
     coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    coordinator._last_pjlink = -1_000_000
+    coordinator._last_edid = -1_000_000
 
     first = await coordinator._async_update_data()
     assert first["state"]["playing"] == "yes"
@@ -370,6 +372,8 @@ async def test_pjlink_and_edid_failures_keep_last_good_data_and_recover(
     """A failed supplementary read retains its last snapshot and retries later."""
     api = _api([_batch(1, []), _batch(2, []), _batch(3, [])])
     coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    coordinator._last_pjlink = -1_000_000
+    coordinator._last_edid = -1_000_000
 
     first = await coordinator._async_update_data()
     assert first["pjlink"]["ready"] is True
