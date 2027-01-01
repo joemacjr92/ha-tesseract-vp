@@ -152,7 +152,7 @@ Do not investigate or modify this behavior unless the user brings it back into s
 
 ## 5. Automated validation
 
-PJLink/EDID implementation code and test changes are recorded in the current `feature-validation` commit range beginning at `821ab6cb07798417daad70c626974db93b892ae0`; the current code/test tip before this documentation update is `3551b115ad3c5cac4c88c74571a91aa6cc19ab22`. The final CI result is recorded in the latest Actions run on this branch.
+PJLink/EDID implementation code and test changes are recorded in the current `feature-validation` commit range beginning at `821ab6cb07798417daad70c626974db93b892ae0`; the current code/test tip before this documentation update is `3551b115ad3c5cac4c88c74571a91aa6cc19ab22`. CI status is summarized below; the final tip has not yet completed an Actions run.
 
 The previous green baseline was GitHub Actions [run #212](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53206284784) on the documentation baseline; all four jobs passed with 58 tests, Ruff, JSON validation, and Hassfest.
 
