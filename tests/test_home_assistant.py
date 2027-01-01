@@ -84,8 +84,6 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
                 "target_nits_hdr": 100,
                 "clip_nits": 4000,
                 "punch": 4,
-                "ahead_frames": 2,
-                "hdmi_ahead": 1,
             },
             "limits": {
                 "target_nits": [20, 10000],
