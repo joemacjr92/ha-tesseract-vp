@@ -31,10 +31,10 @@
     },
     "sensor": {
       "pjlink_status": {
-        "name": "PJLink status"
+        "name": "Projector PJLink Status"
       },
       "edid_status": {
-        "name": "EDID status"
+        "name": "Output EDID Status"
       }
     }
   },
