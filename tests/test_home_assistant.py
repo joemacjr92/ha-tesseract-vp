@@ -222,6 +222,26 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     hdmi_switch = entity_registry.async_get("switch.theater_tesseract_hdmi_input")
     allm_entity = entity_registry.async_get("binary_sensor.theater_tesseract_input_allm")
     assert source_entity.entity_category is None
+    # Functional prefixes make the Device page navigable without changing IDs.
+    assert source_entity.unique_id == f"{entry.entry_id}_source"
+    assert hass.states.get("sensor.theater_tesseract_playback_source").attributes[
+        "friendly_name"
+    ] == "Playback Source"
+    assert hass.states.get("sensor.theater_tesseract_input_resolution").attributes[
+        "friendly_name"
+    ] == "Input Resolution"
+    assert hass.states.get("sensor.theater_tesseract_output_hdmi_mode").attributes[
+        "friendly_name"
+    ] == "Output HDMI Mode"
+    assert hass.states.get("sensor.theater_tesseract_tone_mapping_peak").attributes[
+        "friendly_name"
+    ] == "Tone Mapping Peak"
+    assert hass.states.get(
+        "number.theater_tesseract_tone_mapping_adjustment_brightness"
+    ).attributes["friendly_name"] == "Tone Mapping Adjustment Brightness"
+    assert hass.states.get("button.theater_tesseract_navigation_up").attributes[
+        "friendly_name"
+    ] == "Navigation Up"
     assert input_entity.entity_category == EntityCategory.DIAGNOSTIC
     assert hdmi_switch.entity_category == EntityCategory.CONFIG
     assert allm_entity.entity_category == EntityCategory.DIAGNOSTIC
