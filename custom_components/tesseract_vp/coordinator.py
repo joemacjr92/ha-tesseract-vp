@@ -12,6 +12,7 @@ from homeassistant.helpers.update_coordinator import (
 )
 
 from .api import TesseractVPApi, TesseractVPError
+from .events import parse_event_batch
 from .const import (
     DOMAIN,
     EVENT_POLL_INTERVAL,
@@ -49,51 +50,36 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Fetch events and selectively refresh ancillary API data."""
         now = time.monotonic()
         try:
-            batch = await self.api.get_events(self._last_event_id)
-            state = batch.get("state") or {}
-            events = batch.get("events") or []
-            last = int(batch.get("last", self._last_event_id))
-            previous = self.data or {}
+            previous_cursor = self._last_event_id
+            batch = parse_event_batch(
+                await self.api.get_events(previous_cursor),
+                previous_cursor=None if self._first_refresh else previous_cursor,
+            )
+            state = batch.state
+            events = batch.events
+            last = batch.last
+            device_restarted = last < previous_cursor
+            gap_detected = batch.gap_detected
 
-            # A reset cursor indicates that the Cube restarted. Its current
-            # snapshot is authoritative; don't replay the retained old events.
-            device_restarted = last < self._last_event_id
-            new_events = [
-                event
-                for event in events
-                if int(event.get("id", 0)) > self._last_event_id
-            ]
-            gap_detected = device_restarted
-            if not self._first_refresh and last > self._last_event_id:
-                new_ids = [int(event["id"]) for event in new_events]
-                gap_detected = (
-                    device_restarted
-                    or not new_ids
-                    or new_ids[0] != self._last_event_id + 1
-                    or new_ids[-1] != last
-                    or any(
-                        right != left + 1
-                        for left, right in zip(new_ids, new_ids[1:], strict=False)
-                    )
-                )
             if gap_detected:
                 _LOGGER.warning(
                     "Tesseract VP event history gap or cursor reset for %s "
                     "(previous cursor %s, current cursor %s); "
                     "using current state snapshot",
                     self.entry_id,
-                    self._last_event_id,
+                    previous_cursor,
                     last,
                 )
 
-            # The initial request may contain the device's retained 64 events.
-            # A reset cursor also establishes a new event history baseline.
+            # The initial request may contain retained events. A reset cursor
+            # establishes a new history baseline rather than replaying old events.
             if not self._first_refresh and not device_restarted:
-                for event in new_events:
-                    self.hass.bus.async_fire(
-                        f"{DOMAIN}_event",
-                        {"entry_id": self.entry_id, "event": event},
-                    )
+                for event in events:
+                    if event["id"] > previous_cursor:
+                        self.hass.bus.async_fire(
+                            f"{DOMAIN}_event",
+                            {"entry_id": self.entry_id, "event": event},
+                        )
 
             self._last_event_id = last
             self._first_refresh = False
