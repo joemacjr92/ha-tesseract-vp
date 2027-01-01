@@ -2,9 +2,9 @@
 
 **Repository:** joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
-**Current phase:** Initial monitoring implementation live-verified; Device Problem health-state correction implemented; broad feature audit completed and expansion authorized in principle. API contract verification is the immediate prerequisite to runtime controls.  
-**Current branch HEAD before this handoff update:** `ce904a2d5e0481fd64250a4da84a5243201e4bbc`  
-**Latest successful CI run:** [Run #93 — 53183458753](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53183458753)
+**Current phase:** Monitoring implementation live-verified; first native controls, DTM recall, source-profile selectors, and expanded telemetry implemented on `feature-validation`. New write controls are mocked-tested only; live write validation remains approval-gated.  
+**Current branch HEAD before this handoff update:** `c1fd3604ec9b5b3a384e4b8a92ceaeb319a2f46e`  
+**Latest successful CI run:** [Run #107 — 53188521486](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53188521486)
 
 - [Working branch](https://github.com/joemacjr92/ha-tesseract-vp/tree/feature-validation)
 - [Handoff document](https://github.com/joemacjr92/ha-tesseract-vp/blob/feature-validation/docs/HANDOFF.md)
@@ -37,24 +37,30 @@ The integration package is `custom_components/tesseract_vp`.
 - Async API client uses Home Assistant's shared aiohttp session.
 - API requests are serialized because Tesseract VP handles one request at a time.
 - Event coordinator polls `/api/events?since=N` every 2 seconds and refreshes supplementary endpoints independently.
-- Supplementary refresh intervals: `/api/info` 30 s, `/api/hdmi` 15 s, `/api/status` 30 s, `/api/match` 30 s, `/api/health` 60 s.
+- Supplementary refresh intervals: `/api/info` 30 s, `/api/hdmi` 15 s, `/api/status` 30 s, `/api/match` 30 s, `/api/health` 60 s, and DTM/preset/profile metadata 60 s.
 - Supplementary endpoint failures retain the last successful snapshots and do not take event-backed playback entities offline.
 - Initial event history is not replayed into Home Assistant. Cursor gaps and resets are detected and logged; current state is used to resynchronize.
 - Home Assistant event bus event: `tesseract_vp_event`, with `entry_id` and the original event object.
 
 ### Entity inventory
 
-Current code defines **32 sensors, 6 binary sensors, and 1 switch** per configured device.
+Current code defines **33 sensors, 6 binary sensors, 1 switch, 6 Number entities, 3 Button entities, and 5 Select entities** per configured device.
 
 **Playback/event sensors (6):** Source, HDR format, Output mode, Aspect ratio, Source resolution, Frame rate.
 
 **Input/output signal sensors (20):** Input resolution, input frame rate, codec, decoder, FEL, processing, HDR format, colour and gamut; HDMI output mode, output format, signal, colour, gamut, refresh rate, VIC, TMDS clock, trim, PQ sink and output mapping.
 
-**Processing/HDMI telemetry sensors (6):** Picture delay, Audio match delay, Tone mapping peak, Scene cuts, Detected vertical bars, Detected horizontal bars.
+**Processing/HDMI telemetry sensors (7):** Picture delay, Audio match delay, Tone mapping peak, Scene cuts, Detected vertical bars, Detected horizontal bars, Black Floor Estimate.
 
 **Binary sensors (6):** Playing, Paused, Watching, ALLM, Dynamic tone mapping, Device problem.
 
 **Switch (1):** HDMI input.
+
+**Number controls (6):** SDR Target Nits, HDR Target Nits, Tone Mapping Clip Nits, Tone Mapping Punch, Lookahead Frames, HDMI Lookahead Frames.
+
+**Buttons (3):** Recall DTM Preset slots 1–3. Slot names are read from `/api/dtm-presets`; the API does not report the active slot, so these are action buttons rather than a stateful Select.
+
+**Selects (5):** Game, HDMI, Film, Video, and SDR source-profile assignments. Options come from `/api/presets`; current mappings come from `/api/profiles`.
 
 ### Controls and services
 
@@ -327,13 +333,25 @@ CI run #102 caught duplicate fixture keys and run #104 caught one overlong asser
 
 ## 11. Current status summary
 
-The integration is installed and running in the user's actual Home Assistant OS environment. The Priority 1 monitoring expansion has been live-verified: Picture Delay matches Tesseract's UI, Audio Match Delay reports its metadata, and processing/signal entities populate. Playback event delivery and playback/signal updates have also been observed live.
+The initial monitoring integration remains installed and live-verified in the user's Home Assistant OS environment. Picture Delay matches Tesseract's UI, Audio Match Delay reports its metadata, processing/signal entities populate, and playback event delivery has been observed live.
 
-The initial-release code audit is complete. The Device Problem sensor correction is implemented on `feature-validation`, covered by a Home Assistant lifecycle test, and validated by successful CI run #92. Live Home Assistant verification of this corrected health lifecycle has not yet been performed.
+Three feature batches have now been implemented on `feature-validation`:
 
-The user has approved broad feature expansion on `feature-validation`, not just DTM Preset and peak-nits controls. The requested controls are named **SDR Target Nits** and **HDR Target Nits**, alongside DTM Preset recall. A broad candidate inventory and phased implementation sequence are now documented in Section 8. Home Assistant organization strategy is documented in Section 12. The first implementation batch now adds SDR Target Nits and HDR Target Nits Number entities, plus three DTM preset recall buttons. The controls use the installed API documentation in `docs/API-nightly-20261229.md`; target values are read from `/api/status.params`, written through form-encoded `POST /api/params`, and confirmed by an immediate status refresh. DTM slot names are read from `GET /api/dtm-presets`; the API does not report the active slot, so the integration intentionally exposes action buttons rather than a misleading synchronized Select. The existing measured Tone Mapping Peak sensor remains separate.
+1. **Target nits and DTM recall:** SDR/HDR Target Nits Number entities, three DTM preset recall buttons with dynamically discovered slot names, and readback after target changes.
+2. **Source profiles:** five Select entities for Game, HDMI, Film, Video, and SDR mappings, with saved-preset options and device readback.
+3. **Additional processing controls and telemetry:** Tone Mapping Clip Nits, Tone Mapping Punch, Lookahead Frames, HDMI Lookahead Frames, and a diagnostic Black Floor Estimate sensor.
+
+The existing measured Tone Mapping Peak sensor remains separate from configured target values. Controls use the documented form-encoded API writes and read-only endpoints for state. The device's HDR target default is reported as zero while its limits start at 20; the API does not define zero's meaning. The integration exposes the device default/limits as attributes and does not present zero as an automatic/inherit option.
+
+Home Assistant organization is implemented with Configuration, Diagnostic, and uncategorized primary entities. The README and Section 12 document the approach and suggested user-managed dashboard sections.
+
+CI run #107 passed all three jobs: Ruff, pytest, and JSON validation. These are automated/mocked tests, not live tests of the new controls. No live setting/profile writes were performed. Hassfest and HACS validation are not currently included in the workflow.
+
+Next step: install the updated `feature-validation` branch in the user's HA instance and verify entity creation, read-only state, and categories. Keep live write testing approval-gated. Do not modify dashboards or HA configuration automatically.
 
 No Home Assistant configuration changes, PR, merge, tag, or release were made. `main` remains untouched.
+
+## 12. Home Assistant entity organization
 
 ### Entity-category implementation
 
@@ -341,8 +359,6 @@ No Home Assistant configuration changes, PR, merge, tag, or release were made. `
 - Number, Select, DTM recall Button, and HDMI input Switch entities use Configuration.
 - Input/output signal sensors, processing/delay telemetry, Black Floor Estimate, ALLM, DTM state, and Device Problem use Diagnostic.
 - Added HA entity-registry assertions to protect this organization. Dashboard sections remain user-managed; no dashboard/configuration edits are performed by the integration.
-
-## 12. Home Assistant entity organization
 
 The user asked how to keep a larger entity set organized in the HA UI. The integration now applies native HA entity categories: playback/status remains uncategorized, user controls are Configuration, and technical telemetry/health is Diagnostic. Home Assistant does not provide arbitrary integration-defined named sections within a device page. The recommended native approach is:
 
