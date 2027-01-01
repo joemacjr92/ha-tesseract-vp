@@ -53,6 +53,8 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_health: float | None = None
         self._last_dtm_presets: float | None = None
         self._last_preset_data: float | None = None
+        self._picture_delay_signature: tuple[Any, ...] | None = None
+        self._picture_delay_retry_until: float | None = None
 
     async def async_refresh_status(self) -> dict[str, Any]:
         """Refresh status immediately after a user-initiated setting change."""
@@ -114,6 +116,14 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._first_refresh = False
 
             previous = self.data or {}
+            signature = tuple(state.get(key) for key in ("source", "fps", "res", "hdr"))
+            if signature != self._picture_delay_signature:
+                self._picture_delay_signature = signature
+                self._picture_delay_retry_until = now + 20.0
+            retry_picture_delay = (
+                self._picture_delay_retry_until is not None
+                and now <= self._picture_delay_retry_until
+            )
             data: dict[str, Any] = {
                 "state": state,
                 "last": self._last_event_id,
@@ -122,12 +132,40 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "signal": previous.get("signal"),
                 "hdmi": previous.get("hdmi", {}),
                 "status": previous.get("status", {}),
+                "picture_delay": previous.get("picture_delay"),
                 "match": previous.get("match", {}),
                 "health": previous.get("health", {}),
                 "dtm_presets": previous.get("dtm_presets", {}),
                 "presets": previous.get("presets", {}),
                 "profiles": previous.get("profiles", {}),
             }
+
+            # Picture delay is meaningful only when /api/hdmi and /api/status
+            # describe the same settled input mode. Never carry a stale pair
+            # across a source-format transition or a failed paired read.
+            if retry_picture_delay:
+                data["picture_delay"] = None
+                try:
+                    paired_hdmi = await self.api.get_hdmi()
+                    paired_status = await self.api.get_status()
+                except TesseractVPError as err:
+                    self._picture_delay_retry_until = now + 20.0
+                    _LOGGER.warning(
+                        "Unable to read paired Tesseract VP picture delay for %s: %s",
+                        self.entry_id,
+                        err,
+                    )
+                else:
+                    delay = paired_status.get("hdmi_delay", {})
+                    if isinstance(delay, dict) and delay.get("state") == "held":
+                        data["picture_delay"] = {
+                            "hdmi": paired_hdmi,
+                            "status": paired_status,
+                            "signature": signature,
+                        }
+                        self._picture_delay_retry_until = None
+                    elif now >= (self._picture_delay_retry_until or now):
+                        self._picture_delay_retry_until = None
 
             # These endpoints are supplementary. A failure must not make the
             # event-backed playback entities unavailable.
