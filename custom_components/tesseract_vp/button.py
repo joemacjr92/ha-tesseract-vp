@@ -58,9 +58,8 @@ class TesseractDtmPresetButton(TesseractVPEntity, ButtonEntity):
         self._slot = slot
         self._attr_name = f"Recall DTM Preset {slot}"
 
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        """Expose the current saved name for this slot, if available."""
+    def _preset_name(self) -> str | None:
+        """Return this slot's saved name from the latest API snapshot."""
         payload = self.coordinator.data.get("dtm_presets", {})
         slots = payload.get("slots", []) if isinstance(payload, dict) else []
         name = next(
@@ -71,7 +70,20 @@ class TesseractDtmPresetButton(TesseractVPEntity, ButtonEntity):
             ),
             None,
         )
-        return {"slot": self._slot, "preset_name": name}
+        return name.strip() if isinstance(name, str) and name.strip() else None
+
+    @property
+    def name(self) -> str:
+        """Use the actual saved DTM preset name in Home Assistant's button label."""
+        preset_name = self._preset_name()
+        if preset_name is None:
+            return f"Recall DTM Preset {self._slot}"
+        return f"Recall DTM Preset {self._slot}: {preset_name}"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose the slot and saved name without implying active-slot readback."""
+        return {"slot": self._slot, "preset_name": self._preset_name()}
 
     async def async_press(self) -> None:
         """Load the selected slot and refresh read-only status."""
