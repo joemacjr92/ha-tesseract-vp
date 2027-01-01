@@ -61,8 +61,21 @@ Home Assistant still separates entities by platform and entity category. Prefixe
 
 ## Category policy confirmed
 
-- **Uncategorized:** primary playback/session entities and routine operational actions (OSD/navigation, DTM preset recall, scene execution, HDMI video-layer switch, action-only Load Preset).
+- **Uncategorized:** primary playback/session entities and routine operational actions (OSD/navigation, DTM preset recall, scene execution, HDMI video-layer switch, service-only complete preset recall).
 - **Configuration:** persistent device settings and configuration selectors (picture/tone-mapping numbers, source-profile assignments, output configuration, aspect-ratio override).
 - **Diagnostic:** read-only signal, timing, processing, projector, EDID, and health telemetry.
 
 Do not put an entity in Configuration merely because it can write to the device. Classify it by whether it changes a persistent setting or performs a routine operation.
+
+
+## Next feature review: aspect ratio and screen masking
+
+The user has no physical masking hardware, but wants useful integration support for users who do. Review the documented aspect/mixed-film API and implement approved, hardware-agnostic HA features that expose the information and controls needed for automations. Do not add a motor-specific integration or assume a masking device exists.
+
+Potential scope to validate against the API and current coordinator:
+- A compact Diagnostic aspect/masking status entity, if it adds information beyond the existing Playback Aspect Ratio and detected-bar sensors. Prefer attributes for retained shape/reason and bar measurements rather than many separate entities.
+- Operational controls for mixed-film shape behavior (follow, lock, toggle) only where the API semantics and readback are confirmed.
+- Keep physical motor commands out of this integration. HA automations should consume the aspect/bar state and operate the user's chosen masking integration/device.
+- Prefer event-driven updates from `/api/events` plus existing status snapshots; do not introduce a new high-frequency poll.
+- Test API parameter encoding, status readback, unsupported/missing values, and no-write setup behavior.
+- Update README, HANDOFF, NEXT_STEPS, translations, and tests with any approved entities.
