@@ -60,7 +60,7 @@ tip still needs a completed Actions run. HACS compliance is intentionally deferr
 - `out_gamut` and `low_latency` are not exposed yet: the current status
   snapshot supplies numeric ranges but the API reference does not define the
   meaning of each enum value, so the integration does not guess labels.
-- Dashboard actions: an action-only Load Preset selector and one button per
+- Preset and scene actions: an action-only Load Preset selector and one button per
   saved scene. The selector deliberately has no current selection because the
   API does not provide reliable active-preset readback. Reload the integration
   after editing the Cube's saved scene list to rebuild the scene buttons.
