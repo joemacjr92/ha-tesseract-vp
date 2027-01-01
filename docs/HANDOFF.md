@@ -2,9 +2,9 @@
 
 **Repository:** joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
-**Current phase:** Initial-release monitoring implementation live-verified; Device Problem health-state correction implemented and CI-validated; feature expansion planning underway.  
-**Current branch HEAD before this handoff update:** `611aabdea620dc391197a9ec81040d4d5575a123`  
-**Latest successful CI run:** [Run #92 — 53181741427](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53181741427)
+**Current phase:** Initial monitoring implementation live-verified; Device Problem health-state correction implemented; broad feature audit completed and expansion authorized in principle. API contract verification is the immediate prerequisite to runtime controls.  
+**Current branch HEAD before this handoff update:** `ce904a2d5e0481fd64250a4da84a5243201e4bbc`  
+**Latest successful CI run:** [Run #93 — 53183458753](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53183458753)
 
 - [Working branch](https://github.com/joemacjr92/ha-tesseract-vp/tree/feature-validation)
 - [Handoff document](https://github.com/joemacjr92/ha-tesseract-vp/blob/feature-validation/docs/HANDOFF.md)
@@ -15,7 +15,7 @@ Build a reliable native Home Assistant integration for Tesseract VP. The immedia
 
 This project is focused on the Home Assistant integration itself.
 
-**Out of scope:** HTP-1 integration or automation work, changes to existing Home Assistant automations, and work on the separate Unfolded Circle integration. Do not add CEC, IR, lens memory, aspect-ratio controls, calibration/LUT features, or other broad controls unless the user explicitly changes scope.
+**Out of scope:** HTP-1 integration or automation work, changes to existing Home Assistant automations, and work on the separate Unfolded Circle integration. The user has explicitly authorized a broader Tesseract VP feature audit and phased integration expansion. CEC, IR, lens memory, aspect/masking, calibration/LUT, and advanced output controls are candidates for audit—not assumed implementation commitments. Confirm API support and prioritize by usefulness and risk.
 
 ## 2. Repository and branch guardrails
 
@@ -25,7 +25,7 @@ This project is focused on the Home Assistant integration itself.
 - Do not create a PR, merge, tag, publish, or release without separate explicit approval.
 - Do not change the separate repository `joemacjr92/uc-intg-tesseract`.
 - Do not edit the user's Home Assistant configuration or automations as part of integration development.
-- Make only the agreed changes. Ask before materially expanding scope.
+- The user has authorized broad feature discovery and phased implementation on `feature-validation`; keep work within the audited Tesseract VP integration scope and verify API contracts before adding controls.
 
 ## 3. Current implementation
 
@@ -214,38 +214,74 @@ This is a proposed plan, not authorization to implement every item. Confirm the 
 6. **Documentation.** Correct README feature/limitations statements and document installation, configuration, entities, attributes, services, event behavior, privacy/diagnostics, and known limitations.
 7. **Release preparation.** Agree on initial version, release packaging, changelog, and automation. Only after explicit approval prepare any PR, merge, tag, or publication.
 
-## 8. Newly requested feature interests — investigation and planning
+## 8. Expanded feature direction — user-approved scope
 
-The user has asked to expand the native HA integration, with particular interest in DTM Preset selection and adjusting peak nits. This is a new feature direction; inspect the live API contract and current device behavior before implementation. Do not change runtime code until the specific implementation plan is approved.
+The user has authorized a broader feature audit and phased expansion of the native Home Assistant integration. The requested initial controls are:
 
-### DTM Preset selection
+- **DTM Preset** selection.
+- **SDR Target Nits** — API parameter candidate: `target_nits`.
+- **HDR Target Nits** — API parameter candidate: `target_nits_hdr`.
 
-- The integration already exposes `tesseract_vp.load_dtm_preset` as a service. It accepts slots 1–3 and calls `GET /api/preset?dtm=N`.
-- It does not currently expose a Home Assistant select entity for choosing a DTM preset.
-- Proposed direction: investigate `/api/dtm-presets` for current slot labels and `/api/preset?dtm=N` for loading, then consider a per-device Select entity whose options and displayed current selection reflect the API. Confirm the read endpoint, response schema, slot semantics, and refresh behavior against the actual installed Tesseract version before coding.
+The user explicitly clarified the names SDR Target Nits and HDR Target Nits and wants the integration expanded beyond these three items. Implement in cohesive batches after verifying each API contract. Preserve all existing entity IDs.
 
-### Peak nits adjustment
+### Verified current implementation facts
 
-- The integration currently reads `/api/status`; the Tone mapping peak sensor reports the live `curve_peak` and exposes `peak.nits` plus `peak.key` as attributes. It is read-only today.
-- The Tesseract VP control-page simulator in the upstream repository shows `target_nits` and `target_nits_hdr` in `/api/status` parameters, with limits, and applies parameter updates through `POST /api/params` using form-encoded values. This is useful implementation evidence, but the release `API.md` and actual device version must be checked before treating it as the authoritative write contract.
-- Important distinction: the live measured/curve peak is telemetry; target peak brightness is a user setting. Do not conflate them. HDR and SDR targets may be separate (`target_nits` and `target_nits_hdr`), and the UI may use 0 as an inheritance/automatic value for the HDR-specific target. Confirm exact semantics and valid bounds on the installed firmware.
-- Proposed direction: expose a writable HA Number entity (or a clearly named pair if separate SDR/HDR targets are needed), backed by the documented parameter API, and refresh/read back the setting so HA remains synchronized. Do not issue live write operations during development without explicit approval.
+- The integration already exposes `tesseract_vp.load_dtm_preset`, slots 1–3, using `GET /api/preset?dtm=N`.
+- There is no HA Select, Number, or Button platform yet.
+- The coordinator already polls `/api/status` every 30 seconds and retains the returned status mapping, including the observed `params` and `peak` structures.
+- Tone mapping peak is existing read-only telemetry. It must remain distinct from configured SDR/HDR target-nits controls.
+- The current integration has 32 sensors, 6 binary sensors, 1 switch, and 4 services.
+- The separate Unfolded Circle Tesseract integration is useful corroborating reference material for the DTM slot names and loading behavior, but is not the authority for the native integration's API contract.
 
-### Suggested feature sequence
+### API evidence and outstanding verification
 
-1. Confirm the actual API contract for DTM preset listing/loading and target-nits read/write, using the installed device's `API.md` and read-only responses.
-2. Agree on the HA representation: DTM Preset Select, Peak Nits Number (and whether HDR/SDR need separate controls).
-3. Implement only the approved entities/services, preserve existing entity IDs, and add mocked API plus HA lifecycle tests.
-4. After CI passes, perform user-directed live read/write validation with explicit approval before changing Tesseract settings.
+- The upstream Tesseract VP control-page simulator shows `target_nits` and `target_nits_hdr` in `/api/status` parameters and models updates through `POST /api/params` using form-encoded values.
+- The simulator is not a substitute for the installed firmware's API documentation. Its sample range and HDR zero/inheritance behavior must not be hard-coded until verified.
+- The upstream UC integration uses `GET /api/dtm-presets` with a `slots` list containing slot numbers and names, and recalls a slot through `GET /api/preset?dtm=N`. This supports the candidate design, but confirm the endpoint and response on the installed Tesseract version.
+- Do not claim the active DTM slot is known unless the device API explicitly reports it. If no active-slot readback exists, design the HA control as an action/recall control with honest state semantics rather than a Select that falsely implies synchronized active state.
+- Before implementing target-nits controls, verify the parameter keys, form/body encoding, response behavior, accepted bounds, numeric precision, persistence, readback behavior, and whether HDR value 0 means inherit/automatic.
+
+### Broad capability inventory
+
+The following is a candidate inventory based on the current integration and upstream Tesseract VP feature description. It is not a claim that every item has a supported public API endpoint.
+
+| Area | Existing coverage | Candidates for expansion |
+|---|---|---|
+| Playback and source | Event-backed source, playing, paused, watching, HDR, output mode, aspect, resolution, frame rate, ALLM, DTM | Additional source/application and playback state only if event/API exposes useful stable values |
+| Tone mapping | DTM on/off, curve peak, selected scene/bar telemetry | DTM preset recall; SDR/HDR target nits; brightness, punch, highlights, highlight colour, shadows, depth, white-hot, clip guard, scene brightness, adaptation speed, auto black floor |
+| Input/output signal | Input/output resolution, rate, codec/decoder/FEL, colour/gamut, format, VIC, TMDS, trim, PQ sink, mapping | More complete HDMI/EDID and signal negotiation status where available |
+| Output configuration | Read-only output telemetry | Colour format, bit depth, resolution, refresh policy, colour space, range, SDR/HDR output mode; only expose controls with safe readback and known valid options |
+| Processing | Current DTM/ALLM flags and HDMI delay telemetry | Low-latency mode, look-ahead/processing switches, upscaling/downscaling and chroma options |
+| Aspect, masking, geometry | Aspect ratio telemetry | Fit/fill, top/bottom fit, scope zoom, anamorphic modes, edge masking and bar detection controls |
+| Audio and HDMI timing | Picture delay, audio-match delay, HDMI/HDCP telemetry | Additional audio status and HDMI link diagnostics; keep receiver/HTP-1 control out of scope |
+| Device and diagnostics | Device problem sensor, API info and diagnostics snapshot | Firmware/software version, uptime, update state, API capability/version information and structured health details |
+| Calibration | No native calibration controls | Calibration/LUT status and safe operations only after separate API and workflow review; never start or upload calibration jobs implicitly |
+
+### Recommended implementation sequence
+
+1. **API contract verification and inventory freeze.** Obtain the installed firmware's `API.md` and read-only responses for `/api/status`, `/api/dtm-presets`, and any relevant capability/config endpoints. Compare with the upstream release documentation and current integration code.
+2. **Tone-mapping controls.** Implement DTM preset recall, SDR Target Nits, and HDR Target Nits. Keep measured curve peak telemetry separate. Use HA Select/Number/Button entities according to truthful API state semantics.
+3. **Remaining tone-mapping controls.** Add the useful live-adjustment controls in a coherent batch, with correct ranges/options, optimistic-state avoidance, readback, and robust error handling.
+4. **Output and processing controls.** Add only settings with documented API support, stable readback, and safe valid options. Do not modify the HDMI switch behavior; its investigation remains deferred.
+5. **Telemetry and diagnostics expansion.** Add useful status sensors, prefer attributes for tightly related low-value detail, and avoid one entity per raw API field.
+6. **Aspect/masking and advanced features.** Evaluate after the core controls and output/processing layers are stable. Calibration/LUT and firmware-update actions require separate risk review.
+7. **Validation and documentation.** Add API unit tests, HA entity lifecycle tests, error/recovery tests, Hassfest/HACS checks where practical, update README and this handoff, and distinguish CI results from live HA/device verification.
+
+The user has asked to pick up the pace. Work in related batches and avoid unnecessary approval pauses for routine, low-risk implementation within this approved scope. However:
+- Do not guess API schemas or write semantics.
+- Do not run live write operations or change device settings without explicit approval.
+- Do not perform calibration, firmware update, webhook replacement, or similarly consequential actions without separate explicit approval.
+- No PR, merge, tag, release, publication, or changes to `main` without separate explicit approval.
 
 ## 9. Explicitly out of scope / do not change
 
-- HTP-1 automation, HTP-1 integration, or receiver lip-sync behavior.
+- HTP-1 integration, HTP-1 automation, or receiver lip-sync behavior.
 - Existing Home Assistant automations or YAML.
-- The separate Unfolded Circle integration.
+- The separate Unfolded Circle integration and its repository.
 - Deferred HDMI switch investigation unless the user explicitly reopens it.
-- CEC, IR, lens memory, aspect-ratio controls, calibration/LUT features, and unrelated advanced controls.
-- Tesseract webhooks, rules, profiles, scenes, or settings during integration setup.
+- Tesseract webhook configuration, especially `POST /api/webhooks`, which replaces the entire configured webhook URL list.
+- Live write tests that change Tesseract settings without explicit user approval.
+- Calibration/LUT uploads or runs, firmware updates, and other consequential operations without separate explicit approval.
 
 ## 10. Working style and approval gate
 
@@ -257,7 +293,7 @@ The user has asked to expand the native HA integration, with particular interest
 - Ask before live tests that change Tesseract settings or state.
 - Ask before repository changes outside the currently agreed task.
 - No PR, merge, tag, release, or edits to `main` without explicit separate approval.
-- At the start of a new chat, read this handoff and inspect the current remote branch/CI state before acting. Present the next recommended task and wait for approval before implementing it.
+- At the start of a new chat, read this handoff and inspect the current remote branch/CI state before acting. The user has approved the broad feature-expansion direction; proceed with safe code and test work once the relevant API contracts are verified. Ask only when an unresolved API fact, live write, or consequential action requires user input.
 
 ## 11. Current status summary
 
@@ -265,6 +301,22 @@ The integration is installed and running in the user's actual Home Assistant OS 
 
 The initial-release code audit is complete. The Device Problem sensor correction is implemented on `feature-validation`, covered by a Home Assistant lifecycle test, and validated by successful CI run #92. Live Home Assistant verification of this corrected health lifecycle has not yet been performed.
 
-The user has now requested feature expansion, particularly DTM Preset selection and Peak Nits adjustment. The current DTM preset load service already exists, but there is no Select entity; peak telemetry is read-only and the target-nits setting is not yet exposed. The next step is to verify the exact API contract and propose a tightly scoped implementation. Do not modify runtime code until the user approves that plan.
+The user has approved broad feature expansion on `feature-validation`, not just DTM Preset and peak-nits controls. The requested controls are named **SDR Target Nits** and **HDR Target Nits**, alongside DTM Preset recall. A broad candidate inventory and phased implementation sequence are now documented in Section 8. Home Assistant organization strategy is documented in Section 12. Runtime code has not yet been changed for the expansion because the installed firmware's authoritative API contract for `/api/params`, `/api/dtm-presets`, and active DTM slot readback still needs verification.
 
 No Home Assistant configuration changes, PR, merge, tag, or release were made. `main` remains untouched.
+
+## 12. Home Assistant entity organization
+
+The user asked how to keep a larger entity set organized in the HA UI. Home Assistant does not provide arbitrary integration-defined named sections within a device page. The recommended native approach is:
+
+- Keep related entities attached to the same Tesseract VP device.
+- Use `EntityCategory.CONFIG` for user-adjustable configuration entities (Numbers, Selects, and configuration Switches/Buttons where appropriate). HA displays these in a separate Configuration section on the device page.
+- Use `EntityCategory.DIAGNOSTIC` for technical status and troubleshooting entities such as firmware/version, link details, low-level processing values, and detailed telemetry. HA displays these in a separate Diagnostic section.
+- Leave primary user-facing playback/status entities uncategorized so they remain among the device's main entities.
+- Use short, clear entity names and translation keys with `has_entity_name = True`; preserve existing unique IDs/entity IDs.
+- Do not create synthetic HA Group entities just to visually sort controls. The Group integration combines entities into a new logical entity; it is not a UI folder system.
+- For finer grouping, document a suggested Lovelace dashboard with sections/cards named **Playback**, **Tone Mapping**, **Input/Output**, **Processing**, and **Diagnostics**. Do not create or edit the user's dashboard automatically.
+- Labels are a user-managed organization/filtering aid in HA. Do not assume the integration can or should assign arbitrary user labels automatically.
+
+This approach uses HA's actual entity categories for the device page and dashboard sections for the finer functional grouping. It also avoids hiding important controls from device-wide actions accidentally: configuration/diagnostic entities are intentionally excluded from default whole-device/area actions and default voice-assistant exposure.
+
