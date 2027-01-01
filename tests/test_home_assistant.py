@@ -46,15 +46,45 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
                 "height": 2160,
                 "fps": 23.976,
                 "hdr": "HDR10",
+                "decoder": "HEVC",
+                "fel": 1,
+                "process": "active",
             },
             "output": {
                 "width": 3840,
                 "height": 2160,
                 "hz": 23.976,
                 "mode": "2160p24hz",
+                "vic": 93,
+                "tmds_mhz": 594.0,
             },
         },
-        "get_hdmi": {"on": True},
+        "get_hdmi": {"on": True, "lag_us": 151586},
+        "get_status": {
+            "curve_peak": 151,
+            "raw_peak": 147,
+            "avg_hl": 119.7,
+            "cuts": 2,
+            "seen_v": 0.0389,
+            "seen_h": 0,
+            "bars_via": "frame",
+            "hdmi_delay": {
+                "us": 149773,
+                "target_us": 151625,
+                "frames": 3.59,
+                "held": 2,
+                "ahead": 2,
+                "state": "settling",
+            },
+            "params": {"hdmi_ahead": 1, "ahead_frames": 2},
+            "peak": {"nits": 100, "key": "target_nits"},
+            "dtm": {"active": True, "held": False, "reason": ""},
+        },
+        "get_match": {
+            "path": "hdmi", "rate": "24", "sound": "eac3",
+            "measured": True, "lo": 0, "hi": 300, "ms": 0, "own": 0,
+            "ahead": False, "ready": True, "playing": False,
+        },
         "get_health": {"problems": []},
     }
     for method, response in responses.items():
@@ -97,6 +127,19 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         hass.states.get("sensor.theater_tesseract_input_resolution").state
         == "3840x2160"
     )
+    picture_delay = hass.states.get("sensor.theater_tesseract_picture_delay")
+    assert picture_delay.state == "151.6"
+    assert picture_delay.attributes["target_delay_ms"] == 151.6
+    assert picture_delay.attributes["configured_hdmi_lookahead_frames"] == 1
+    assert picture_delay.attributes["runtime_ahead_frames"] == 2
+    assert hass.states.get("sensor.theater_tesseract_audio_match_delay").state == "0.0"
+    assert hass.states.get("sensor.theater_tesseract_tone_mapping_peak").state == "151.0"
+    assert hass.states.get("sensor.theater_tesseract_scene_cuts").state == "2"
+    assert (
+        hass.states.get("sensor.theater_tesseract_detected_vertical_bars").state
+        == "3.89"
+    )
+    assert hass.states.get("sensor.theater_tesseract_input_decoder").state == "HEVC"
 
 
 async def test_config_entry_unloads_cleanly(hass, monkeypatch):
