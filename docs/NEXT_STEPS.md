@@ -27,7 +27,7 @@ Entity display names have functional prefixes across platforms:
 - **Profiles**, **Presets**, **Scenes**: related profile assignment, preset loading, and saved-scene actions.
 - **Projector**: PJLink connection diagnostics.
 - **Device Health**: health problem sensor.
-- The HDMI input switch remains a Configuration control; it is not renamed as an input signal sensor.
+- The HDMI input switch is named Input HDMI Video Layer and remains a Configuration control, distinct from read-only Input signal diagnostics.
 
 Home Assistant still separates entities by platform and entity category. Prefixes make names consistent and sortable within the Device page; they do not create custom folders. Input/output signal sensors remain Diagnostic. Playback sensors remain uncategorized. Controls remain Configuration. No dashboard changes.
 
