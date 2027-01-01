@@ -2,7 +2,7 @@
 
 **Repository:** joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
-**Current phase:** Approved Picture Delay reliability, optional webhook, and Dashboard scene/preset expansions are implemented on `feature-validation`. The latest code validation run passed 58 tests, Ruff, Hassfest, and JSON validation; HACS remains blocked by repository-level metadata. A documentation-only follow-up run is in progress. No live Cube writes or settings changes have been performed.  
+**Current phase:** The integration now includes reliable settled Picture Delay, optional opt-in webhooks, Dashboard preset/scene actions, named DTM recall buttons, expanded processing telemetry, source-profile Selects, and documented output-configuration Selects. Latest branch head `a6defaa58506dccc7446e33d06af29e29f8dc37c` passed CI run [#210](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53205387080): 58 pytest tests, Ruff, Hassfest, and JSON validation all passed. HACS compliance is explicitly deferred. No live Cube setting writes or webhook actions were performed for the latest batch.  
 **Working rule:** `feature-validation` only; `main` remains untouched. Inspect the latest remote branch head and CI before every new change.  
 **Latest completed baseline before this expansion:** [Run #116 — 53190845980](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53190845980).
 
@@ -64,7 +64,7 @@ Current code defines **39 sensors, 7 binary sensors, 1 switch, 6 Number entities
 
 **Buttons (3):** Recall DTM Preset slots 1–3. Slot names are read from `/api/dtm-presets`; the API does not report the active slot, so these are action buttons rather than a stateful Select.
 
-**Selects (9):** Game, HDMI, Film, Video, and SDR source-profile assignments; Output HDR Mode, Output Frame Rate, HDMI Input Range; and action-only Load Preset. Options come from the documented preset/profile APIs.
+**Selects (12):** Game, HDMI, Film, Video, and SDR source-profile assignments; Output HDR Mode, Output Frame Rate, HDMI Input Range; and action-only Load Preset. Options come from the documented preset/profile APIs. Output Selects write only the explicitly documented values and refresh `/api/status` for readback.
 
 ### Controls and services
 
@@ -150,16 +150,18 @@ Do not investigate or modify this behavior unless the user brings it back into s
 
 ## 5. Automated validation
 
-The current branch head before this handoff update is `611aabdea620dc391197a9ec81040d4d5575a123`. GitHub Actions run [#108](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53188817848) completed successfully on the implementation commit. Ruff, pytest, and JSON validation all passed.
+Latest branch head before this documentation update: `a6defaa58506dccc7446e33d06af29e29f8dc37c`.
 
-The validation workflow currently runs:
-- Ruff lint.
-- Pytest using mocked Home Assistant/API behavior.
-- JSON syntax validation for the integration manifest and translation files.
+GitHub Actions [run #210](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53205387080) completed successfully on that exact commit:
 
-The latest successful run includes the new Device Problem lifecycle test. Coverage includes API request construction, event parsing/cursor recovery, coordinator behavior, signal parsing, HA setup/config flow/entities, service invocation, switch invocation, diagnostics redaction, and the health-state lifecycle.
+- Ruff lint: passed.
+- Pytest: **58 passed** (confirmed from the job log).
+- JSON validation: passed.
+- Home Assistant Hassfest: passed.
 
-Automated tests are not a substitute for live device validation. CI currently does not run Home Assistant Hassfest or HACS validation.
+The active `.github/workflows/validate.yml` runs those four checks. HACS validation is intentionally removed and deferred at the user's direction; do not re-add it or work on repository-level HACS prerequisites unless the user reopens that task.
+
+Automated tests use mocked Home Assistant/API behavior and are not a substitute for live Cube validation. The current 58-test suite covers API request construction, event parsing/cursor recovery, coordinator behavior, signal parsing, HA setup/config flow/entities, service invocation, switch invocation, diagnostics redaction, health lifecycle, picture-delay settling/failure/recovery, webhook behavior, dashboard actions, named DTM labels, and expanded telemetry.
 
 ## 6. Initial-release audit findings
 
@@ -206,7 +208,7 @@ The README documents `run_scene`, `load_preset`, `load_dtm_preset`, and `set_pro
 
 - Manifest version is currently `0.1.0`.
 - The only workflow currently present is `.github/workflows/validate.yml`; there is no dedicated release workflow.
-- CI runs Ruff, pytest, and JSON parsing, but not Hassfest or HACS validation.
+- CI now runs Ruff, pytest, JSON parsing, and Hassfest. HACS validation is explicitly deferred and its workflow job is removed.
 - README describes early development and gives a development-copy installation path; user-facing installation/configuration and supported-version documentation need a release-quality review.
 - Review the config flow and integration metadata against current Home Assistant conventions, including the declared minimum supported Home Assistant version.
 
@@ -220,7 +222,7 @@ This is a proposed plan, not authorization to implement every item. Confirm the 
 2. **Fix correctness issues.** Device Problem's unknown-versus-healthy behavior is fixed and covered by an HA lifecycle test. Next confirm the meaning of zero and unavailable signal values. Review entity units, precision, naming, attributes, and state/device classes.
 3. **Complete service coverage.** Confirm API contracts from authoritative documentation and add HA-level tests for all services and failure paths. Keep live write tests approval-gated.
 4. **Harden coordinator and API behavior.** Review reconnects, event gaps/resets, stale supplementary data, endpoint failure/recovery, malformed responses, and polling behavior. Make evidence-based changes only.
-5. **Home Assistant compatibility validation.** Run current Hassfest and HACS validation, verify minimum supported HA version and manifest/translations/diagnostics/config flow conventions, and add these checks to CI if appropriate.
+5. **Home Assistant compatibility validation.** Hassfest is active in CI and passing. HACS compliance is deferred by user direction. Continue reviewing minimum supported HA version and manifest/translations/diagnostics/config-flow conventions without reopening HACS work.
 6. **Documentation.** Correct README feature/limitations statements and document installation, configuration, entities, attributes, services, event behavior, privacy/diagnostics, and known limitations.
 7. **Release preparation.** Agree on initial version, release packaging, changelog, and automation. Only after explicit approval prepare any PR, merge, tag, or publication.
 
@@ -234,7 +236,7 @@ The actual device status previously showed `defaults.target_nits_hdr = 0`, while
 
 The user's working interpretation is that a zero HDR target may simply be an inactive/default sentinel when HDR output is off or HDR is tone-mapped to SDR, because no HDR output peak is then in use. This is plausible and fits the mode-dependent active-key description, but is not yet confirmed across modes. Keep the current Number entity's minimum and readback behavior unchanged until read-only status snapshots establish the meaning. Do not expose zero as a writable value or relabel it as Auto without evidence.
 
-### Recommended next implementation batch: output configuration
+### Output configuration batch — implemented
 
 The dated installed API reference explicitly documents these `POST /api/params` keys:
 
@@ -244,14 +246,16 @@ The dated installed API reference explicitly documents these `POST /api/params` 
 - `low_latency`: documented setting; verify its exact current type, options, and bounds from the device's `/api/status.params/limits/defaults` before choosing a Home Assistant entity type.
 - `out_gamut`: documented setting; verify its exact enum values and bounds from the device before exposing it.
 
-These are the strongest next candidates because they are explicit API settings with clear read/write pathways. Before implementation, inspect current code and read-only device responses for exact value types, limits, defaults, and readback. Prefer Select entities for enumerated settings and a Switch only if the API confirms a true boolean. Use device readback after a change; never rely on optimistic state. Preserve existing entity IDs and categories. Do not modify the deferred HDMI input switch.
+Implemented: Output HDR Mode (`out_hdr`), Output Frame Rate (`out_rate`), and HDMI Input Range (`hdmi_range`) are Configuration Selects. Only documented choices are exposed; each selection is followed by `/api/status` readback. `out_gamut` and `low_latency` remain deferred because their numeric ranges are known but their enum meanings are not documented. Preserve existing entity IDs/categories and do not modify the deferred HDMI input switch.
 
 ### Following batches
 
-1. **Output controls:** implement the documented settings above after validating exact device values, then add API tests, coordinator/readback tests, HA entity tests, unavailable/error/recovery cases, translations, and README documentation.
-2. **Picture diagnostics:** inspect the read-only `GET /api/picture` response for stable clipping/crush/level data. If useful and lightweight, add a compact diagnostic sensor with related details as attributes rather than many low-value entities.
-3. **HDMI/EDID diagnostics:** assess `GET /api/edid` and existing `/api/hdmi` data for useful receiver/sink negotiation details. Avoid polling large or high-cost visual endpoints such as scopes, wave histograms, frames, or thumbnails on a routine coordinator interval.
-4. **Quality and release hardening:** add Hassfest and HACS validation to CI where practical; complete service lifecycle/error tests; review entity metadata and documentation. The HDMI input switch behavior remains explicitly deferred.
+1. **PJLink/projector diagnostics:** inspect the read-only `/api/pjlink` response and determine whether a compact status sensor can expose connection readiness, last command/reply latency, error, and projector blank state. Do not expose power/blank/mute commands without explicit approval.
+2. **EDID/receiver diagnostics:** build on the captured `/api/edid` snapshot. A compact status sensor could expose selected/applied mode, builder/receiver identity, generated EDID length, and CEC delay-in-EDID status without copying the full EDID blob into entity state. Confirm exact shape and sensible refresh interval first.
+3. **Picture diagnostics:** `/api/picture` can report clipping, crush, and output levels, but the captured snapshot was idle/empty (frame 0 and zero metrics). Obtain/inspect an active-video sample before deciding on a sensor; do not add routine polling based on the idle sample.
+4. **CEC summary diagnostics:** `/api/cec` provides a cached snapshot of devices, power states, active route, audio volume/mute, scan age, and capabilities. Consider a single summary sensor with selected attributes before dynamic per-device entities. Do not call `POST /api/cec?do=scan` or other CEC write/control actions without approval.
+5. **Calibration/LUT status:** read-only `/api/calib` and `/api/lut-library` expose SDR/HDR 1D/3D LUT metadata and pattern-generator/Resolve state. This is useful specialist diagnostic information, but calibration uploads/toggles remain explicitly approval-gated.
+6. **Quality and release hardening:** continue service lifecycle/error tests, entity metadata review, documentation, and approved live HA validation. Hassfest remains in CI; HACS remains on hold. The HDMI input switch behavior remains explicitly deferred.
 
 ### Work and safety constraints
 
@@ -328,7 +332,7 @@ Home Assistant organization is implemented with Configuration, Diagnostic, and u
 
 CI run #107 passed all three jobs: Ruff, pytest, and JSON validation. These are automated/mocked tests, not live tests of the new controls. No live setting/profile writes were performed. Hassfest and HACS validation are not currently included in the workflow.
 
-Working assumption for the next phase: the updated `feature-validation` branch installs and loads successfully, with its new entities and categories visible. Treat that as the starting point unless the user reports an installation issue. Next, audit mode-dependent output settings read-only, then implement the documented output-configuration batch. Live setting writes remain approval-gated; do not modify dashboards or HA configuration automatically.
+Working assumption: the latest integration is installed and loads successfully unless the user reports otherwise. The output-configuration batch is implemented and CI-green. Next work should focus on read-only API entity discovery, prioritizing PJLink and EDID diagnostics, then obtaining an active-video `/api/picture` sample. Do not repeat installation troubleshooting by default. Live setting writes, webhook actions, CEC controls, and calibration operations remain approval-gated; do not modify dashboards or HA configuration automatically.
 
 No Home Assistant configuration changes, PR, merge, tag, or release were made. `main` remains untouched.
 
@@ -447,8 +451,8 @@ This section records the user's approval to implement all recommendations from t
 
 - README now describes the settled-delay behavior, action-only Dashboard controls, and opt-in webhook lifecycle.
 - Service tests now exercise the existing scene, preset, DTM-preset, and source-profile services, including API-error propagation; webhook service tests cover registration preservation, actual receipt confirmation, and missing configuration.
-- Added Hassfest and HACS validation jobs to `.github/workflows/validate.yml`.
-- Latest completed code validation: [Run #53203082635](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53203082635) — 58 pytest tests passed; Ruff, Hassfest, and JSON validation passed. The subsequent changes are documentation-only; verify the latest run on the current branch head before making another code change.
+- Added Hassfest and HACS validation during the initial validation expansion. HACS was subsequently put on hold by the user and its job has been removed; Hassfest remains active in `.github/workflows/validate.yml`.
+- Latest completed code validation at the time of this handoff section: [Run #210](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53205387080) — 58 pytest tests passed; Ruff, Hassfest, and JSON validation passed. See Section 16 for the latest API audit and next-step recommendations.
 - The HACS action validates the manifest, but repository-level checks currently fail because the repository has no OSI-approved license, GitHub description/topics, or brand icon. The manifest issue tracker is now declared. Do not choose a license or invent branding without the user's approval; repository description/topics and brand assets need owner-level setup.
 - The earlier local teardown-thread warning has not been reproduced in the CI logs reviewed so far; the 58-test run completed without a thread/task teardown warning. Continue to watch local test teardown output; do not claim the original local warning is conclusively fixed.
 - HDMI input switching remains a release-scope decision because earlier live testing showed it did not reliably hold state. Do not silently remove or promote it.
@@ -495,4 +499,41 @@ The user requested that DTM recall controls use the saved names returned by the 
 - HACS is on hold by user direction. Removed the HACS job from active CI to prevent the known repository metadata blockers from making ordinary code validation fail. Hassfest, Ruff, pytest, and JSON validation remain active. No repository license, description, topics, or brand artwork were changed.
 - No live Cube setting writes, webhook actions, or Home Assistant configuration changes were performed.
 
-Next: inspect the resulting CI run, fix any test/lint issues, then continue the API-backed entity audit. Do not guess `out_gamut` or `low_latency` enum labels; both remain deferred until authoritative descriptions are available. Keep `/api/picture` out of routine polling because the captured sample was idle/empty; revisit only with an active-video sample. EDID diagnostics remain a candidate but require a stable, fully understood field mapping before implementation.
+Run #210 is confirmed green: 58 passed, Ruff, Hassfest, and JSON validation all succeeded. The next task is the read-only API opportunity review in Section 16. Do not guess `out_gamut` or `low_latency` enum labels. Keep `/api/picture` out of routine polling until an active-video sample is examined. HACS remains deferred.
+
+
+## 16. API entity opportunity audit — 2027-01-01
+
+The installed API reference docs/API-nightly-20261229.md was reviewed against the current integration client, coordinator, and entity platforms. This is an API-surface audit, not a claim that every endpoint has been sampled on the live Cube. Existing endpoint polling remains unchanged.
+
+### Highest-value read-only candidates
+
+| Priority | API | Documented information | Entity opportunity | Evidence / caution |
+|---|---|---|---|---|
+| 1 | GET /api/pjlink | Projector host, connection readiness, last command/reply/latency, error, and full-black state (black.state, mutes, skipped) | One diagnostic projector-status sensor with readiness/blank state and compact attributes for last response and error | API contract is clear, but current integration does not call this endpoint. Confirm response shape and whether reads trigger any connection side effect before selecting a refresh interval. Do not expose power/blank/mute/configuration writes without approval. |
+| 2 | GET /api/edid | EDID builder mode, applied state, receiver EDID, and CEC delay status/values | One diagnostic EDID status sensor with selected/applied state, builder/receiver identity, generated length, and delay metadata | A user-provided snapshot confirms builder mode selected/applied, 256-byte generated EDID, builder label Cube VP, receiver label DRAGON. Avoid putting full EDID bytes in entity state/attributes. |
+| 3 | GET /api/cec | Cached CEC generation, scan state/age, devices, active route, audio volume/mute, route rules, Fire OS behavior and recent log | Start with one CEC summary sensor and compact device/route attributes; only consider per-device entities if shape and stability justify them | GET is documented as reading the driver's cached frame log and does not put anything on the CEC bus. A scan takes about two seconds of bus time; never initiate POST /api/cec?do=scan or other control actions without approval. |
+| 4 | GET /api/calib and GET /api/lut-library | SDR/HDR greyscale and 3D LUT metadata, signal type, enabled state, names, patch generator and Resolve status | Diagnostic sensors for SDR/HDR calibration status and active LUT metadata | Valuable to calibration workflows, but specialized. Keep all LUT uploads, toggles, clearing, and pattern-generator changes approval-gated. |
+| 5 | GET /api/picture | Output clipping, crush, levels, channel/white/black metrics and picture statistics | Potential compact picture-level diagnostic sensor, with detailed metrics as attributes | The captured snapshot was idle (frame=0, zero-valued metrics). It cannot establish active-picture behavior. Obtain an active-video sample before implementation; do not poll routinely yet. |
+
+### Existing /api/status fields to consider
+
+The current integration already exposes Tone Mapping Peak, Raw Peak, Average Highlights, Scene Target, Target Raw, Cluster Peak, DTM Reason, DTM Held, scene cuts, detected bars, and Black Floor Estimate. Avoid duplicating those values. The API also documents the histogram and curve, plus aspect-lock details (kept.why, cut, cut_most, seen_v, seen_h) and the current aspect/bar values. A future aspect/masking diagnostic could use the existing 30-second status response without adding a new endpoint, but inspect the current sensor implementation and live status shape first.
+
+### Lower-priority or unsuitable entity surfaces
+
+- GET /api/cubes is network discovery/scanning and is not needed for a configured single-device integration.
+- GET /api/cube exposes Fire OS settings, but the paired POST endpoint changes device sleep/ADB/boot behavior; not a current priority.
+- GET /api/backup returns broad settings files and is not suitable for routine entity state.
+- GET /api/scopes, GET /api/wavehist, GET /api/thumb, and GET /api/frame are visual/measurement endpoints. They may be useful for a dedicated diagnostic workflow, but are poor candidates for periodic polling of a serialized single-request API.
+- IR, lens memory, scenes, aspect controls, PJLink commands, and CEC commands have documented control surfaces, but should be evaluated as explicit user actions rather than passive sensors. Any control that changes projector, receiver, or Cube state needs separate approval before implementation/testing.
+
+### Recommended next development sequence
+
+1. Add read-only API client/coordinator support and tests for GET /api/pjlink and GET /api/edid, then expose compact diagnostic entities only after validating payload types, unavailable behavior, and refresh cost.
+2. Inspect whether /api/cec is useful as a cached summary sensor; do not trigger a scan.
+3. Request or capture an active-video GET /api/picture response and decide whether a picture-level diagnostic adds value over existing /api/status telemetry.
+4. Revisit calibration/LUT metadata as an optional specialist diagnostic group.
+5. Keep out_gamut and low_latency deferred until enum labels/semantics are documented. Keep DTM slot saving deferred until the documented save endpoint and UI behavior are deliberately approved.
+
+No runtime code, API polling, live Cube state, HA configuration, webhook registration, CEC scan, PJLink command, or calibration/LUT operation was changed as part of this audit.
