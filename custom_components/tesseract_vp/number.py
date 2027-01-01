@@ -20,7 +20,7 @@ NUMBER_CONTROLS = (
     ("clip_nits", "Tone Mapping Clip Nits", "clip_nits", 0, 10000, "nits"),
     ("tone_mapping_punch", "Tone Mapping Punch", "punch", 0, 10, None),
     ("lookahead_frames", "Tone Mapping Lookahead Frames", "ahead_frames", 0, 2, "frames"),
-    ("hdmi_lookahead_frames", "HDMI Lookahead Frames", "hdmi_ahead", 0, 2, "frames"),
+    ("hdmi_lookahead_frames", "Synchronization HDMI Lookahead Frames", "hdmi_ahead", 0, 2, "frames"),
 )
 
 
