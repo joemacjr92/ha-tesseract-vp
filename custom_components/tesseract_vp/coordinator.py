@@ -87,7 +87,11 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         self._webhook_receipt_count += 1
         self._webhook_last_receipt = time.monotonic()
-        if isinstance(event_id, int) and not isinstance(event_id, bool):
+        if (
+            isinstance(event_id, int)
+            and not isinstance(event_id, bool)
+            and event_id > self._last_event_id
+        ):
             self._webhook_announced_ids.add(event_id)
         self._webhook_confirmed = True
         self._set_event_poll_interval(15)
