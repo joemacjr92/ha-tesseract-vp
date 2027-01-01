@@ -85,7 +85,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         load_preset,
         schema=vol.Schema(
             {
-                common_device: cv.string,
+                vol.Required("device_id"): cv.string,
                 vol.Required("name"): cv.string,
             }
         ),
@@ -96,7 +96,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         load_dtm_preset,
         schema=vol.Schema(
             {
-                common_device: cv.string,
+                vol.Required("device_id"): cv.string,
                 vol.Required("slot"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3)),
             }
         ),
@@ -107,7 +107,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         set_profile,
         schema=vol.Schema(
             {
-                common_device: cv.string,
+                vol.Required("device_id"): cv.string,
                 vol.Required("kind"): vol.In(
                     ["game", "hdmi", "film", "video", "sdr"]
                 ),
