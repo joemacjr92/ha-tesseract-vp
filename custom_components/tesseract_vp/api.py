@@ -1,7 +1,6 @@
 """Async API client for Tesseract VP."""
 from __future__ import annotations
 
-import asyncio
 from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
@@ -40,7 +39,7 @@ class TesseractVPApi:
                 ) as response:
                     response.raise_for_status()
                     payload = await response.json(content_type=None)
-            except (ClientError, asyncio.TimeoutError, ValueError) as err:
+            except (ClientError, TimeoutError, ValueError) as err:
                 raise TesseractVPConnectionError(str(err)) from err
 
         if not isinstance(payload, dict):
