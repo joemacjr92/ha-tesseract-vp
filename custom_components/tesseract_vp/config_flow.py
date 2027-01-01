@@ -23,7 +23,7 @@ class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     def async_get_options_flow(config_entry):
-        return TesseractVPOptionsFlow(config_entry)
+        return TesseractVPOptionsFlow()
 
     async def async_step_user(self, user_input=None):
         errors = {}
@@ -64,11 +64,9 @@ class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 class TesseractVPOptionsFlow(config_entries.OptionsFlow):
     """Configure the optional local-only Home Assistant webhook endpoint."""
 
-    def __init__(self, config_entry):
-        self.config_entry = config_entry
-
     async def async_step_init(self, user_input=None):
         errors = {}
+        config_entry = self.config_entry
         if user_input is not None:
             host = user_input.get("webhook_host", "").strip()
             port = user_input["webhook_port"]
@@ -80,7 +78,7 @@ class TesseractVPOptionsFlow(config_entries.OptionsFlow):
                 except ValueError:
                     errors["webhook_host"] = "invalid_ip"
             if not errors:
-                webhook_id = self.config_entry.options.get("webhook_id")
+                webhook_id = config_entry.options.get("webhook_id")
                 if host and not webhook_id:
                     webhook_id = secrets.token_urlsafe(24)
                 return self.async_create_entry(
@@ -96,11 +94,11 @@ class TesseractVPOptionsFlow(config_entries.OptionsFlow):
             {
                 vol.Optional(
                     "webhook_host",
-                    default=self.config_entry.options.get("webhook_host", ""),
+                    default=config_entry.options.get("webhook_host", ""),
                 ): str,
                 vol.Optional(
                     "webhook_port",
-                    default=self.config_entry.options.get("webhook_port", 8123),
+                    default=config_entry.options.get("webhook_port", 8123),
                 ): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
             }
         )
