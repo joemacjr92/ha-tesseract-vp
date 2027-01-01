@@ -124,11 +124,11 @@ This proves the API command can temporarily change the reported state; it does n
 
 Do not label HDMI control as fully validated. Record it as a known, deferred behavior.
 
-## 6. Proposed next-step plan — not yet approved
+## 6. Previous validation plan (superseded)
 
-The following is a planning proposal only. The next chat must review it with the user and must not start any implementation, configuration change, or test sequence until the user explicitly agrees.
+The original live-validation plan below has been superseded by the user's explicit approval of the Priority 1 monitoring expansion. Do not treat its instruction to avoid feature expansion as current; the approved Priority 1 work is now implemented. Remaining next steps are CI verification and controlled live Home Assistant validation.
 
-Suggested order:
+Historical plan:
 
 1. **Review the current remote state.** Confirm the current `feature-validation` HEAD, inspect the latest `docs/HANDOFF.md`, README, integration files, tests, and CI results. Do not rely blindly on the commit identifiers in this document if the remote has advanced.
 2. **Complete a live entity and diagnostics review.** Review actual entity IDs, names, states, attributes, availability, and HA logs. Identify any concrete mismatch between expected and observed behavior before proposing code changes.
