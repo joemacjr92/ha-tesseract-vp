@@ -1,4 +1,4 @@
-"""DTM preset recall buttons for Tesseract VP."""
+"""DTM preset recall and saved-scene buttons for Tesseract VP."""
 from __future__ import annotations
 
 import hashlib
@@ -30,7 +30,12 @@ async def async_setup_entry(
         TesseractDtmPresetButton(coordinator, entry.entry_id, slot)
         for slot in DTM_SLOTS
     ]
-    scenes = coordinator.data.get("scenes", {}).get("scenes", [])
+    scene_payload = coordinator.data.get("scenes", {})
+    scenes = (
+        scene_payload.get("scenes", [])
+        if isinstance(scene_payload, dict) and scene_payload.get("saved") is True
+        else []
+    )
     if isinstance(scenes, list):
         entities.extend(
             TesseractSceneButton(coordinator, entry.entry_id, scene["name"])
