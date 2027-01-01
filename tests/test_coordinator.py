@@ -42,7 +42,7 @@ def _api(events: list[dict], *, info_error: Exception | None = None):
         get_info=get_info,
         get_hdmi=AsyncMock(return_value={"on": True, "lag_us": 151586}),
         get_status=AsyncMock(
-            return_value={"hdmi_delay": {"us": 149773}, "curve_peak": 151}
+            return_value={"hdmi_delay": {"us": 149773, "state": "held"}, "curve_peak": 151}
         ),
         get_match=AsyncMock(
             return_value={"path": "hdmi", "rate": "24", "sound": "eac3", "ms": 0}
@@ -135,3 +135,40 @@ async def test_status_and_match_are_refreshed_as_read_only_snapshots(
     assert data["match"]["path"] == "hdmi"
     api.get_status.assert_awaited_once()
     api.get_match.assert_awaited_once()
+
+
+
+async def test_picture_delay_is_unavailable_until_paired_status_is_held(
+    hass: HomeAssistant,
+):
+    """An unsettled timing snapshot is not exposed as a current delay."""
+    api = _api([_batch(1, []), _batch(2, [])])
+    api.get_status.side_effect = [
+        {"hdmi_delay": {"state": "settling", "us": 149773}},
+        {"hdmi_delay": {"state": "held", "us": 149773}},
+    ]
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    first = await coordinator._async_update_data()
+    assert first["picture_delay"] is None
+
+    second = await coordinator._async_update_data()
+    assert second["picture_delay"]["hdmi"]["lag_us"] == 151586
+    assert second["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
+
+
+async def test_picture_delay_failed_paired_hdmi_read_is_unavailable(
+    hass: HomeAssistant,
+):
+    """A failed paired HDMI read cannot leave a stale delay value."""
+    api = _api([_batch(1, []), _batch(2, [])])
+    api.get_hdmi.side_effect = [
+        TesseractVPConnectionError("HDMI read failed"),
+        {"on": True, "lag_us": 151586},
+    ]
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    first = await coordinator._async_update_data()
+    assert first["picture_delay"] is None
+    second = await coordinator._async_update_data()
+    assert second["picture_delay"] is not None
