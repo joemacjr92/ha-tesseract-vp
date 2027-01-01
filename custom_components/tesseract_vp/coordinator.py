@@ -149,7 +149,6 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     paired_hdmi = await self.api.get_hdmi()
                     paired_status = await self.api.get_status()
                 except TesseractVPError as err:
-                    self._picture_delay_retry_until = now + 20.0
                     _LOGGER.warning(
                         "Unable to read paired Tesseract VP picture delay for %s: %s",
                         self.entry_id,
