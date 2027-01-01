@@ -12,7 +12,6 @@ from homeassistant.helpers.update_coordinator import (
 )
 
 from .api import TesseractVPApi, TesseractVPError
-from .events import parse_event_batch
 from .const import (
     DOMAIN,
     EVENT_POLL_INTERVAL,
@@ -20,6 +19,7 @@ from .const import (
     HEALTH_REFRESH_INTERVAL,
     INFO_REFRESH_INTERVAL,
 )
+from .events import parse_event_batch
 from .signal_parser import parse_info
 
 _LOGGER = logging.getLogger(__name__)
@@ -84,6 +84,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._last_event_id = last
             self._first_refresh = False
 
+            previous = self.data or {}
             data: dict[str, Any] = {
                 "state": state,
                 "last": self._last_event_id,
