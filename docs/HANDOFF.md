@@ -66,7 +66,7 @@ Current code defines **41 sensors, 7 binary sensors, 1 switch, 24 Number entitie
 
 **Buttons (10):** OSD, Up, Down, Left, Right, Select, Back, and Recall DTM Preset slots 1–3. Slot names are read from `/api/dtm-presets`; the API does not report the active slot, so these are action buttons rather than a stateful Select.
 
-**Selects (13):** Game, HDMI, Film, Video, and SDR source-profile assignments; Output HDR Mode, Output Frame Rate, HDMI Input Range, Aspect Ratio Override (Auto/1.78/1.85/2.00/2.20/2.39/2.76), and action-only Load Preset. Options come from the documented preset/profile APIs. Output Selects write only the explicitly documented values and refresh `/api/status` for readback.
+**Selects:** Five source-profile assignments; Output HDR Mode, Output Frame Rate, HDMI Input Range, Aspect Ratio Override, Mixed Film Handling, and Mixed Film Keep Preference. The standalone complete-preset selector has been removed; full preset recall remains available through the `tesseract_vp.load_preset` service. Configuration Selects write documented values and refresh `/api/status` for readback.
 
 ### Controls and services
 
@@ -763,3 +763,18 @@ The user approved removing the action-only **Presets Load Preset** Select entity
 - Preserve DTM preset recall buttons; those are separate DTM-only actions.
 - No API polling, preset behavior, service schema, entity unique IDs outside the removed entity, or device state is changed.
 - Existing installations may retain an orphaned entity-registry entry for the removed unique ID; it will no longer be provided by the integration. Do not reuse that unique ID for another entity.
+
+
+## 22. Aspect and screen-masking automation support — 2027-01-01
+
+The user approved a hardware-agnostic set of HA features for users with motorized masking. The user does not own masking hardware; implementation is intended to expose Tesseract's own aspect/bar state and mixed-film behavior so other HA integrations can operate masking hardware.
+
+- Existing Playback Aspect Ratio and detected vertical/horizontal bar sensors remain the primary signals.
+- The two detected-bar Diagnostic sensors now expose `retained_shape_reason`, `retained_cut_fraction`, `retained_cut_most_fraction`, `retained_seen_vertical`, and `retained_seen_horizontal` from `/api/status.kept`, when available.
+- Added Configuration Selects:
+  - Playback Mixed Film Handling: Follow (0), Settle Down (1), Lock (2), backed by `params.mixed`.
+  - Playback Mixed Film Keep Preference: Widest (0), Tallest (1), Longest Shown (2), backed by `params.mixed_keep`.
+- Added uncategorized operational buttons Playback Aspect Follow, Playback Aspect Lock, and Playback Aspect Toggle Lock. They use documented `POST /api/aspect?shape=follow|lock|toggle` actions and refresh the existing status snapshot after success.
+- Added API and HA tests for action encoding, selectors/readback, and button behavior.
+- No motor-specific commands, new polling endpoints, or higher-frequency polling were introduced. The existing status refresh cadence is unchanged.
+- Physical masking motors remain outside this integration and should be controlled through the user's chosen HA device integration/automation.
