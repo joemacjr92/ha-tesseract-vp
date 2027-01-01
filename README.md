@@ -65,7 +65,10 @@ release-ready code.
 - No writes to Tesseract webhooks, rules, profiles, scenes, or settings during
   setup. Optional webhooks are configured in the integration options with a
   Home Assistant IPv4 address and port; this creates a random, local-only HA
-  webhook endpoint but does not register it on the Cube. Explicit services
+  webhook endpoint but does not register it on the Cube. If you disable the
+  listener, its last URL is retained so the unregister service can still remove
+  it from the Cube. Unregister before changing the advertised host or port.
+  Explicit services
   register the URL while preserving other destinations, remove only this
   integration's URL, and test delivery with `POST /api/webhooks?try=1` plus
   confirmation that the event actually reached this integration.
