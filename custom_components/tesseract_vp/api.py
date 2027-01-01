@@ -118,6 +118,14 @@ class TesseractVPApi:
     async def get_health(self) -> dict[str, Any]:
         return await self._request("GET", "/api/health")
 
+    async def get_pjlink(self) -> dict[str, Any]:
+        """Read PJLink projector telemetry without sending a PJLink command."""
+        return await self._request("GET", "/api/pjlink")
+
+    async def get_edid(self) -> dict[str, Any]:
+        """Read EDID builder and receiver diagnostics without changing EDID."""
+        return await self._request("GET", "/api/edid")
+
     async def set_hdmi(self, enabled: bool) -> dict[str, Any]:
         return await self._request(
             "POST", "/api/hdmi", params={"on": "1" if enabled else "0"}
