@@ -10,6 +10,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import TesseractVPApi, TesseractVPError
 from .const import DEFAULT_PORT, DOMAIN
+from .events import parse_event_batch
 
 
 class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -27,8 +28,8 @@ class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
             try:
                 device = await api.get_name()
-                await api.get_events(0)
-            except TesseractVPError:
+                parse_event_batch(await api.get_events(0))
+            except (TesseractVPError, ValueError):
                 errors["base"] = "cannot_connect"
             else:
                 await self.async_set_unique_id(f"{host}:{port}")
