@@ -254,6 +254,10 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     ] == "Navigation Up"
     assert input_entity.entity_category == EntityCategory.DIAGNOSTIC
     assert hdmi_switch.entity_category == EntityCategory.CONFIG
+    assert hdmi_switch.unique_id == f"{entry.entry_id}_hdmi_input"
+    assert hass.states.get(
+        "switch.theater_tesseract_input_hdmi_video_layer"
+    ).attributes["friendly_name"] == "Input HDMI Video Layer"
     assert allm_entity.entity_category == EntityCategory.DIAGNOSTIC
     assert (
         hass.states.get("sensor.theater_tesseract_input_resolution").state
@@ -279,7 +283,9 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         == "2"
     )
     assert (
-        hass.states.get("sensor.theater_tesseract_tone_mapping_detected_vertical_bars").state
+        hass.states.get(
+            "sensor.theater_tesseract_tone_mapping_detected_vertical_bars"
+        ).state
         == "3.89"
     )
     assert hass.states.get("sensor.theater_tesseract_input_decoder").state == "HEVC"
@@ -304,7 +310,9 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         ).state == "2.0"
     )
     assert (
-        hass.states.get("number.theater_tesseract_synchronization_hdmi_lookahead_frames").state
+        hass.states.get(
+            "number.theater_tesseract_synchronization_hdmi_lookahead_frames"
+        ).state
         == "1.0"
     )
     black_floor = hass.states.get(
@@ -317,7 +325,9 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         == "147.0"
     )
     assert (
-        hass.states.get("sensor.theater_tesseract_tone_mapping_average_highlights").state
+        hass.states.get(
+            "sensor.theater_tesseract_tone_mapping_average_highlights"
+        ).state
         == "119.7"
     )
     assert (
