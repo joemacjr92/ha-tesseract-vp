@@ -24,7 +24,7 @@ async def async_setup_entry(
 class TesseractHDMISwitch(TesseractVPEntity, SwitchEntity):
     """Turn the Tesseract HDMI input video layer on or off."""
 
-    _attr_name = "HDMI input"
+    _attr_name = "Input HDMI Video Layer"
     _attr_icon = "mdi:video-input-hdmi"
     _attr_entity_category = EntityCategory.CONFIG
 
