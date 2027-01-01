@@ -154,7 +154,14 @@ NATIVE_BUTTONS = (
     ("nav_select", "Select", "select"),
     ("nav_back", "Back", "back"),
 )
-NAVIGATION_CODES = {"up": 19, "down": 20, "left": 21, "right": 22, "select": 23, "back": 4}
+NAVIGATION_CODES = {
+    "up": 19,
+    "down": 20,
+    "left": 21,
+    "right": 22,
+    "select": 23,
+    "back": 4,
+}
 
 
 class TesseractNativeButton(TesseractVPEntity, ButtonEntity):
@@ -174,7 +181,9 @@ class TesseractNativeButton(TesseractVPEntity, ButtonEntity):
                 status = await self.coordinator.api.get_status(lite=True)
                 visible = status.get("osd")
                 if isinstance(visible, bool) or visible not in (0, 1):
-                    raise HomeAssistantError("Cannot toggle OSD: device visibility is unknown")
+                    raise HomeAssistantError(
+                        "Cannot toggle OSD: device visibility is unknown"
+                    )
                 await self.coordinator.api.set_osd(visible == 0)
                 await self.coordinator.async_refresh_status()
             else:

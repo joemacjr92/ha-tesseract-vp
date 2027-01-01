@@ -33,8 +33,14 @@ async def async_setup_entry(
     coordinator = hass.data["tesseract_vp"][entry.entry_id]
     async_add_entities(
         [
-            *(TesseractTargetNitsNumber(coordinator, entry.entry_id, *description) for description in NUMBER_CONTROLS),
-            *(TesseractPictureNumber(coordinator, entry.entry_id, key, spec) for key, spec in PICTURE_CONTROL_SPECS.items()),
+            *(
+                TesseractTargetNitsNumber(coordinator, entry.entry_id, *description)
+                for description in NUMBER_CONTROLS
+            ),
+            *(
+                TesseractPictureNumber(coordinator, entry.entry_id, key, spec)
+                for key, spec in PICTURE_CONTROL_SPECS.items()
+            ),
         ]
     )
 
@@ -173,7 +179,10 @@ class TesseractPictureNumber(TesseractVPEntity, NumberEntity):
         self._attr_native_max_value = spec["max"]
 
     def _api_to_display(self, value):
-        return round((value - self._spec["offset"]) * self._spec["scale"], self._spec["decimals"])
+        return round(
+            (value - self._spec["offset"]) * self._spec["scale"],
+            self._spec["decimals"],
+        )
 
     def _api_bounds(self):
         status = self.coordinator.data.get("status", {})
@@ -207,10 +216,15 @@ class TesseractPictureNumber(TesseractVPEntity, NumberEntity):
     async def async_set_native_value(self, value):
         numeric = float(value)
         if not self.native_min_value <= numeric <= self.native_max_value:
-            raise HomeAssistantError(f"{self.name} must be between {self.native_min_value:g} and {self.native_max_value:g}")
+            raise HomeAssistantError(
+                f"{self.name} must be between {self.native_min_value:g} "
+                f"and {self.native_max_value:g}"
+            )
         api_value = numeric / self._spec["scale"] + self._spec["offset"]
         try:
             await self.coordinator.api.set_params({self._spec["api_key"]: api_value})
             await self.coordinator.async_refresh_status()
         except TesseractVPError as err:
-            raise HomeAssistantError(f"Unable to update or confirm {self.name}: {err}") from err
+            raise HomeAssistantError(
+                f"Unable to update or confirm {self.name}: {err}"
+            ) from err
