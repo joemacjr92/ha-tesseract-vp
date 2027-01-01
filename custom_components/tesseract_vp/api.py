@@ -89,6 +89,10 @@ class TesseractVPApi:
         """Read source-kind to preset assignments."""
         return await self._request("GET", "/api/profiles")
 
+    async def get_scenes(self) -> dict[str, Any]:
+        """Read saved one-tap scenes."""
+        return await self._request("GET", "/api/scenes")
+
     async def set_params(self, params: dict[str, int | float]) -> dict[str, Any]:
         """Update live processing parameters using the documented form body."""
         return await self._request(
