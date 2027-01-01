@@ -454,10 +454,31 @@ This section records the user's approval to implement all recommendations from t
 - HDMI input switching remains a release-scope decision because earlier live testing showed it did not reliably hold state. Do not silently remove or promote it.
 - No live Cube setting changes or webhook writes have been performed.
 
+### Remote audit — 2027-01-01 16:40 ET
+
+- Verified current remote `feature-validation` head: `20be7f03c98cf3d4474b9a29fa520ccb02801b9c` (commit: `docs: record 58 passing tests and current CI blockers`). Repository default branch remains `main`; no changes were made to it.
+- Inspected the latest Actions run on that exact head: [Run #194](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53203262650). It completed with an overall **failure** because the HACS job failed; this is not a code/test failure.
+- Verified job results on Run #194: pytest **58 passed**; Ruff passed; Hassfest passed; integration JSON validation passed. The test log explicitly reports `58 passed in 0.94s`.
+- Inspected the HACS job log. Four repository-level checks fail: no OSI-approved license, no valid GitHub topics, no repository description, and no brand assets / Home Assistant brands listing. The manifest/category checks completed; HACS emitted a non-blocking warning that the manifest has no categories. Do not choose or add a license, topics, description, or branding without the user's approval.
+- GitHub repository metadata currently reports `description=null`, `topics=[]`, and `license=null`. The integration manifest has no `categories` key. HACS failure is therefore expected and reproducible until the repository owner resolves the prerequisites.
+- The latest branch head is newer than the earlier 58-test baseline. Run #194 independently confirms all 58 tests still pass on the current head. Multiple immediately preceding runs also failed at the same HACS checks; no evidence of a regression in pytest, Ruff, Hassfest, or JSON validation.
+- No runtime code changes were required by this audit. No live Home Assistant install, Cube setting write, webhook registration/test/removal, PR, merge, tag, release, workflow dispatch, or `main` modification was performed.
+
+### Controlled Home Assistant validation plan (not yet executed)
+
+1. Wait until the user approves a maintenance window. Back up the HA configuration and record the currently installed integration version/files.
+2. Install only the contents of `custom_components/tesseract_vp` from the approved `feature-validation` commit into the HA config directory. Do not alter unrelated integrations, dashboards, automations, or HA configuration.
+3. Restart Home Assistant, inspect logs for setup/config-flow errors, confirm the existing config entry reconnects, and verify representative playback, signal, processing, Configuration, and Diagnostic entities populate. Check that Picture Delay is unavailable during unsettled/failed paired reads and returns only after a held pair.
+4. Exercise non-writing behavior first: event updates, polling fallback, options display, webhook listener readiness, diagnostics redaction, and HA service registration. Do not invoke any service that writes to the Cube during this phase.
+5. Separately, after explicit approval, register the integration's webhook URL using the explicit register service; verify the URL list before and after and confirm unrelated URLs remain unchanged. Then, with separate explicit approval, run the targeted `?try=1` delivery test and verify actual receipt and the polling interval transition. If delivery fails, restore fast polling and inspect without automatically removing or rewriting other URLs.
+6. Only after separately approved cleanup, unregister this integration's URL and verify all other configured webhook URLs remain intact. No webhook action is implied by installing or restarting the integration.
+7. Record observed HA logs, entity states, polling behavior, and webhook delivery outcome in this handoff. Keep all Cube write operations approval-gated.
+
 ### Next steps
 
-1. Inspect the latest remote branch head and Actions runs. Fix any remaining Ruff, Hassfest, or pytest failures; verify service tests and webhook lifecycle tests pass.
-2. Resolve HACS repository prerequisites with the user: choose an OSI-approved license, set a repository description and topics, and decide on a brand icon or Home Assistant brands submission.
-3. After automated tests pass, plan a controlled local Home Assistant installation/update and user-approved live webhook registration/test. Do not run `register_webhook`, `test_webhook`, or `unregister_webhook` against the Cube without the user's explicit approval.
-4. Keep DTM slot saving deferred until a documented save endpoint exists. Ask the user to decide whether the HDMI switch belongs in the initial release after its live behavior is retested.
-5. Do not merge, open a PR, tag, release, or change `main` without explicit approval.
+1. Work through HACS repository prerequisites with the user. License choice and branding require explicit approval; propose exact description/topics for approval before changing GitHub repository metadata.
+2. After repository metadata is resolved, rerun/inspect HACS validation on `feature-validation` and confirm every HACS check passes. Do not treat the overall workflow as green until then.
+3. Prepare the controlled Home Assistant installation above; execute installation only when the user approves the maintenance window. The live webhook registration, delivery test, and unregister steps each remain separately approval-gated.
+4. Decide whether HDMI input switching belongs in the initial release. Its earlier live behavior was unreliable; do not change its implementation or claim it is validated without a new, explicitly approved test.
+5. Keep DTM slot saving deferred until a documented API save endpoint exists.
+6. Do not open a PR, merge, tag, release, manually dispatch a workflow, or change `main` without explicit approval.
