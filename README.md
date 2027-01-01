@@ -20,9 +20,11 @@ release-ready code.
   frame rate, codec, decoder, FEL, processing, HDR format, colour and gamut;
   output mode, format, signal, colour, gamut, refresh rate, VIC, TMDS clock,
   trim, PQ sink and output mapping.
-- Picture delay from `/api/hdmi` (`lag_us`, converted to milliseconds), with
-  target delay, buffering/look-ahead, timing/lock, lip-sync, input format and
-  HDCP telemetry as attributes.
+- Picture delay is published only from a paired `/api/hdmi` and
+  `/api/status` snapshot after `hdmi_delay.state` reports `held`. A source,
+  frame-rate, resolution or HDR transition clears the old value immediately
+  and retries the paired read every two seconds for up to 20 seconds. Failed
+  or unsettled reads remain unavailable rather than exposing stale timing.
 - Audio match delay from read-only `/api/match`, with source path, frame rate,
   sound format, measured/fallback status and allowed range as attributes.
 - Selected processing sensors from `/api/status`: tone-mapping peak, scene
@@ -44,6 +46,10 @@ release-ready code.
 - `out_gamut` and `low_latency` are not exposed yet: the current status
   snapshot supplies numeric ranges but the API reference does not define the
   meaning of each enum value, so the integration does not guess labels.
+- Dashboard actions: an action-only Load Preset selector and one button per
+  saved scene. The selector deliberately has no current selection because the
+  API does not provide reliable active-preset readback. Reload the integration
+  after editing the Cube's saved scene list to rebuild the scene buttons.
 - HA device-page organization: primary playback entities remain uncategorized,
   adjustable controls and the HDMI switch use Configuration, and technical
   signal/processing/health telemetry uses Diagnostic. No dashboard is created
@@ -57,7 +63,12 @@ release-ready code.
 - Automation services: run a named scene, load a saved preset, load a DTM preset,
   and assign a preset to a source profile.
 - No writes to Tesseract webhooks, rules, profiles, scenes, or settings during
-  setup.
+  setup. Optional webhooks are configured in the integration options with a
+  Home Assistant IPv4 address and port; this creates a random, local-only HA
+  webhook endpoint but does not register it on the Cube. Explicit services
+  register the URL while preserving other destinations, remove only this
+  integration's URL, and test delivery with `POST /api/webhooks?try=1` plus
+  confirmation that the event actually reached this integration.
 
 ## Install for development
 
@@ -78,9 +89,15 @@ event bus with the original event object in the `event` field. A detected
 event gap or cursor reset is logged and the current snapshot is used to
 resynchronize state.
 
-The API's `POST /api/webhooks` replaces the entire configured URL list. This
-integration deliberately does not call it, preserving existing webhook
-destinations.
+The API's `POST /api/webhooks` replaces the entire configured URL list.
+Setup never calls it. The optional `register_webhook` service first reads the
+existing list, appends only this integration's URL, writes the complete list,
+and verifies the readback. `unregister_webhook` removes only that URL.
+`test_webhook` uses the single-destination `?try=1` endpoint and waits for a
+receipt at the local HA endpoint; it does not rely on the Cube's HTTP 200 alone.
+After a webhook receipt, event polling is reduced to 15 seconds; an unannounced
+event or missing URL restores two-second polling. Polling `/api/events` remains
+the source of truth for event ordering and deduplication.
 
 Supplementary `/api/info`, `/api/hdmi`, `/api/status`, `/api/match`, and
 `/api/health` refreshes are deliberately independent of the playback event
@@ -98,6 +115,10 @@ All services require selecting the configured Tesseract VP device.
   unrelated picture settings.
 - `tesseract_vp.set_profile`: assign a preset to the `game`, `hdmi`,
   `film`, `video`, or `sdr` source kind. An empty preset clears the mapping.
+- `tesseract_vp.register_webhook`: opt in to adding the configured local HA
+  webhook URL to the Cube's existing list, preserving other destinations.
+- `tesseract_vp.unregister_webhook`: remove only this integration's URL.
+- `tesseract_vp.test_webhook`: send a test to only this URL and verify receipt.
 
 ## Current limitations
 
