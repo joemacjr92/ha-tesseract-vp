@@ -137,6 +137,8 @@ async def async_setup_entry(
             TesseractBarsSensor(coordinator, entry.entry_id, "vertical"),
             TesseractBarsSensor(coordinator, entry.entry_id, "horizontal"),
             TesseractBlackFloorSensor(coordinator, entry.entry_id),
+            TesseractPJLinkSensor(coordinator, entry.entry_id),
+            TesseractEDIDSensor(coordinator, entry.entry_id),
         ]
     )
     async_add_entities(entities)
@@ -203,6 +205,147 @@ def _milliseconds(value: Any) -> float | None:
     """Convert an API microsecond value to milliseconds."""
     number = _number(value)
     return round(number / 1000, 1) if number is not None else None
+
+
+def _api_bool(value: Any) -> bool | None:
+    """Parse the API's boolean-like values without treating arbitrary values as false."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in ("1", "true", "yes", "on"):
+            return True
+        if normalized in ("0", "false", "no", "off"):
+            return False
+    return None
+
+
+def _edid_identity(value: Any) -> str | None:
+    """Extract the monitor-name descriptor (or vendor code) from an EDID hex block."""
+    if not isinstance(value, str):
+        return None
+    try:
+        raw = bytes.fromhex(value)
+    except ValueError:
+        return None
+    if len(raw) < 128:
+        return None
+
+    for offset in range(54, min(len(raw), 126), 18):
+        descriptor = raw[offset : offset + 18]
+        if descriptor[:5] == b"\\x00\\x00\\x00\\xfc\\x00":
+            name = descriptor[5:18].decode("ascii", errors="ignore").strip(" \\x00\\r\\n")
+            if name:
+                return name
+
+    manufacturer = int.from_bytes(raw[8:10], "big")
+    vendor = "".join(
+        chr(((manufacturer >> shift) & 0x1F) + 64)
+        for shift in (10, 5, 0)
+    )
+    return vendor if all("A" <= char <= "Z" for char in vendor) else None
+
+
+def _edid_length(data: dict[str, Any]) -> int | None:
+    """Return generated EDID length without exposing its raw bytes."""
+    raw = data.get("now")
+    if isinstance(raw, str):
+        try:
+            parsed = bytes.fromhex(raw)
+        except ValueError:
+            parsed = b""
+        if parsed:
+            return len(parsed)
+    length = data.get("len")
+    if isinstance(length, int) and not isinstance(length, bool) and length >= 0:
+        return length
+    return None
+
+
+class TesseractPJLinkSensor(TesseractVPEntity, SensorEntity):
+    """Read-only projector connection and full-black diagnostics."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "pjlink_status"
+    _attr_icon = "mdi:projector-screen"
+
+    def __init__(self, coordinator, entry_id):
+        super().__init__(coordinator, entry_id, "pjlink_status")
+
+    @property
+    def native_value(self):
+        pjlink = self.coordinator.data.get("pjlink")
+        if not isinstance(pjlink, dict):
+            return None
+        ready = _api_bool(pjlink.get("ready"))
+        return "Ready" if ready is True else "Not ready" if ready is False else None
+
+    @property
+    def extra_state_attributes(self):
+        pjlink = self.coordinator.data.get("pjlink")
+        pjlink = pjlink if isinstance(pjlink, dict) else {}
+        last = _dict(pjlink, "last")
+        black = _dict(pjlink, "black")
+        black_state = black.get("state")
+        black_labels = {0: "Off", 1: "Waiting", 2: "Picture off now"}
+        return {
+            "last_command": last.get("command"),
+            "last_reply": last.get("reply"),
+            "last_response_ms": _number(last.get("ms")),
+            "last_error": (
+                pjlink.get("error")
+                if isinstance(pjlink.get("error"), str) and pjlink.get("error")
+                else None
+            ),
+            "full_black_state": (
+                black_labels.get(black_state, black_state)
+                if isinstance(black_state, int) and not isinstance(black_state, bool)
+                else None
+            ),
+            "full_black_mutes": _number(black.get("mutes")),
+            "full_black_skipped": _number(black.get("skipped")),
+        }
+
+
+class TesseractEDIDSensor(TesseractVPEntity, SensorEntity):
+    """Compact EDID builder, receiver identity, and CEC delay diagnostics."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "edid_status"
+    _attr_icon = "mdi:hdmi-port"
+
+    def __init__(self, coordinator, entry_id):
+        super().__init__(coordinator, entry_id, "edid_status")
+
+    @property
+    def native_value(self):
+        edid = self.coordinator.data.get("edid")
+        if not isinstance(edid, dict):
+            return None
+        applied = _api_bool(edid.get("applied"))
+        return "Applied" if applied is True else "Not applied" if applied is False else None
+
+    @property
+    def extra_state_attributes(self):
+        edid = self.coordinator.data.get("edid")
+        edid = edid if isinstance(edid, dict) else {}
+        return {
+            "selected_mode": edid.get("mode"),
+            "applied": _api_bool(edid.get("applied")),
+            "source": edid.get("src") if isinstance(edid.get("src"), str) else None,
+            "label": edid.get("label") if isinstance(edid.get("label"), str) else None,
+            "builder_identity": _edid_identity(edid.get("now")),
+            "receiver_identity": _edid_identity(edid.get("avr")),
+            "generated_edid_length_bytes": _edid_length(edid),
+            "cec_delay_status": (
+                edid.get("delay") if isinstance(edid.get("delay"), str) else None
+            ),
+            "cec_delay_ms": _number(edid.get("delay_ms")),
+            "cec_delay_display_ms": _number(edid.get("delay_display_ms")),
+            "message": edid.get("msg") if isinstance(edid.get("msg"), str) and edid.get("msg") else None,
+        }
 
 
 class TesseractPictureDelaySensor(TesseractVPEntity, SensorEntity):
