@@ -243,6 +243,23 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         == "Cinema"
     )
     assert hass.states.get("select.theater_tesseract_film_profile").state == "Cinema"
+    assert hass.states.get("button.theater_tesseract_run_scene_movie_night") is not None
+
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {
+            "entity_id": "select.theater_tesseract_load_preset",
+            "option": "Cinema",
+        },
+        blocking=True,
+    )
+    await hass.services.async_call(
+        "button",
+        "press",
+        {"entity_id": "button.theater_tesseract_run_scene_movie_night"},
+        blocking=True,
+    )
     load_preset = hass.states.get("select.theater_tesseract_load_preset")
     assert load_preset is not None
     assert load_preset.attributes["action_only"] is True
