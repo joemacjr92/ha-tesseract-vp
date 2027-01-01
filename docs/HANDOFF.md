@@ -2,7 +2,7 @@
 
 **Repository:** joemacjr92/ha-tesseract-vp  
 **Working branch:** feature-validation  
-**Current phase:** Live Home Assistant validation and hardening  
+**Current phase:** Priority 1 monitoring expansion implemented; awaiting CI and live HA validation  
 **Last confirmed implementation commit before this handoff update:** 5c99579b212c6b4202d9bbfce15742157b3a07ac  
 **Latest reported successful CI run:** [53166781806](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53166781806) — pytest, JSON validation, and Ruff; 27 automated tests.
 
@@ -13,7 +13,7 @@
 
 Build and validate a native Home Assistant integration for Tesseract VP, initially focused on playback state, input/output signal information, automation-friendly entities, and a small set of useful controls.
 
-The current priority is validating the existing implementation against the user's actual Home Assistant and Tesseract VP. Do not expand features until the base integration is validated and the user approves the next work.
+The user approved Priority 1 monitoring expansion. The implementation now adds read-only processing status and audio-match polling, Picture Delay as a primary sensor, and selected signal/processing telemetry. Keep all work on `feature-validation`; do not merge, tag, or release without separate approval.
 
 ## 2. Repository and branch guardrails
 
@@ -31,14 +31,17 @@ The implementation under `custom_components/tesseract_vp` includes:
 - Config flow for host and port (default 8090).
 - Serialized async API client using Home Assistant's shared aiohttp session.
 - Coordinator and event polling, including cursor handling/recovery.
-- Playback sensors and signal sensors.
+- Playback sensors and expanded input/output signal sensors, including decoder, FEL, processing, output refresh rate, VIC, TMDS clock, trim, PQ sink and output mapping.
+- Picture Delay sensor from `/api/hdmi` `lag_us / 1000`, with target delay, status delay, buffering/look-ahead, timing/lock, lip-sync, input format and HDCP details as attributes.
+- Audio Match Delay sensor from read-only `/api/match` `ms`, with path, rate, sound format, measured flag, own delay, range, ready and test-playing attributes.
+- Selected `/api/status` sensors: tone-mapping curve peak, scene-cut count, detected vertical bars and detected horizontal bars.
 - Playback/status binary sensors.
 - HDMI input switch.
 - Automation services for scenes, presets, DTM presets, and profiles.
 - Diagnostics with host and media-path redaction.
 - Automated tests for API behavior, events, helpers, signal parsing, HA setup/config flow, coordinator behavior, services, HDMI switch, and diagnostics.
 
-The coordinator polls `/api/events?since=N` every two seconds. Supplementary refreshes cover `/api/info`, `/api/hdmi`, and `/api/health` at slower intervals. It does not routinely poll `/api/status`.
+The coordinator polls `/api/events?since=N` every two seconds. Supplementary refreshes cover `/api/info` (30 s), `/api/hdmi` (15 s), `/api/status` (30 s), `/api/match` (30 s), and `/api/health` (60 s). All supplementary endpoint failures preserve the last successful snapshot and do not take event-backed playback entities offline.
 
 The integration does not modify Tesseract webhooks, rules, profiles, scenes, or settings during setup. In particular, do not automatically write to `/api/webhooks`, which replaces the complete webhook URL list.
 
@@ -136,7 +139,32 @@ Suggested order:
 
 The HDMI switch behavior described above is explicitly deferred and is not part of the immediate next-step sequence unless the user reopens it.
 
-## 7. Relevant user environment and automation context
+## 7. Priority 1 monitoring expansion (implemented; validation pending)
+
+The user approved the Priority 1 monitoring scope, emphasizing Picture Delay as the key value. Changes are on `feature-validation` only.
+
+### New read-only API methods and polling
+- Added `GET /api/status` and `GET /api/match` methods to the serialized API client.
+- Coordinator polls `/api/status` and `/api/match` every 30 seconds. Existing `/api/hdmi` cadence remains 15 seconds.
+- Last successful snapshots are retained if an ancillary endpoint fails.
+- No POST/write calls were added for status or audio match.
+
+### New and expanded entities
+- **Picture delay**: `/api/hdmi` `lag_us` converted to milliseconds; this is the primary value because it matches the Tesseract UI's displayed Picture delay. Attributes include `/api/status` target/current delay, frames, held frames, runtime ahead, configured HDMI look-ahead (`params.hdmi_ahead`), timing/lock, lip-sync, input format and HDCP details.
+- **Audio match delay**: `/api/match` `ms`, with path/rate/sound/measured/range and test state attributes. This is a distinct audio-match value, not picture delay or HTP-1 applied delay.
+- **Processing telemetry**: tone-mapping curve peak, scene cuts, detected vertical bars and detected horizontal bars.
+- **Signal detail**: input decoder/FEL/processing and output refresh rate/VIC/TMDS clock/trim/PQ sink/mapping.
+
+The supplied live `/api/status` snapshot confirmed the mapping distinction: `params.hdmi_ahead = 1` is the configured HDMI look-ahead value, while `hdmi_delay.ahead = 2` is the runtime ahead value. Do not label them as the same measurement. The live `/api/hdmi` `lag_us = 151586` matched the UI's displayed picture delay of approximately 151.5 ms. A captured `/api/status` snapshot reported `hdmi_delay.us = 149773` and `target_us = 151625`; these are retained as supporting attributes, not substituted for the primary Picture delay state.
+
+### Validation status
+- Automated tests were expanded for API GET paths, coordinator polling, and Home Assistant entity states/attributes.
+- GitHub Actions must be checked after the last commit; do not report tests passing until a completed run confirms it.
+- Live HA installation and entity validation are still pending for this expansion. The previous integration is already installed; the user will need to copy the updated integration files from `feature-validation` and restart HA before the new entities appear.
+- Existing HDMI switch behavior remains deferred and untouched.
+- HTP-1 automations remain out of scope; the integration only exposes Tesseract VP telemetry.
+
+## 8. Relevant user environment and automation context
 
 - Home Assistant OS is installed and accessible through the Windows Samba share.
 - Tesseract VP current address confirmed in this session: `10.0.0.12:8090`.
@@ -145,7 +173,7 @@ The HDMI switch behavior described above is explicitly deferred and is not part 
 - The Sony projector picture-mode automation should use `sensor.htp_1_video_hdr_status` as its HDR source of truth rather than the Symphony VP transfer/EOTF sensor, which can switch briefly.
 - Do not make unrelated changes to existing Home Assistant automations while validating this integration.
 
-## 8. Working style and mandatory approval gate
+## 9. Working style and mandatory approval gate
 
 - Inspect the current remote repository, handoff, documentation, code, and tests before making recommendations.
 - The remote is authoritative.
@@ -160,6 +188,6 @@ The HDMI switch behavior described above is explicitly deferred and is not part 
 - **Approval gate:** In the next chat, first inspect and summarize the current state, then present a prioritized next-step plan and ask for approval. Do not execute the plan, edit files, change Home Assistant, run live control tests, or otherwise move forward until the user explicitly agrees to the proposed next step.
 - Even after approval, approval applies only to the agreed step; ask again before materially expanding scope or making repository-level changes such as PRs, merges, tags, or releases.
 
-## 9. Current status summary
+## 10. Current status summary
 
-The native integration is installed and running in the user's actual Home Assistant OS environment. Live playback/signal sensor updates and delivery of `tesseract_vp_event` have been confirmed. The HDMI switch entity exists and its command briefly changes the device's reported HDMI state, but the state subsequently returns Off; investigation has been explicitly deferred by the user. Automated CI reports 27 passing tests, Ruff, and JSON validation. The project remains on `feature-validation` in a live-validation/hardening phase. The next chat must inspect the latest remote state, propose and prioritize next steps, and wait for the user's explicit approval before doing any further work.
+The native integration is installed and running in the user's actual Home Assistant OS environment. Live playback/signal sensor updates and delivery of `tesseract_vp_event` have been confirmed. Priority 1 monitoring expansion has now been implemented on `feature-validation`, adding Picture Delay, Audio Match Delay, selected processing telemetry, and expanded signal sensors. CI and live HA validation of these changes remain pending. The HDMI switch behavior remains deferred and untouched. No HTP-1 automation changes, PR, merge, tag, or release have been made.
