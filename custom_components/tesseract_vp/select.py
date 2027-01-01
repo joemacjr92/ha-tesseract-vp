@@ -60,6 +60,7 @@ async def async_setup_entry(
                 TesseractOutputSelect(coordinator, entry.entry_id, *control)
                 for control in OUTPUT_CONTROLS
             ),
+            TesseractLoadPresetSelect(coordinator, entry.entry_id),
         ]
     )
 
@@ -183,4 +184,48 @@ class TesseractOutputSelect(TesseractVPEntity, SelectEntity):
         except TesseractVPError as err:
             raise HomeAssistantError(
                 f"Unable to update or confirm {self.name}: {err}"
+            ) from err
+
+
+
+class TesseractLoadPresetSelect(TesseractVPEntity, SelectEntity):
+    """Action-only selector for loading a saved complete preset."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:folder-download"
+
+    def __init__(self, coordinator, entry_id) -> None:
+        super().__init__(coordinator, entry_id, "load_preset")
+        self._attr_name = "Load Preset"
+
+    @property
+    def options(self) -> list[str]:
+        payload = self.coordinator.data.get("presets", {})
+        entries = payload.get("presets", []) if isinstance(payload, dict) else []
+        return [
+            item["name"]
+            for item in entries
+            if isinstance(item, dict)
+            and isinstance(item.get("name"), str)
+            and item["name"]
+        ]
+
+    @property
+    def current_option(self) -> str | None:
+        """No reliable active-preset readback exists; never imply one."""
+        return None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"action_only": True, "active_preset_readback": False}
+
+    async def async_select_option(self, option: str) -> None:
+        if option not in self.options:
+            raise HomeAssistantError(f"Unknown saved preset: {option}")
+        try:
+            await self.coordinator.api.load_preset(option)
+            await self.coordinator.async_refresh_status()
+        except TesseractVPError as err:
+            raise HomeAssistantError(
+                f"Unable to load or confirm preset {option}: {err}"
             ) from err
