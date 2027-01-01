@@ -66,6 +66,7 @@ def _api(events: list[dict], *, info_error: Exception | None = None):
                 "scenes": [{"name": "Movie night", "steps": []}],
             }
         ),
+        get_webhooks=AsyncMock(return_value={"urls": []}),
     )
 
 
@@ -242,3 +243,38 @@ async def test_picture_delay_status_failure_never_publishes_partial_pair(
 
     second = await coordinator._async_update_data()
     assert second["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
+
+
+
+async def test_missed_webhook_restores_fast_event_polling(hass: HomeAssistant):
+    """An event found by polling without a matching webhook restores fast polling."""
+    api = _api([_batch(2, [2])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    coordinator._last_event_id = 1
+    coordinator._first_refresh = False
+    coordinator._webhook_confirmed = True
+    coordinator._webhook_last_receipt = 0
+    coordinator._set_event_poll_interval(15)
+
+    await coordinator._async_update_data()
+
+    assert coordinator._webhook_confirmed is False
+    assert coordinator.update_interval.total_seconds() == 2
+
+
+async def test_removed_webhook_url_restores_fast_event_polling(hass: HomeAssistant):
+    """A missing URL in the periodic webhook-list check restores fast polling."""
+    api = _api([_batch(1, [])])
+    api.get_webhooks.return_value = {"urls": ["http://192.0.2.50/other"]}
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    coordinator.webhook_url = "http://192.0.2.50/api/webhook/ours"
+    coordinator._last_event_id = 1
+    coordinator._first_refresh = False
+    coordinator._webhook_confirmed = True
+    coordinator._last_webhook_check = 0
+    coordinator._set_event_poll_interval(15)
+
+    await coordinator._async_update_data()
+
+    assert coordinator._webhook_confirmed is False
+    assert coordinator.update_interval.total_seconds() == 2
