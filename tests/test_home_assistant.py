@@ -332,14 +332,14 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         hass.states.get("sensor.theater_tesseract_tone_mapping_dtm_reason").state
         == "unknown"
     )
-    assert hass.states.get("binary_sensor.theater_tesseract_dtm_held").state == "off"
+    assert hass.states.get("binary_sensor.theater_tesseract_tone_mapping_dtm_held").state == "off"
     assert hass.states.get("button.theater_tesseract_recall_dtm_preset_1") is not None
     assert (
         hass.states.get("button.theater_tesseract_recall_dtm_preset_1")
         .attributes["preset_name"]
         == "Cinema"
     )
-    assert hass.states.get("select.theater_tesseract_film_profile").state == "Cinema"
+    assert hass.states.get("select.theater_tesseract_profiles_film_profile").state == "Cinema"
     assert hass.states.get("button.theater_tesseract_scenes_run_scene_movie_night") is not None
 
     await hass.services.async_call(
