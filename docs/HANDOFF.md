@@ -32,7 +32,7 @@ Files under custom_components/tesseract_vp:
 - signal_parser.py, signal_state.py, switch.py
 - strings.json, translations/en.json
 
-Other files include README.md, hacs.json, pyproject.toml, requirements_test.txt, .github/workflows/validate.yml, and tests for API behavior, event state/batches, helpers, and signal parsing.
+Other files include README.md, hacs.json, pyproject.toml, requirements_test.txt, .github/workflows/validate.yml, and tests for API behavior, event state/batches, helpers, signal parsing, Home Assistant setup/config flow, coordinator behavior, and diagnostics.
 
 ### Configuration flow
 - Host and port configuration; default port 8090.
@@ -89,7 +89,7 @@ API methods are in api.py. Service errors are converted to HomeAssistantError.
 Not implemented: CEC, IR, lens memory, and aspect-ratio controls.
 
 ### Diagnostics and setup safety
-Diagnostics include coordinator data, host, port, event cursor, gap state, and available info/health/HDMI data.
+Diagnostics include coordinator data, entry metadata, event cursor, gap state, and available info/health/HDMI data. The configured host and media file paths are redacted, including paths in both raw API info and the parsed signal snapshot.
 
 The integration does not write webhook destinations, rules, profiles, scenes, or settings during setup. Scene and profile changes are explicit service calls. In particular, it does not automatically call /api/webhooks because that endpoint replaces the entire webhook URL list and could overwrite user-configured destinations.
 
@@ -114,14 +114,14 @@ The UC integration's signal_parser.py and signal_state.py were useful references
 
 ## 5. Automated validation completed
 
-Latest known successful GitHub Actions run: 53163410513.
+Latest successful GitHub Actions run: [53166553964](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53166553964).
 
 All three jobs passed:
-- Tests: 17 passed
+- Tests: 27 passed, including Home Assistant-level tests using pytest-homeassistant-custom-component and Home Assistant 2026.2.3.
 - Ruff lint
 - JSON validation
 
-This is repository-level validation, not a full Home Assistant integration test or live-device test. Current tests mainly cover API behavior, event handling, signal parsing, and helper conversions using stubs/pure parsing tests.
+The HA tests exercise config-entry setup and unload, config flow success and invalid payload handling, entity creation, device registry lookup for services, scene service invocation, HDMI switch control, coordinator event delivery, initial event-history suppression, cursor reset recovery, supplementary endpoint failure handling, and diagnostics redaction. They use mocked API responses; they do not establish compatibility with the user's live HA instance or actual Tesseract VP firmware.
 
 ## 6. Next priorities
 
@@ -151,24 +151,20 @@ If actual responses differ from assumptions, capture them and update the parser 
 ### Priority 3 — Exercise controls and HA event bus
 Test scene execution, named preset loading, DTM slots 1–3, supported profiles, HDMI off/on, and the tesseract_vp_event payload in HA Developer Tools → Events. Confirm service errors are clear and do not leave entities in misleading states.
 
-### Priority 4 — Add Home Assistant-level tests
-Consider pytest-homeassistant-custom-component and tests for:
-- Integration setup and unload
-- Config flow
-- Entity creation and unique IDs
-- Service registration and selectors
-- Device registry lookup used by services.py
-- Coordinator behavior under endpoint failures
-- Diagnostics output
+### Priority 4 — Home Assistant-level test harness (completed)
+- Added pytest-homeassistant-custom-component to requirements_test.txt.
+- Added shared pytest configuration and repository import setup.
+- Added HA tests for config flow, setup/unload, entity creation, service dispatch, HDMI control, coordinator event behavior, and diagnostics redaction.
+- Fixed the test to wait for asynchronous HA event-bus delivery.
+- Hardened diagnostics to redact the configured host and media file paths.
 
-Review targets, not confirmed defects:
-- services.py uses device registry config_entries to locate the coordinator; verify this against the actual HA runtime.
-- Verify async_setup_services one-time registration behavior in a real HA lifecycle.
-- parse_event_batch expects integer event IDs and scalar string/integer/float state values, rejecting booleans; confirm actual event payloads.
-- parse_info expects input and output dictionaries, based on the UC parser.
-- The problem binary sensor expects /api/health to expose a problems list.
-- TesseractVPApi._request checks for a JSON response with "ok": false; confirm actual error response formats.
+Remaining code-review targets, not confirmed defects:
+- Confirm event payload types and cursor behavior against actual device responses.
+- Confirm the /api/info input/output structure and optional fields against live firmware.
+- Confirm /api/health exposes the expected problems list.
+- Confirm API error response formats, including responses other than JSON {"ok": false}.
 - Confirm Watching, Playing, and Paused semantics against actual playback transitions.
+- Exercise the complete automation service set against the real device.
 
 ## 7. Relevant user environment and automation context
 
@@ -192,4 +188,4 @@ Review targets, not confirmed defects:
 
 ## 9. Current status
 
-The initial native Home Assistant integration is implemented on feature-validation, with playback/event handling, signal sensors, binary sensors, HDMI control, automation services, diagnostics, and passing repository CI. The critical next step is live Home Assistant and Tesseract VP validation, followed by HA-level tests and hardening.
+The initial native Home Assistant integration is implemented on feature-validation, with playback/event handling, signal sensors, binary sensors, HDMI control, automation services, and diagnostics. The HA test harness is in place and all 27 tests, Ruff, and JSON validation pass in CI. The critical next step is live Home Assistant and Tesseract VP validation; do not infer live-device success from mocked tests.
