@@ -207,7 +207,7 @@ async def test_webhook_list_posts_complete_newline_delimited_body():
             "POST",
             "http://cube.local:8090/api/webhooks",
             None,
-            "http://192.0.2.5:8123/api/webhook/first\\n"
+            "http://192.0.2.5:8123/api/webhook/first\n"
             "http://192.0.2.6:8123/api/webhook/second",
         ),
         (
