@@ -81,6 +81,14 @@ class TesseractVPApi:
         """Read the three named DTM-only preset slots."""
         return await self._request("GET", "/api/dtm-presets")
 
+    async def get_presets(self) -> dict[str, Any]:
+        """Read the names of saved complete presets."""
+        return await self._request("GET", "/api/presets")
+
+    async def get_profiles(self) -> dict[str, Any]:
+        """Read source-kind to preset assignments."""
+        return await self._request("GET", "/api/profiles")
+
     async def set_params(self, params: dict[str, int | float]) -> dict[str, Any]:
         """Update live processing parameters using the documented form body."""
         return await self._request(

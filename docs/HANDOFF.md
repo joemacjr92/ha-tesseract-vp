@@ -304,7 +304,17 @@ Implemented on `feature-validation`:
 - Added periodic DTM slot-name refresh, API tests, coordinator coverage, and HA entity/action tests.
 - Kept the measured Tone Mapping Peak sensor unchanged and separate from configured target values.
 
-CI run #96 passed Ruff and JSON validation but exposed one missing mock for the newly polled `/api/dtm-presets` endpoint in the diagnostics lifecycle test. That fixture has now been updated; the corrected CI run is pending. No live device writes or live HA validation were performed. Next: review CI, then continue with additional documented tone-mapping parameters using the installed API's exact parameter names and device-reported limits/defaults; expand useful processing/output telemetry after that. Do not add undocumented write controls.
+CI run #96 passed Ruff and JSON validation but exposed one missing mock for the newly polled `/api/dtm-presets` endpoint in the diagnostics lifecycle test. The fixture was updated and CI run #97 passed all three jobs (Ruff, pytest, JSON validation). No live device writes or live HA validation were performed. Next: review CI, then continue with additional documented tone-mapping parameters using the installed API's exact parameter names and device-reported limits/defaults; expand useful processing/output telemetry after that. Do not add undocumented write controls.
+
+### Second feature batch — source-profile selectors
+
+Implemented on `feature-validation`:
+- Added native Select entities for Game, HDMI, Film, Video, and SDR source-profile mappings.
+- Saved preset names are discovered from `GET /api/presets`; current source-kind mappings are read from `GET /api/profiles`.
+- User selections write through the already documented `POST /api/profiles` form body. The explicit `No preset` option clears a mapping by sending an empty preset name.
+- Added 60-second metadata refresh, immediate profile readback after selection, API/coordinator/HA tests, and README feature/limitation corrections.
+
+Validation status: CI for this second batch is pending. No live profile changes were sent to the device.
 
 ## 11. Current status summary
 

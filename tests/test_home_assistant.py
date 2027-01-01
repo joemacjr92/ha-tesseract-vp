@@ -103,6 +103,23 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
                 {"slot": 3, "name": "Reference"},
             ]
         },
+        "get_presets": {
+            "presets": [
+                {"name": "Cinema", "params": {}},
+                {"name": "Bright", "params": {}},
+                {"name": "Reference", "params": {}},
+            ]
+        },
+        "get_profiles": {
+            "kind": "film",
+            "map": {
+                "game": "",
+                "hdmi": "",
+                "film": "Cinema",
+                "video": "",
+                "sdr": "",
+            },
+        },
     }
     for method, response in responses.items():
         monkeypatch.setattr(
@@ -111,6 +128,7 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
     for method in (
         "set_hdmi",
         "set_params",
+        "set_profile",
         "run_scene",
         "load_preset",
         "load_dtm_preset",
@@ -167,6 +185,11 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         hass.states.get("button.theater_tesseract_recall_dtm_preset_1")
         .attributes["preset_name"]
         == "Cinema"
+    )
+    assert hass.states.get("select.theater_tesseract_film_profile").state == "Cinema"
+    assert (
+        hass.states.get("select.theater_tesseract_game_profile").state
+        == "No preset"
     )
 
 
@@ -328,6 +351,29 @@ async def test_dtm_preset_button_recalls_slot_without_claiming_active_slot(
     state = hass.states.get("button.theater_tesseract_recall_dtm_preset_2")
     assert state.attributes["preset_name"] == "Bright"
     assert "active" not in state.attributes
+
+
+async def test_source_profile_select_updates_and_clears_mapping(hass, monkeypatch):
+    """Profile selects use saved preset options and truthful API readback."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {
+            "entity_id": "select.theater_tesseract_game_profile",
+            "option": "Bright",
+        },
+        blocking=True,
+    )
+
+    TesseractVPApi.set_profile.assert_awaited_once_with("game", "Bright")
 
 
 async def test_device_problem_sensor_health_lifecycle(hass, monkeypatch):

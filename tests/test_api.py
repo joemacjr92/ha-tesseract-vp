@@ -85,6 +85,20 @@ async def test_dtm_presets_uses_read_only_get_request():
 
 
 @pytest.mark.asyncio
+async def test_presets_and_profiles_use_read_only_get_requests():
+    session = FakeSession({"presets": [{"name": "Cinema", "params": {}}]})
+    api = TesseractVPApi("cube.local", 8090, session)
+
+    await api.get_presets()
+    await api.get_profiles()
+
+    assert session.calls == [
+        ("GET", "http://cube.local:8090/api/presets", None, None),
+        ("GET", "http://cube.local:8090/api/profiles", None, None),
+    ]
+
+
+@pytest.mark.asyncio
 async def test_set_params_posts_form_encoded_parameter_values():
     session = FakeSession({"ok": True})
     api = TesseractVPApi("cube.local", 8090, session)

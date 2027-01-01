@@ -27,11 +27,19 @@ release-ready code.
   sound format, measured/fallback status and allowed range as attributes.
 - Selected processing sensors from `/api/status`: tone-mapping peak, scene
   cuts, and detected vertical/horizontal bar percentages.
+- Configuration controls: SDR Target Nits and HDR Target Nits Number entities,
+  plus three DTM preset recall buttons. Target values are read from device
+  status and written only when a user changes a control; DTM slot names are
+  discovered from `/api/dtm-presets`.
+- Source-profile Select entities for Game, HDMI, Film, Video, and SDR. Options
+  are populated from saved presets; current assignments are read from
+  `/api/profiles` and changes are sent only on user selection.
 - Binary sensors: playing, paused, watching, ALLM, dynamic tone mapping, and
   device health problems.
 - HDMI input switch using `GET /api/hdmi` and `POST /api/hdmi?on=1|0`.
 - Slower refresh of `/api/info` (30 s), `/api/hdmi` (15 s),
-  `/api/status` (30 s), `/api/match` (30 s), and `/api/health` (60 s).
+  `/api/status` (30 s), `/api/match` (30 s), `/api/health` (60 s),
+  and DTM/preset/profile metadata (60 s).
 - Automation services: run a named scene, load a saved preset, load a DTM preset,
   and assign a preset to a source profile.
 - No writes to Tesseract webhooks, rules, profiles, scenes, or settings during
@@ -79,7 +87,9 @@ All services require selecting the configured Tesseract VP device.
 
 ## Current limitations
 
-- Scenes, profiles, CEC, IR, lens memory, aspect controls, and calibration/LUT
-  features are not yet exposed as Home Assistant services.
+- CEC, IR, lens memory, aspect controls, and calibration/LUT features are not
+  yet exposed as Home Assistant services. Scene and profile functionality is
+  available through services; profile assignments also have native Select
+  entities.
 - Device discovery and automatic network scanning are not part of initial
   configuration; enter the host explicitly.

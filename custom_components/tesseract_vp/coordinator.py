@@ -18,6 +18,7 @@ from .const import (
     EVENT_POLL_INTERVAL,
     HDMI_REFRESH_INTERVAL,
     HEALTH_REFRESH_INTERVAL,
+    PRESET_DATA_REFRESH_INTERVAL,
     INFO_REFRESH_INTERVAL,
     MATCH_REFRESH_INTERVAL,
     STATUS_REFRESH_INTERVAL,
@@ -51,15 +52,29 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_match: float | None = None
         self._last_health: float | None = None
         self._last_dtm_presets: float | None = None
+        self._last_preset_data: float | None = None
 
     async def async_refresh_status(self) -> dict[str, Any]:
         """Refresh status immediately after a user-initiated setting change."""
-        status = await self.api.get_status()
+        try:
+            status = await self.api.get_status()
+        except TesseractVPError:
+            self._last_status = None
+            raise
         data = dict(self.data or {})
         data["status"] = status
         self._last_status = time.monotonic()
         self.async_set_updated_data(data)
         return status
+
+    async def async_refresh_profiles(self) -> dict[str, Any]:
+        """Refresh source-profile assignments immediately after a change."""
+        profiles = await self.api.get_profiles()
+        data = dict(self.data or {})
+        data["profiles"] = profiles
+        self._last_preset_data = None
+        self.async_set_updated_data(data)
+        return profiles
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch events and selectively refresh ancillary API data."""
@@ -111,6 +126,8 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "match": previous.get("match", {}),
                 "health": previous.get("health", {}),
                 "dtm_presets": previous.get("dtm_presets", {}),
+                "presets": previous.get("presets", {}),
+                "profiles": previous.get("profiles", {}),
             }
 
             # These endpoints are supplementary. A failure must not make the
@@ -184,6 +201,22 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 except TesseractVPError as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP DTM presets for %s: %s",
+                        self.entry_id,
+                        err,
+                    )
+
+            if (
+                self._last_preset_data is None
+                or now - self._last_preset_data
+                >= PRESET_DATA_REFRESH_INTERVAL.total_seconds()
+            ):
+                self._last_preset_data = now
+                try:
+                    data["presets"] = await self.api.get_presets()
+                    data["profiles"] = await self.api.get_profiles()
+                except TesseractVPError as err:
+                    _LOGGER.warning(
+                        "Unable to refresh Tesseract VP preset/profile data for %s: %s",
                         self.entry_id,
                         err,
                     )

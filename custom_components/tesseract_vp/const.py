@@ -10,8 +10,9 @@ STATUS_REFRESH_INTERVAL = timedelta(seconds=30)
 MATCH_REFRESH_INTERVAL = timedelta(seconds=30)
 HEALTH_REFRESH_INTERVAL = timedelta(seconds=60)
 DTM_PRESETS_REFRESH_INTERVAL = timedelta(seconds=60)
+PRESET_DATA_REFRESH_INTERVAL = timedelta(seconds=60)
 
-PLATFORMS = ["sensor", "binary_sensor", "switch", "number", "button"]
+PLATFORMS = ["sensor", "binary_sensor", "switch", "number", "button", "select"]
 
 # These are the literal keys in the API's event state object.
 EVENT_STATE_KEYS = {

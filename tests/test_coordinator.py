@@ -51,6 +51,12 @@ def _api(events: list[dict], *, info_error: Exception | None = None):
         get_dtm_presets=AsyncMock(
             return_value={"slots": [{"slot": 1, "name": "Cinema"}]}
         ),
+        get_presets=AsyncMock(
+            return_value={"presets": [{"name": "Cinema", "params": {}}]}
+        ),
+        get_profiles=AsyncMock(
+            return_value={"kind": "film", "map": {"film": "Cinema"}}
+        ),
     )
 
 
@@ -111,6 +117,8 @@ async def test_supplementary_endpoint_failure_keeps_event_state_available(
     assert data["match"]["ms"] == 0
     assert data["health"]["problems"] == []
     assert data["dtm_presets"]["slots"][0]["name"] == "Cinema"
+    assert data["presets"]["presets"][0]["name"] == "Cinema"
+    assert data["profiles"]["map"]["film"] == "Cinema"
 
 
 async def test_status_and_match_are_refreshed_as_read_only_snapshots(
