@@ -165,6 +165,11 @@ async def test_picture_delay_failed_paired_hdmi_read_is_unavailable(
     api.get_hdmi.side_effect = [
         TesseractVPConnectionError("HDMI read failed"),
         {"on": True, "lag_us": 151586},
+        {"on": True, "lag_us": 151586},
+    ]
+    api.get_status.side_effect = [
+        {"hdmi_delay": {"state": "held", "us": 149773}},
+        {"hdmi_delay": {"state": "held", "us": 149773}},
     ]
     coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
 
