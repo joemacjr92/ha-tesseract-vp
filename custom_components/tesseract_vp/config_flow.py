@@ -2,6 +2,9 @@
 # ruff: noqa: I001  # Home Assistant and voluptuous imports are intentionally grouped.
 from __future__ import annotations
 
+import ipaddress
+import secrets
+
 import voluptuous as vol
 
 from homeassistant import config_entries
@@ -17,6 +20,10 @@ class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Tesseract VP."""
 
     VERSION = 1
+
+    @staticmethod
+    def async_get_options_flow(config_entry):
+        return TesseractVPOptionsFlow(config_entry)
 
     async def async_step_user(self, user_input=None):
         errors = {}
@@ -50,4 +57,53 @@ class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(
             step_id="user", data_schema=schema, errors=errors
+        )
+
+
+
+class TesseractVPOptionsFlow(config_entries.OptionsFlow):
+    """Configure the optional local-only Home Assistant webhook endpoint."""
+
+    def __init__(self, config_entry):
+        self.config_entry = config_entry
+
+    async def async_step_init(self, user_input=None):
+        errors = {}
+        if user_input is not None:
+            host = user_input.get("webhook_host", "").strip()
+            port = user_input["webhook_port"]
+            if host:
+                try:
+                    address = ipaddress.ip_address(host)
+                    if address.version != 4:
+                        raise ValueError("IPv4 address required")
+                except ValueError:
+                    errors["webhook_host"] = "invalid_ip"
+            if not errors:
+                webhook_id = self.config_entry.options.get("webhook_id")
+                if host and not webhook_id:
+                    webhook_id = secrets.token_urlsafe(24)
+                return self.async_create_entry(
+                    title="",
+                    data={
+                        "webhook_host": host,
+                        "webhook_port": port,
+                        "webhook_id": webhook_id,
+                    },
+                )
+
+        schema = vol.Schema(
+            {
+                vol.Optional(
+                    "webhook_host",
+                    default=self.config_entry.options.get("webhook_host", ""),
+                ): str,
+                vol.Optional(
+                    "webhook_port",
+                    default=self.config_entry.options.get("webhook_port", 8123),
+                ): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
+            }
+        )
+        return self.async_show_form(
+            step_id="init", data_schema=schema, errors=errors
         )
