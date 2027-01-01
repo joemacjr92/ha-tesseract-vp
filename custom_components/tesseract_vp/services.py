@@ -98,14 +98,20 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         try:
             current = await coordinator.api.get_webhooks()
             urls = current.get("urls", [])
-            if not isinstance(urls, list) or not all(isinstance(item, str) for item in urls):
-                raise HomeAssistantError("Tesseract returned an invalid webhook URL list")
+            if not isinstance(urls, list) or not all(
+                isinstance(item, str) for item in urls
+            ):
+                raise HomeAssistantError(
+                    "Tesseract returned an invalid webhook URL list"
+                )
             remaining = [item for item in urls if item != url]
             if remaining != urls:
                 await coordinator.api.set_webhooks(remaining)
             verified = await coordinator.api.get_webhooks()
         except TesseractVPError as err:
-            _raise_service_error("remove the integration webhook URL", err)
+            _raise_service_error(
+                "remove the integration webhook URL", err
+            )
         if url in verified.get("urls", []):
             raise HomeAssistantError(
                 "Tesseract still reports the integration webhook URL"
