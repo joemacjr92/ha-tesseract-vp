@@ -420,7 +420,8 @@ This section records the user's approval to implement all recommendations from t
 - It reads `/api/hdmi` and `/api/status` together and publishes only when `status.hdmi_delay.state == "held"`.
 - While settling, it retries on the existing two-second coordinator cadence for a bounded 20-second window. A failed half of the pair, or an unsettled status, leaves the sensor unavailable; no old delay is carried forward.
 - The sensor's value and related attributes are derived from the same paired snapshot, not separate cached HDMI and status responses.
-- Tests cover settling then recovery, timeout, failed HDMI read, and failed status read. Confirm the latest CI rerun before treating the test suite as green.
+- A later failure of either periodic `/api/hdmi` or `/api/status` detail refresh also invalidates a previously held delay and starts a bounded paired retry window; a stale previously held value is never retained.
+- Tests cover settling then recovery, timeout, failed paired HDMI/status reads, and failures of later periodic HDMI/status reads after a held value. Confirm the latest CI rerun before treating the test suite as green.
 
 ### Optional Home Assistant webhooks
 
@@ -431,7 +432,7 @@ This section records the user's approval to implement all recommendations from t
   - `tesseract_vp.unregister_webhook`: remove only this integration URL and verify readback. The last URL is retained in options when the local listener is disabled so cleanup remains possible.
   - `tesseract_vp.test_webhook`: require that the URL is registered, call `POST /api/webhooks?try=1` for that URL only, and require an actual receipt at this integration's endpoint. It does not use `?test=1`, which would ping every configured URL.
 - The endpoint acknowledges promptly, validates a JSON event, and coalesces follow-up refreshes over a 200 ms window. Webhook payloads do not directly update entities; `/api/events` and its cursor remain the source of truth for ordering and deduplication.
-- Event polling starts at two seconds. After a real webhook receipt it changes to 15 seconds. An unannounced polled event or a missing registered URL restores two-second polling. The registered URL list is checked every three minutes while webhook delivery is confirmed.
+- Event polling starts at two seconds. After a real webhook receipt it changes to 15 seconds. An unannounced polled event or a missing registered URL restores two-second polling. The registered URL list is checked every three minutes while webhook delivery is confirmed. Explicit unregister immediately restores two-second polling.
 - Options require an IPv4 literal and plain HTTP. Unregister the URL before changing the advertised host or port. Disabling the local listener retains the last URL so it can still be removed from the Cube.
 - Tests cover newline-delimited request bodies, opt-in URL registration preserving other destinations, endpoint receipt confirmation, registration preconditions, URL-removal fallback, missed-webhook fallback, options validation, and cursor-safe event handling. Live Cube registration and delivery remain untested and require the user's explicit action.
 
