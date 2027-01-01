@@ -282,6 +282,12 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 try:
                     data["hdmi"] = await self.api.get_hdmi()
                 except TesseractVPError as err:
+                    data["picture_delay"] = None
+                    if (
+                        self._picture_delay_retry_until is None
+                        or now > self._picture_delay_retry_until
+                    ):
+                        self._picture_delay_retry_until = now + 20.0
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP HDMI state for %s: %s",
                         self.entry_id,
@@ -296,6 +302,12 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 try:
                     data["status"] = await self.api.get_status()
                 except TesseractVPError as err:
+                    data["picture_delay"] = None
+                    if (
+                        self._picture_delay_retry_until is None
+                        or now > self._picture_delay_retry_until
+                    ):
+                        self._picture_delay_retry_until = now + 20.0
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP processing status for %s: %s",
                         self.entry_id,
