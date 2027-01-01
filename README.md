@@ -92,7 +92,7 @@ tip still needs a completed Actions run. HACS compliance is intentionally deferr
 ## Entity inventory
 
 Per configured device, the current implementation creates 41 sensors, 7 binary
-sensors, 1 HDMI input switch, 24 Number controls, 13 Select entities, 3 DTM
+sensors, 1 HDMI input switch, 24 Number controls, 10 Select entities, 3 DTM
 recall buttons, and one additional button for each saved scene. DTM button
 friendly names use the API's saved slot names while entity IDs remain stable
 and slot-based. Output Selects expose only API-documented choices and refresh
@@ -170,8 +170,19 @@ All services require selecting the configured Tesseract VP device.
   configuration; enter the host explicitly.
 
 
-## Next phase: Home Assistant entity usefulness review
+## Home Assistant Device page organization
 
-The next user-facing task is an inventory and curation review, not another feature batch. In a new chat, inspect the current remote entity definitions and group every entity by the API endpoint or related functional area that supplies it. For every entity, provide its Home Assistant name, a concise explanation of what it represents, whether it is operationally useful or mainly diagnostic/specialist, and a recommendation. Present an interactive Keep / Disable decision for each item; disabling means using Home Assistant's entity enable/disable registry state, never deleting the entity or its implementation. Do not apply any decisions until the user has reviewed and confirmed them.
+Entity names use functional prefixes so related items are easier to find on the integration's Device page. The prefixes are intentionally consistent across entity platforms:
 
-Include controls, buttons, switches, selects, binary sensors, sensors, and service-only functions in the inventory. Identify duplicated, transient, low-value, overly technical, or rarely useful entities, but explain trade-offs rather than assuming that diagnostics are unwanted. The inventory must reflect actual current code, not stale counts or prior documentation.
+- **Playback** — event-backed source, HDR, output mode, aspect ratio, resolution, frame rate, and playback-state entities.
+- **Input** and **Output** — /api/info signal details. Both remain Diagnostic entities, but their names keep the two ends of the video path easy to scan and compare.
+- **Tone Mapping** — DTM state and telemetry, target/clip controls, lookahead, and DTM preset recall actions.
+- **Tone Mapping Adjustment** — the 18 picture-adjustment sliders, clearly distinguished from the global tone-mapping controls.
+- **Synchronization** — picture delay, audio match delay, and HDMI lookahead.
+- **Navigation** — OSD and directional/selection/back buttons.
+- **Profiles**, **Presets**, and **Scenes** — their related assignment and recall actions.
+- **Projector**, **Output**, and **Device Health** — PJLink, EDID, and device-health diagnostics.
+
+Home Assistant still separates entities by platform and entity category (Configuration, Diagnostic, or uncategorized). Functional prefixes provide consistent naming within those sections; they do not create custom Device-page folders. Input/output signal sensors remain Diagnostic, while playback/session sensors remain uncategorized and controls retain Configuration. No dashboard is included or prescribed.
+
+Names are presentation only. Entity unique IDs and API behavior are preserved, so existing entity-registry IDs remain stable on an installed Home Assistant instance. No entities are disabled or removed as part of this organization work.
