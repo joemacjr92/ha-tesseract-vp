@@ -293,6 +293,12 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         ).state
         == "3.89"
     )
+
+    assert (
+        hass.states.get(
+            "sensor.theater_tesseract_tone_mapping_detected_vertical_bars"
+        ).attributes["retained_shape_reason"] is None
+    )
     assert hass.states.get("sensor.theater_tesseract_input_decoder").state == "HEVC"
     assert (
         hass.states.get("number.theater_tesseract_tone_mapping_sdr_target_nits").state
@@ -1250,6 +1256,58 @@ async def test_uc_parity_aspect_ratio_and_picture_controls(hass, monkeypatch):
     )
     assert TesseractVPApi.set_params.await_args_list == [
         call({"aspect_force": 2.39}), call({"bright_adj": 2.0}), call({"hl_adj": 1.0})
+    ]
+
+
+async def test_mixed_film_controls_and_aspect_shape_buttons(hass, monkeypatch):
+    """Mixed-film selectors read/write documented values and shape buttons act."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    status = {"params": {"mixed": 0, "mixed_keep": 2}}
+    monkeypatch.setattr(TesseractVPApi, "get_status", AsyncMock(return_value=status))
+    monkeypatch.setattr(
+        TesseractVPApi, "set_params", AsyncMock(return_value={"ok": True})
+    )
+    monkeypatch.setattr(
+        TesseractVPApi, "set_aspect_shape", AsyncMock(return_value={"ok": True})
+    )
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    handling_id = "select.theater_tesseract_playback_mixed"
+    keep_id = "select.theater_tesseract_playback_mixed_keep"
+    assert hass.states.get(handling_id).state == "Follow"
+    assert hass.states.get(keep_id).state == "Longest Shown"
+    registry = er.async_get(hass)
+    assert registry.async_get(handling_id).entity_category == EntityCategory.CONFIG
+    assert registry.async_get(keep_id).entity_category == EntityCategory.CONFIG
+
+    await hass.services.async_call(
+        "select", "select_option",
+        {"entity_id": handling_id, "option": "Settle Down"},
+        blocking=True,
+    )
+    await hass.services.async_call(
+        "select", "select_option",
+        {"entity_id": keep_id, "option": "Tallest"},
+        blocking=True,
+    )
+    assert TesseractVPApi.set_params.await_args_list == [
+        call({"mixed": 1}), call({"mixed_keep": 1})
+    ]
+
+    for action in ("follow", "lock", "toggle"):
+        entity_id = f"button.theater_tesseract_playback_aspect_{action}"
+        assert hass.states.get(entity_id) is not None
+        assert registry.async_get(entity_id).entity_category is None
+        await hass.services.async_call(
+            "button", "press", {"entity_id": entity_id}, blocking=True
+        )
+    assert TesseractVPApi.set_aspect_shape.await_args_list == [
+        call("follow"), call("lock"), call("toggle")
     ]
 
 
