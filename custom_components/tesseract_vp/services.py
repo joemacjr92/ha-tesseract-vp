@@ -66,7 +66,8 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         url = coordinator.webhook_url
         if not url:
             raise HomeAssistantError(
-                "Configure the optional Home Assistant webhook host in the integration options first"
+                "Configure the optional Home Assistant webhook host in "
+                "the integration options first"
             )
         try:
             current = await coordinator.api.get_webhooks()
