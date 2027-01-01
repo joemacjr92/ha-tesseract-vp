@@ -65,6 +65,7 @@ async def async_setup_entry(
                 for description in BINARY_SENSORS
             ),
             TesseractVPProblemSensor(coordinator, entry.entry_id),
+            TesseractDTMHeldBinarySensor(coordinator, entry.entry_id),
         ]
     )
 
@@ -84,6 +85,23 @@ class TesseractVPBinarySensor(TesseractVPEntity, BinarySensorEntity):
             self.coordinator.data["state"].get(self.entity_description.state_key)
         )
 
+
+
+class TesseractDTMHeldBinarySensor(TesseractVPEntity, BinarySensorEntity):
+    """Report whether the DTM processor is holding its current scene state."""
+
+    _attr_name = "DTM Held"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:pause-circle"
+
+    def __init__(self, coordinator, entry_id):
+        super().__init__(coordinator, entry_id, "dtm_held")
+
+    @property
+    def is_on(self):
+        status = self.coordinator.data.get("status", {})
+        dtm = status.get("dtm", {}) if isinstance(status, dict) else {}
+        return api_bool(dtm.get("held"))
 
 
 class TesseractVPProblemSensor(TesseractVPEntity, BinarySensorEntity):
