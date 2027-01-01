@@ -29,5 +29,20 @@
         "name": "HDMI Input Range"
       }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optional event webhook",
+        "description": "Optional local-only endpoint. Enter the IPv4 address and HTTP port Home Assistant should advertise to the Cube. Saving this does not register the URL on the Cube.",
+        "data": {
+          "webhook_host": "Home Assistant IPv4 address (blank disables webhook)",
+          "webhook_port": "Home Assistant HTTP port"
+        }
+      }
+    },
+    "error": {
+      "invalid_ip": "Enter a valid IPv4 address, or leave the field blank."
+    }
   }
 }
