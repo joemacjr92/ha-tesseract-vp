@@ -59,6 +59,7 @@ async def test_initial_refresh_does_not_replay_retained_events(hass: HomeAssista
     assert coordinator._last_event_id == 3
 
     await coordinator._async_update_data()
+    await hass.async_block_till_done()
     assert len(received) == 1
     assert received[0]["entry_id"] == "entry-id"
     assert received[0]["event"]["id"] == 4
