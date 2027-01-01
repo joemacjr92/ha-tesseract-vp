@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -40,13 +40,13 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.device_name = device_name
         self._last_event_id = 0
         self._first_refresh = True
-        self._last_info: datetime | None = None
-        self._last_hdmi: datetime | None = None
-        self._last_health: datetime | None = None
+        self._last_info: float | None = None
+        self._last_hdmi: float | None = None
+        self._last_health: float | None = None
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch events and selectively refresh ancillary API data."""
-        now = datetime.now().astimezone()
+        now = time.monotonic()
         try:
             batch = await self.api.get_events(self._last_event_id)
             state = batch.get("state") or {}
@@ -89,7 +89,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             if (
                 self._last_info is None
-                or (now - self._last_info).total_seconds()
+                or (now - self._last_info)
                 >= INFO_REFRESH_INTERVAL.total_seconds()
             ):
                 data["info"] = await self.api.get_info()
@@ -99,7 +99,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             if (
                 self._last_hdmi is None
-                or (now - self._last_hdmi).total_seconds()
+                or (now - self._last_hdmi)
                 >= HDMI_REFRESH_INTERVAL.total_seconds()
             ):
                 data["hdmi"] = await self.api.get_hdmi()
@@ -109,7 +109,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             if (
                 self._last_health is None
-                or (now - self._last_health).total_seconds()
+                or (now - self._last_health)
                 >= HEALTH_REFRESH_INTERVAL.total_seconds()
             ):
                 data["health"] = await self.api.get_health()
