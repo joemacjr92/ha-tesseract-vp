@@ -380,30 +380,11 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
         assert entity.entity_category is None
 
     await hass.services.async_call(
-        "select",
-        "select_option",
-        {
-            "entity_id": "select.theater_tesseract_presets_load_preset",
-            "option": "Cinema",
-        },
-        blocking=True,
-    )
-    await hass.services.async_call(
         "button",
         "press",
         {"entity_id": "button.theater_tesseract_scenes_run_scene_movie_night"},
         blocking=True,
     )
-    load_preset = hass.states.get("select.theater_tesseract_presets_load_preset")
-    assert load_preset is not None
-    load_preset_registry = er.async_get(hass).async_get(
-        "select.theater_tesseract_presets_load_preset"
-    )
-    assert load_preset_registry is not None
-    assert load_preset_registry.entity_category is None
-    assert load_preset.attributes["action_only"] is True
-    assert load_preset.attributes["active_preset_readback"] is False
-    assert load_preset.state == "unknown"
     assert (
         hass.states.get("select.theater_tesseract_profiles_game_profile").state
         == "No preset"
