@@ -242,3 +242,22 @@ async def test_pjlink_and_edid_use_read_only_get_requests():
         ("GET", "http://cube.local:8090/api/pjlink", None, None),
         ("GET", "http://cube.local:8090/api/edid", None, None),
     ]
+
+
+
+@pytest.mark.asyncio
+async def test_aspect_shape_posts_only_documented_actions():
+    """Shape follow/lock/toggle use the documented /api/aspect query."""
+    session = FakeSession({"ok": True})
+    api = TesseractVPApi("cube.local", 8090, session)
+
+    for action in ("follow", "lock", "toggle"):
+        await api.set_aspect_shape(action)
+
+    assert session.calls == [
+        ("POST", "http://cube.local:8090/api/aspect", {"shape": action}, None)
+        for action in ("follow", "lock", "toggle")
+    ]
+
+    with pytest.raises(ValueError):
+        await api.set_aspect_shape("unexpected")
