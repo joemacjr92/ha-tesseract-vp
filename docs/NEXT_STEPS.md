@@ -27,9 +27,9 @@ Entity display names have functional prefixes across platforms:
 - **Profiles**, **Presets**, **Scenes**: related profile assignment, preset loading, and saved-scene actions.
 - **Projector**: PJLink connection diagnostics.
 - **Device Health**: health problem sensor.
-- The HDMI input switch is named Input HDMI Video Layer and remains a Configuration control, distinct from read-only Input signal diagnostics.
+- The HDMI input switch is named Input HDMI Video Layer and is an uncategorized operational control, distinct from read-only Input signal diagnostics.
 
-Home Assistant still separates entities by platform and entity category. Prefixes make names consistent and sortable within the Device page; they do not create custom folders. Input/output signal sensors remain Diagnostic. Playback sensors remain uncategorized. Controls remain Configuration. No dashboard changes.
+Home Assistant still separates entities by platform and entity category. Prefixes make names consistent and sortable within the Device page; they do not create custom folders. Input/output signal sensors remain Diagnostic. Playback sensors and routine operational actions remain uncategorized. Persistent settings remain Configuration. No dashboard changes.
 
 ## Important compatibility behavior
 
@@ -43,7 +43,7 @@ Home Assistant still separates entities by platform and entity category. Prefixe
 
 1. Fetch the latest remote feature-validation branch and inspect the latest GitHub Actions run.
 2. Review the naming changes in all platform files and translations. Look for inconsistent prefixes, duplicate friendly names, awkward labels, and names that are too long or unclear on the Device page.
-3. Check whether category assignments help or hinder the intended Input/Output and Tone Mapping groupings. Keep categories semantically correct; do not relabel useful diagnostics as ordinary controls just to force visual placement.
+3. Category refinement is complete: operational actions are uncategorized, persistent settings use Configuration, and technical telemetry uses Diagnostic. Preserve this semantic distinction when reviewing new entities.
 4. Verify that entity unique IDs are unchanged and existing registry entries will retain their entity_id. Add regression tests for representative names and unique IDs across sensor, binary sensor, number, select, button, and switch platforms.
 5. Update README, HANDOFF, NEXT_STEPS, tests, and any stale entity counts.
 6. Run the full validation workflow and inspect failures/logs until it passes.
@@ -57,3 +57,12 @@ Home Assistant still separates entities by platform and entity category. Prefixe
 - Adding new API endpoints or entities.
 - Any live Tesseract device-state changes.
 - HACS packaging/release work.
+
+
+## Category policy confirmed
+
+- **Uncategorized:** primary playback/session entities and routine operational actions (OSD/navigation, DTM preset recall, scene execution, HDMI video-layer switch, action-only Load Preset).
+- **Configuration:** persistent device settings and configuration selectors (picture/tone-mapping numbers, source-profile assignments, output configuration, aspect-ratio override).
+- **Diagnostic:** read-only signal, timing, processing, projector, EDID, and health telemetry.
+
+Do not put an entity in Configuration merely because it can write to the device. Classify it by whether it changes a persistent setting or performs a routine operation.
