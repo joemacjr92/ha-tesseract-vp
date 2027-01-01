@@ -1,8 +1,8 @@
 """Event-driven state coordinator for Tesseract VP."""
 from __future__ import annotations
 
-from datetime import datetime
 import logging
+from datetime import datetime
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -15,8 +15,8 @@ from .api import TesseractVPApi, TesseractVPError
 from .const import (
     DOMAIN,
     EVENT_POLL_INTERVAL,
-    HEALTH_REFRESH_INTERVAL,
     HDMI_REFRESH_INTERVAL,
+    HEALTH_REFRESH_INTERVAL,
     INFO_REFRESH_INTERVAL,
 )
 
