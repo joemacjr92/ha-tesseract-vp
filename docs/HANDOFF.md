@@ -591,7 +591,10 @@ Ported the missing established UC controls into the HA integration on `feature-v
 - No live Cube API writes or button presses were performed during implementation. All new controls are categorized as Configuration.
 
 
-## 18. Home Assistant entity usefulness and organization review — next chat
+## 18. Superseded: Home Assistant entity usefulness review — 2027-01-01
+
+
+> **Superseded:** The Keep/Disable inventory workflow described in this section is no longer the current task. The user clarified that the actual problem is poor organization on the Home Assistant Device page. Do not build dashboards, ask for Keep/Disable choices, disable entities, or remove anything. See Section 19 for the active direction.
 
 ### Goal
 
@@ -669,3 +672,64 @@ Do not assume that low-frequency diagnostics should be removed. Prefer recommend
 - Keep `out_gamut` and `low_latency` unavailable until enum meanings are explicitly documented. Never infer labels from numeric ranges.
 - No live Cube settings writes, HDMI switching, PJLink commands, CEC scans/controls, webhook registration/testing/removal, calibration/LUT actions, firmware changes, or other device-state changes without explicit approval.
 - No PR, merge, tag, release, publication, manual workflow dispatch, or `main` changes without explicit approval.
+
+
+## 19. Home Assistant Device page entity organization — 2027-01-01
+
+### User's clarified goal
+
+The user rejected the previous Keep/Disable curation approach. The problem is that the integration's Home Assistant Device page is difficult to navigate because related entities have inconsistent names and are scattered across platform/category sections.
+
+The task is to organize entities by **functional naming prefixes** and review entity categories where appropriate. The user explicitly does not want a Lovelace dashboard built or dashboard-design advice. Tesseract VP already has a detailed WebUI.
+
+### Naming scheme implemented on feature-validation
+
+- **Playback**: event-backed source, HDR format, output mode, aspect ratio, source resolution, frame rate, and playback-state binary sensors.
+- **Input**: input signal fields from /api/info and ALLM.
+- **Output**: output signal fields from /api/info and EDID status.
+- **Tone Mapping**: DTM state/telemetry, scene cuts, detected bars, black-floor estimate, global tone-mapping controls, and DTM preset recall buttons.
+- **Tone Mapping Adjustment**: all 18 picture adjustment sliders. This distinguishes picture adjustments from the global tone-mapping controls.
+- **Synchronization**: picture delay, audio match delay, and HDMI lookahead.
+- **Navigation**: OSD and Up/Down/Left/Right/Select/Back buttons.
+- **Profiles**, **Presets**, and **Scenes**: related profile assignment, preset loading, and saved-scene actions.
+- **Projector**: PJLink diagnostics.
+- **Device Health**: health problem sensor.
+- The HDMI input switch remains a Configuration control and is distinct from read-only Input signal diagnostics.
+
+### Home Assistant presentation behavior
+
+Home Assistant Device pages still separate entities by platform and entity category. Functional prefixes make names consistent and sortable within those sections; they do not create custom folders or merge entities across platform/category boundaries. Keep categories semantically accurate:
+- Input/output signal sensors remain Diagnostic.
+- Playback/session sensors remain uncategorized.
+- Controls remain Configuration.
+- Technical DTM, timing, PJLink, EDID, and health telemetry remain Diagnostic.
+
+Do not change categories merely to force a visual grouping if that would misrepresent the entity's purpose. Do not create dashboards.
+
+### Compatibility and scope
+
+- All existing entity unique IDs are preserved.
+- Existing HA entity-registry entity_ids remain stable when names change; HA retains the registered entity_id for a matching unique_id.
+- Fresh installations may generate entity_ids from the new display names.
+- No entities are disabled, removed, or hidden.
+- No API polling, coordinator behavior, service behavior, or device settings are changed.
+- No live Cube actions were performed.
+- No changes to main, no PR/merge/tag/release/publication, and no HACS work.
+
+### Validation still required
+
+The functional name changes and corresponding Home Assistant test updates have been committed to feature-validation. Before considering the task complete:
+1. Fetch the latest branch head and inspect the newest GitHub Actions run.
+2. Verify no duplicate or awkward friendly names across sensor, binary_sensor, number, select, button, and switch platforms.
+3. Verify unique IDs remain the same and test assertions cover representative functional prefixes.
+4. Fix all lint, Hassfest, JSON, and pytest failures.
+5. Ensure README and NEXT_STEPS accurately describe the Device page naming scheme and corrected entity counts.
+
+### Out of scope
+
+- Lovelace dashboard creation or modification.
+- Entity Keep/Disable decisions.
+- Entity removal or enablement-default changes.
+- New API endpoints/entities.
+- Device-state writes, HDMI switching, PJLink commands, CEC scans/controls, webhook registration/testing/removal, calibration/LUT actions, or firmware changes without explicit approval.
+- PRs, merges, tags, releases, publication, or main-branch changes without explicit approval.
