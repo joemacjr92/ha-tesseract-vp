@@ -81,12 +81,18 @@ class TesseractVPOptionsFlow(config_entries.OptionsFlow):
                 webhook_id = config_entry.options.get("webhook_id")
                 if host and not webhook_id:
                     webhook_id = secrets.token_urlsafe(24)
+                webhook_url = (
+                    f"http://{host}:{port}/api/webhook/{webhook_id}"
+                    if host
+                    else config_entry.options.get("webhook_url")
+                )
                 return self.async_create_entry(
                     title="",
                     data={
                         "webhook_host": host,
                         "webhook_port": port,
                         "webhook_id": webhook_id,
+                        "webhook_url": webhook_url,
                     },
                 )
 
