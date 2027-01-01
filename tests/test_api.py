@@ -99,6 +99,30 @@ async def test_presets_and_profiles_use_read_only_get_requests():
 
 
 @pytest.mark.asyncio
+async def test_set_profile_posts_documented_form_fields():
+    session = FakeSession({"ok": True})
+    api = TesseractVPApi("cube.local", 8090, session)
+
+    await api.set_profile("film", "Cinema")
+    await api.set_profile("sdr", "")
+
+    assert session.calls == [
+        (
+            "POST",
+            "http://cube.local:8090/api/profiles",
+            None,
+            {"kind": "film", "preset": "Cinema"},
+        ),
+        (
+            "POST",
+            "http://cube.local:8090/api/profiles",
+            None,
+            {"kind": "sdr", "preset": ""},
+        ),
+    ]
+
+
+@pytest.mark.asyncio
 async def test_set_params_posts_form_encoded_parameter_values():
     session = FakeSession({"ok": True})
     api = TesseractVPApi("cube.local", 8090, session)

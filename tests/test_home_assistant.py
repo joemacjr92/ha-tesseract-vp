@@ -363,6 +363,27 @@ async def test_source_profile_select_updates_and_clears_mapping(hass, monkeypatc
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
+    TesseractVPApi.get_profiles.side_effect = [
+        {
+            "kind": "film",
+            "map": {"game": "", "hdmi": "", "film": "Cinema", "video": "", "sdr": ""},
+        },
+        {
+            "kind": "film",
+            "map": {
+                "game": "Bright",
+                "hdmi": "",
+                "film": "Cinema",
+                "video": "",
+                "sdr": "",
+            },
+        },
+        {
+            "kind": "film",
+            "map": {"game": "", "hdmi": "", "film": "Cinema", "video": "", "sdr": ""},
+        },
+    ]
+
     await hass.services.async_call(
         "select",
         "select_option",
@@ -373,7 +394,24 @@ async def test_source_profile_select_updates_and_clears_mapping(hass, monkeypatc
         blocking=True,
     )
 
+    assert hass.states.get("select.theater_tesseract_game_profile").state == "Bright"
     TesseractVPApi.set_profile.assert_awaited_once_with("game", "Bright")
+
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {
+            "entity_id": "select.theater_tesseract_game_profile",
+            "option": "No preset",
+        },
+        blocking=True,
+    )
+
+    assert (
+        hass.states.get("select.theater_tesseract_game_profile").state == "No preset"
+    )
+    assert TesseractVPApi.set_profile.await_count == 2
+    assert TesseractVPApi.set_profile.await_args_list[1].args == ("game", "")
 
 
 async def test_device_problem_sensor_health_lifecycle(hass, monkeypatch):

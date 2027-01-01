@@ -18,8 +18,8 @@ from .const import (
     EVENT_POLL_INTERVAL,
     HDMI_REFRESH_INTERVAL,
     HEALTH_REFRESH_INTERVAL,
-    PRESET_DATA_REFRESH_INTERVAL,
     INFO_REFRESH_INTERVAL,
+    PRESET_DATA_REFRESH_INTERVAL,
     MATCH_REFRESH_INTERVAL,
     STATUS_REFRESH_INTERVAL,
 )
@@ -72,7 +72,6 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         profiles = await self.api.get_profiles()
         data = dict(self.data or {})
         data["profiles"] = profiles
-        self._last_preset_data = None
         self.async_set_updated_data(data)
         return profiles
 
@@ -213,10 +212,17 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_preset_data = now
                 try:
                     data["presets"] = await self.api.get_presets()
+                except TesseractVPError as err:
+                    _LOGGER.warning(
+                        "Unable to refresh Tesseract VP saved presets for %s: %s",
+                        self.entry_id,
+                        err,
+                    )
+                try:
                     data["profiles"] = await self.api.get_profiles()
                 except TesseractVPError as err:
                     _LOGGER.warning(
-                        "Unable to refresh Tesseract VP preset/profile data for %s: %s",
+                        "Unable to refresh Tesseract VP source profiles for %s: %s",
                         self.entry_id,
                         err,
                     )
