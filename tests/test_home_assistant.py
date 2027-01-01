@@ -248,7 +248,9 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     ] == "Theater Tesseract Tone Mapping Peak"
     assert hass.states.get(
         "number.theater_tesseract_tone_mapping_adjustment_brightness"
-    ).attributes["friendly_name"] == "Theater Tesseract Tone Mapping Adjustment Brightness"
+    ).attributes["friendly_name"] == (
+        "Theater Tesseract Tone Mapping Adjustment Brightness"
+    )
     assert hass.states.get("button.theater_tesseract_navigation_up").attributes[
         "friendly_name"
     ] == "Theater Tesseract Navigation Up"
