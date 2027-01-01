@@ -61,8 +61,20 @@ async def async_setup_entry(
                 for control in OUTPUT_CONTROLS
             ),
             TesseractAspectRatioSelect(coordinator, entry.entry_id),
-            TesseractMixedFilmSelect(coordinator, entry.entry_id, "mixed", "Playback Mixed Film Handling", ((0, "Follow"), (1, "Settle Down"), (2, "Lock"))),
-            TesseractMixedFilmSelect(coordinator, entry.entry_id, "mixed_keep", "Playback Mixed Film Keep Preference", ((0, "Widest"), (1, "Tallest"), (2, "Longest Shown"))),
+            TesseractMixedFilmSelect(
+                coordinator,
+                entry.entry_id,
+                "mixed",
+                "Playback Mixed Film Handling",
+                ((0, "Follow"), (1, "Settle Down"), (2, "Lock")),
+            ),
+            TesseractMixedFilmSelect(
+                coordinator,
+                entry.entry_id,
+                "mixed_keep",
+                "Playback Mixed Film Keep Preference",
+                ((0, "Widest"), (1, "Tallest"), (2, "Longest Shown")),
+            ),
         ]
     )
 
