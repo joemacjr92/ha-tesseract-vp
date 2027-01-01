@@ -322,6 +322,23 @@ async def test_output_configuration_selects_write_and_read_back(
         call({"out_rate": 0}),
         call({"hdmi_range": 2}),
     ]
+    assert hass.states.get(
+        "select.theater_tesseract_output_frame_rate"
+    ).attributes["options"] == ["Application default", "Match film"]
+
+    from homeassistant.exceptions import HomeAssistantError
+
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "select",
+            "select_option",
+            {
+                "entity_id": "select.theater_tesseract_output_frame_rate",
+                "option": "120",
+            },
+            blocking=True,
+        )
+    assert TesseractVPApi.set_params.await_count == 3
 
 
 async def test_output_select_does_not_optimistically_change_on_write_error(
