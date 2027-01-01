@@ -596,8 +596,15 @@ class TesseractBarsSensor(TesseractVPEntity, SensorEntity):
     def extra_state_attributes(self):
         status = self.coordinator.data.get("status", {})
         key = "bar_v" if self._orientation == "vertical" else "bar_h"
+        kept = status.get("kept")
+        kept = kept if isinstance(kept, dict) else {}
         return {
             "current_detection": status.get(key),
             "detection_source": status.get("bars_via"),
             "aspect_ratio": status.get("aspect"),
+            "retained_shape_reason": kept.get("why"),
+            "retained_cut_fraction": kept.get("cut"),
+            "retained_cut_most_fraction": kept.get("cut_most"),
+            "retained_seen_vertical": kept.get("seen_v"),
+            "retained_seen_horizontal": kept.get("seen_h"),
         }
