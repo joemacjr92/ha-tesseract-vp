@@ -1,4 +1,5 @@
 """Tests for Tesseract event response validation and cursor recovery."""
+import sys
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
@@ -8,6 +9,7 @@ _EVENTS_PATH = Path(__file__).parents[1] / "custom_components/tesseract_vp/event
 _SPEC = spec_from_file_location("tesseract_events", _EVENTS_PATH)
 assert _SPEC is not None and _SPEC.loader is not None
 _EVENTS = module_from_spec(_SPEC)
+sys.modules[_SPEC.name] = _EVENTS
 _SPEC.loader.exec_module(_EVENTS)
 parse_event_batch = _EVENTS.parse_event_batch
 
