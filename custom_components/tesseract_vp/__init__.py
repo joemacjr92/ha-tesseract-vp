@@ -44,7 +44,9 @@ async def async_setup_entry(
     return True
 
 
-async def _async_update_listener(hass: HomeAssistant, entry: TesseractVPConfigEntry) -> None:
+async def _async_update_listener(
+    hass: HomeAssistant, entry: TesseractVPConfigEntry
+) -> None:
     """Reload after optional webhook endpoint settings change."""
     await hass.config_entries.async_reload(entry.entry_id)
 
