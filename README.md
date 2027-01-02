@@ -4,8 +4,8 @@ A native Home Assistant integration for monitoring and controlling a local **Tes
 
 The integration connects to the Tesseract VP HTTP API and exposes playback state, input/output signal information, tone-mapping telemetry, picture controls, saved profiles and scenes, synchronization diagnostics, and selected device controls as native Home Assistant entities and services.
 
-> **Marketplace submission target:** 0.1.3 (in development).  
-> The currently published release remains 0.1.2. Version 0.1.3 is being prepared as the first release intended for Home Assistant Marketplace submission. Marketplace availability is subject to catalog review and approval. The integration exposes selected documented Tesseract VP API capabilities; it is not a replacement for the Tesseract VP interface or a complete mirror of every processor feature.
+> **Current release:** 0.1.3 (published prerelease for hardware validation).  
+> The latest stable release remains 0.1.2. Version 0.1.3 is available as a GitHub prerelease while hardware validation is completed. The Home Assistant Marketplace catalog listing is pending review and approval. The integration exposes selected documented Tesseract VP API capabilities; it is not a replacement for the Tesseract VP interface or a complete mirror of every processor feature.
 
 ## Features
 
@@ -56,9 +56,24 @@ No additional Python packages are required at runtime. The integration uses Home
 
 ## Installation
 
-The Home Assistant Marketplace listing is planned for release **0.1.3** and will become available only after the catalog submission is accepted. Until then, install the integration manually using the steps below.
+### Home Assistant Marketplace (recommended)
 
-### Manual installation
+Once the repository is accepted into the Marketplace catalog, install it directly from Home Assistant:
+
+1. Open **Settings → Marketplace**.
+2. Search for **Tesseract VP** and open its repository page.
+3. Select **Install** and confirm the version in the dialog.
+4. Follow the setup prompt. If it does not open automatically, go to **Settings → Devices & services → Add integration**, search for **Tesseract VP**, and enter the device IP address or hostname and API port (default **8090**).
+
+The Marketplace is built into Home Assistant **2026.11 and newer**. The catalog listing is pending review and approval, so it will not appear in Marketplace search until accepted.
+
+**Testing prerelease 0.1.3:** The current 0.1.3 release is a prerelease for hardware validation. The Marketplace offers stable releases by default. After installing the repository, enable its **Pre-release** setting on the Marketplace device page (**Settings → Devices & services → Marketplace**) to receive prerelease versions. The latest stable release is currently 0.1.2.
+
+For Home Assistant **2026.10 and older**, use HACS to install the repository after it is accepted into the HACS default catalog. Enable the repository's prerelease option if you want to test version 0.1.3.
+
+### Manual installation (fallback)
+
+Use this method if the repository is not yet available in the Marketplace catalog, or if you prefer to manage the files yourself.
 
 1. Download the repository ZIP from GitHub, or download the source for the release you want to install.
 2. In the archive, locate the `custom_components/tesseract_vp` directory.
