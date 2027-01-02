@@ -11,6 +11,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.tesseract_vp.api import TesseractVPConnectionError
 from custom_components.tesseract_vp.const import DOMAIN
+from custom_components.tesseract_vp.number import _numeric
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
@@ -1827,3 +1828,9 @@ async def test_selectors_expose_unsupported_scalar_values_safely(hass, monkeypat
     state = hass.states.get(selector_ids["mixed_keep"])
     assert state.state == "unknown"
     assert "unsupported_value" not in state.attributes
+
+
+@pytest.mark.parametrize("value", [10**1000, -(10**1000)])
+def test_numeric_rejects_integers_outside_float_range(value):
+    """Unrepresentably large API integers are treated as invalid values."""
+    assert _numeric(value) is None
