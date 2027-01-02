@@ -21,7 +21,9 @@ def _unsupported_scalar(value: Any, supported: bool) -> dict[str, Any]:
         return {}
     if isinstance(value, str):
         return {"unsupported_value": value}
-    if isinstance(value, (int, float)) and math.isfinite(value):
+    if isinstance(value, int):
+        return {"unsupported_value": value}
+    if isinstance(value, float) and math.isfinite(value):
         return {"unsupported_value": value}
     return {}
 
