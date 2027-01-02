@@ -3,7 +3,7 @@
 **Working branch:** `feature-validation`  
 **Baseline:** `main` at `2224aed24db89370a72c51821a4b36af263ad8e0` (v0.1.1)  
 **Current working head:** see the live `feature-validation` branch; this document avoids pinning a moving commit.  
-**Last updated:** 2027-01-01 — webhook polling hardening documented
+**Last updated:** 2027-01-01 — scene inventory validation hardening documented
 
 ## Purpose
 
@@ -18,7 +18,7 @@ Preserve checks that protect against transport failures, invalid JSON, explicit 
 | Picture Delay refresh lifecycle | **Addressed on feature-validation** | Retain tests; verify behavior on a live device before considering promotion. |
 | Event handling | **Addressed on feature-validation** | Retain recovery and dispatch-suppression tests; validate on a live device. |
 | Webhook fallback | **Addressed on feature-validation** | Retain fixed-cadence and webhook-refresh tests; validate delivery and request load on a live device. |
-| Scene inventory | Open | Inspect inventory parsing and entity/service behavior when one scene entry is malformed. |
+| Scene inventory | **Addressed on feature-validation** | Retain mixed-inventory and reconciliation tests; validate against a live device. |
 | Setup validation | Open | Determine which checks are essential for identifying and operating a device; test partial API availability. |
 | Numeric controls | Open | Compare hard-coded fallback ranges/steps and API-reported limits with upstream definitions and real device values. |
 | API response shape | Open | Determine whether every endpoint really guarantees an object response; keep endpoint-specific validation where required. |
@@ -80,13 +80,33 @@ Webhooks remain useful as a low-latency trigger:
 
 **Remaining validation:** CI can verify the scheduling policy and mocked service behavior, but only live-device testing can establish actual webhook delivery behavior and whether a two-second event request cadence is a reasonable load for the Cube/API.
 
-### 3. Scene inventory validation
+### 3. Scene inventory validation — per-entry tolerance implemented on feature-validation
 
-**Relevant code:** locate the scene inventory parser/entity setup and its tests before editing.
+**Relevant code:** `custom_components/tesseract_vp/button.py` (`_saved_scene_names`, initial entity creation, and reconciliation); `coordinator.py`; `api.py`; `services.py`; `sensor.py`.
 
-Prior audit identified all-or-nothing validation: one malformed scene entry may cause the complete inventory to be rejected. Verify the current implementation and upstream scene schema. Prefer per-entry validation if the surrounding response and valid entries remain usable. Preserve names exactly and avoid creating runnable controls for entries that cannot be safely identified.
+The previous parser treated the scene list as all-or-nothing. A single non-dictionary entry or entry with a missing, non-string, empty, or whitespace-only name returned `None`, rejecting every otherwise usable saved scene in that response.
 
-**Required tests:** mixed valid/invalid entries; empty inventory; missing/invalid names; duplicate names; malformed top-level response; valid scene execution remains unchanged.
+The parser now validates the top-level inventory envelope strictly but skips malformed individual entries:
+
+- The payload must still be a dictionary.
+- `saved` must still be an actual boolean.
+- `scenes` must still be a list.
+- `saved: false` still means there are no saved-scene buttons.
+- A malformed top-level envelope still returns `None`; reconciliation retains existing buttons rather than interpreting an uncertain response as deletion.
+- Within a valid list, non-dictionary entries and entries without a usable nonblank string name are skipped. Valid siblings remain available.
+- Valid names are still stripped and deduplicated by exact normalized string, preserving the first occurrence. Case remains significant.
+
+A valid empty list (including a list containing only malformed entries) is a valid inventory snapshot and removes obsolete scene buttons. This is intentionally distinct from an invalid top-level response. On initial setup, an inventory containing no usable entries creates no scene buttons; a later valid coordinator snapshot can create them through normal reconciliation.
+
+No changes were made to scene execution or service behavior. Scene buttons still call `api.run_scene(name)`; the `run_scene` service still accepts a device ID and name and calls the same API method. Neither execution path is restricted to the currently discovered inventory. The coordinator continues to retain its previous scene snapshot when the API request itself fails. The scene status sensor's separate diagnostic count already ignores malformed entries.
+
+**Why this is safe:** the inventory is used to discover names for entities, not to identify scenes by a structured ID. Entries without a valid name cannot safely become runnable controls, but they do not make valid sibling names unsafe. Keeping top-level validation preserves the protection against treating a malformed response as an authoritative empty inventory and deleting entities.
+
+**Upstream contract limitation:** the public Tesseract VP documentation confirms one-tap scenes and points to `API.md` in the release ZIP for API details, but the publicly inspectable material does not establish a formal per-entry schema or duplicate-name guarantees. The implementation therefore retains its existing minimal name requirements and deduplication behavior rather than inventing additional schema constraints.
+
+**Regression coverage:** mixed valid and malformed entries; missing, non-string, empty, and whitespace-only names; non-dictionary entries; duplicate normalized names; valid empty inventory removing buttons; malformed top-level inventory preserving existing buttons; recovery from an initially unusable list when a later valid snapshot arrives; existing saved/unsaved behavior; scene-button execution and explicit `run_scene` service execution remain covered.
+
+**Trade-off:** malformed individual entries are now silently ignored rather than causing all scene buttons to be withheld. The integration may not expose a scene whose name is malformed, but it continues exposing all valid named scenes in the same response.
 
 ### 4. Setup validation
 
