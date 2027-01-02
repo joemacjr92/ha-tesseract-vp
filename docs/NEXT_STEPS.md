@@ -81,42 +81,26 @@ Potential scope to validate against the API and current coordinator:
 - Update README, HANDOFF, NEXT_STEPS, translations, and tests with any approved entities.
 
 
-## Next review: Saved Scenes findings and decisions
+## Scenes and Automation Rules follow-up
 
-The saved-scenes investigation is complete; no code or device changes were made.
-Review Section 23 of `docs/HANDOFF.md` before proceeding.
+Dynamic saved-scene button synchronization has been approved and implemented;
+see the implementation notes below and Section 25 of `docs/HANDOFF.md`.
+Validate the latest GitHub Actions run before asking the user to install.
 
-Key findings:
-- One uncategorized action button is created for each saved scene when the
-  button platform is first set up. Built-in scenes (`saved: false`) are excluded.
-- Scene inventory is polled every 60 seconds, but the button entity list is not
-  dynamically reconciled. Reload the integration after scene edits.
-- The existing `tesseract_vp.run_scene` service and per-scene buttons should
-  remain the supported execution surfaces.
-- `GET /api/scenes` also returns current-running and last-run information,
-  which the integration does not currently expose.
-- The API's scene editing endpoint replaces the entire scene list and should
-  not be exposed casually in HA.
+Remaining Scenes work:
+1. Decide separately whether to add one compact read-only Scene Status
+   diagnostic entity exposing the API's running/last-run information.
+2. Keep scene editing exclusively in Tesseract's WebUI. Do not expose the
+   whole-list `POST /api/scenes` editor or a second scene execution mechanism.
 
-In the next chat:
-1. Fetch latest remote `feature-validation`, inspect the latest GitHub Actions
-   run, and read current source/docs before changing anything.
-2. Present the Scene review choices from HANDOFF Section 23:
-   - Keep the current reload-required scene-button behavior, or approve work
-     to dynamically reconcile additions/renames/deletions.
-   - Decide whether a compact read-only Scene Status diagnostic entity is
-     worth adding, or whether the existing API status should remain unused.
-   - Keep scene editing out of scope.
-3. Do not implement until the user explicitly approves the selected changes.
-4. After the Scenes decision, review Automation Rules as a separate API group.
-   Inspect the exact `/api/rules` response, event behavior, and possible HA
-   value. Keep rule editing/testing/pause operations out of scope unless
-   explicitly approved.
-5. If implementation is approved, work only on `feature-validation`, add
-   tests, update README/HANDOFF/NEXT_STEPS, and verify GitHub Actions. Do not
-   change `main`, create PRs, merge, tag, release, publish, or manually
-   dispatch workflows without explicit approval.
+After Scenes are complete, review `GET /api/rules` read-only as a separate
+opportunity. Do not expose rule editing, testing, or pause operations without
+explicit approval.
 
+The user intends to prepare release 0.1.0 after the Scenes work. The release
+asset must be a ZIP containing only the `tesseract_vp/` integration folder and
+its files, suitable for extraction into `config/custom_components/`. Do not
+publish/tag/create the release until the user explicitly approves that step.
 
 ## Complete-preset selector cleanup implemented
 
