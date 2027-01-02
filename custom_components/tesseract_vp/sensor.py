@@ -143,6 +143,7 @@ async def async_setup_entry(
             ),
             TesseractDTMReasonSensor(coordinator, entry.entry_id),
             TesseractSceneCutsSensor(coordinator, entry.entry_id),
+            TesseractSceneStatusSensor(coordinator, entry.entry_id),
             TesseractBarsSensor(coordinator, entry.entry_id, "vertical"),
             TesseractBarsSensor(coordinator, entry.entry_id, "horizontal"),
             TesseractBlackFloorSensor(coordinator, entry.entry_id),
@@ -277,6 +278,52 @@ def _edid_length(data: dict[str, Any]) -> int | None:
         return length
     return None
 
+
+class TesseractSceneStatusSensor(TesseractVPEntity, SensorEntity):
+    """Read-only status for running scenes and the most recent scene run."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_name = "Scenes Status"
+    _attr_icon = "mdi:movie-check"
+
+    def __init__(self, coordinator, entry_id):
+        super().__init__(coordinator, entry_id, "scenes_status")
+
+    def _scenes(self) -> dict[str, Any]:
+        """Return the latest scenes snapshot."""
+        return _dict(self.coordinator.data, "scenes")
+
+    @property
+    def native_value(self):
+        running = self._scenes().get("running")
+        return "Running" if isinstance(running, str) and running.strip() else "Idle"
+
+    @property
+    def extra_state_attributes(self):
+        scenes = self._scenes()
+        running = scenes.get("running")
+        last = _dict(scenes, "last")
+        inventory = scenes.get("scenes")
+        saved = scenes.get("saved") is True
+        saved_count = (
+            sum(
+                1
+                for item in inventory
+                if isinstance(item, dict)
+                and isinstance(item.get("name"), str)
+                and bool(item["name"].strip())
+            )
+            if saved and isinstance(inventory, list)
+            else 0
+        )
+        return {
+            "running_scene": running.strip() if isinstance(running, str) and running.strip() else None,
+            "last_run_name": last.get("name") if isinstance(last.get("name"), str) else None,
+            "last_run_success": _api_bool(last.get("ok")),
+            "last_run_message": last.get("msg") if isinstance(last.get("msg"), str) else None,
+            "last_run_ago_seconds": _number(last.get("ago")),
+            "saved_scene_count": saved_count,
+        }
 
 class TesseractPJLinkSensor(TesseractVPEntity, SensorEntity):
     """Read-only projector connection and full-black diagnostics."""
