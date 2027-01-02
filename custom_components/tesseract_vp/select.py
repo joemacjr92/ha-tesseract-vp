@@ -15,6 +15,16 @@ from .api import TesseractVPError
 from .entity import TesseractVPEntity
 
 
+def _matches_api_value(value: Any, expected: int | float) -> bool:
+    """Compare an API scalar with a supported numeric choice safely."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return value == expected
+    except OverflowError:
+        return False
+
+
 def _matches_aspect_ratio(value: Any, expected: float) -> bool:
     """Return whether a numeric API value matches a supported aspect ratio."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -207,7 +217,7 @@ class TesseractOutputSelect(TesseractVPEntity, SelectEntity):
         if isinstance(value, bool):
             return None
         for api_value, label in self._choices:
-            if value == api_value:
+            if _matches_api_value(value, api_value):
                 return label
         return None
 
@@ -218,7 +228,7 @@ class TesseractOutputSelect(TesseractVPEntity, SelectEntity):
         params = status.get("params", {})
         value = params.get(self._parameter) if isinstance(params, dict) else None
         supported = any(
-            not isinstance(value, bool) and value == api_value
+            _matches_api_value(value, api_value)
             for api_value, _ in self._choices
         )
         return _unsupported_scalar(value, supported)
