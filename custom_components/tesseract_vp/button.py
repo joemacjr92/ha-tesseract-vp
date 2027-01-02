@@ -125,6 +125,7 @@ async def async_setup_entry(
 
 class TesseractDtmPresetButton(TesseractVPEntity, ButtonEntity):
     """Recall a DTM-only preset without implying active-slot readback."""
+    _availability_endpoints = ("dtm_presets",)
 
     _attr_icon = "mdi:play-box"
 
@@ -180,6 +181,7 @@ class TesseractDtmPresetButton(TesseractVPEntity, ButtonEntity):
 
 class TesseractSceneButton(TesseractVPEntity, ButtonEntity):
     """Run one saved Tesseract scene."""
+    _availability_endpoints = ("scenes",)
 
     _attr_icon = "mdi:movie-play"
 
