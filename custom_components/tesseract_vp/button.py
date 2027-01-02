@@ -10,6 +10,7 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import TesseractVPError
@@ -108,6 +109,9 @@ async def async_setup_entry(
                 if name in desired_names:
                     continue
                 entity = scene_entities.pop(name)
+                registry = er.async_get(hass)
+                if registry.async_get(entity.entity_id) is not None:
+                    registry.async_remove(entity.entity_id)
                 await entity.async_remove(force_remove=True)
 
     def _schedule_scene_reconciliation() -> None:
