@@ -3,7 +3,8 @@
 **Repository:** https://github.com/joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
 **Handoff date:** 2027-01-01  
-**Verified branch head:** `45c82f0b11e4f957487f16d2fb87a7391e3f5e69`  
+**Code revision validated by CI:** `45c82f0b11e4f957487f16d2fb87a7391e3f5e69`  
+**Current branch head (handoff documentation commit):** `f241b196132fc4940f6260237adc2c5e86224ea1`  
 **Latest CI:** [Run 53248595578 — all jobs passed](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53248595578)
 
 ## 1. Current state
