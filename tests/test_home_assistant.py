@@ -543,8 +543,9 @@ async def test_output_select_does_not_optimistically_change_on_write_error(
 
 async def test_hdr_target_nits_availability_tracks_output_mode(hass, monkeypatch):
     """HDR target is editable only for output modes that use its target peak."""
-    from custom_components.tesseract_vp.api import TesseractVPApi
     from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.tesseract_vp.api import TesseractVPApi
 
     await _patch_api(monkeypatch)
     entry = _entry()
