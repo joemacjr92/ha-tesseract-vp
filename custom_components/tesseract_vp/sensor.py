@@ -170,6 +170,7 @@ class TesseractVPSensor(TesseractVPEntity, SensorEntity):
 
 class TesseractSignalSensor(TesseractVPEntity, SensorEntity):
     """A sensor backed by the independently refreshed /api/info snapshot."""
+    _availability_endpoints = ("info",)
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(
@@ -281,6 +282,7 @@ def _edid_length(data: dict[str, Any]) -> int | None:
 
 class TesseractSceneStatusSensor(TesseractVPEntity, SensorEntity):
     """Read-only status for running scenes and the most recent scene run."""
+    _availability_endpoints = ("scenes",)
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_name = "Scenes Status"
@@ -344,6 +346,7 @@ class TesseractSceneStatusSensor(TesseractVPEntity, SensorEntity):
 
 class TesseractPJLinkSensor(TesseractVPEntity, SensorEntity):
     """Read-only projector connection and full-black diagnostics."""
+    _availability_endpoints = ("pjlink",)
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_translation_key = "pjlink_status"
@@ -389,6 +392,7 @@ class TesseractPJLinkSensor(TesseractVPEntity, SensorEntity):
 
 class TesseractEDIDSensor(TesseractVPEntity, SensorEntity):
     """Compact EDID builder, receiver identity, and CEC delay diagnostics."""
+    _availability_endpoints = ("edid",)
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_translation_key = "edid_status"
@@ -436,6 +440,7 @@ class TesseractEDIDSensor(TesseractVPEntity, SensorEntity):
 
 class TesseractPictureDelaySensor(TesseractVPEntity, SensorEntity):
     """Current HDMI picture-path delay, as reported by /api/hdmi."""
+    _availability_endpoints = ("hdmi", "status")
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     _attr_name = "Synchronization Picture Delay"
@@ -490,6 +495,7 @@ class TesseractPictureDelaySensor(TesseractVPEntity, SensorEntity):
 
 class TesseractAudioMatchSensor(TesseractVPEntity, SensorEntity):
     """Current Tesseract source audio-match delay from /api/match."""
+    _availability_endpoints = ("match",)
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     _attr_name = "Synchronization Audio Match Delay"
@@ -522,6 +528,7 @@ class TesseractAudioMatchSensor(TesseractVPEntity, SensorEntity):
 
 class TesseractToneMappingPeakSensor(TesseractVPEntity, SensorEntity):
     """Current tone-mapping curve peak from /api/status."""
+    _availability_endpoints = ("status",)
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     _attr_name = "Tone Mapping Peak"
@@ -558,6 +565,7 @@ class TesseractToneMappingPeakSensor(TesseractVPEntity, SensorEntity):
 
 class TesseractDTMMetricSensor(TesseractVPEntity, SensorEntity):
     """Expose one numeric DTM measurement as a first-class diagnostic sensor."""
+    _availability_endpoints = ("status",)
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:chart-line"
@@ -580,6 +588,7 @@ class TesseractDTMMetricSensor(TesseractVPEntity, SensorEntity):
 
 class TesseractDTMReasonSensor(TesseractVPEntity, SensorEntity):
     """Explain why DTM is or is not currently active."""
+    _availability_endpoints = ("status",)
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_name = "Tone Mapping DTM Reason"
@@ -597,6 +606,7 @@ class TesseractDTMReasonSensor(TesseractVPEntity, SensorEntity):
 
 class TesseractBlackFloorSensor(TesseractVPEntity, SensorEntity):
     """Automatic black-floor estimate reported by /api/status."""
+    _availability_endpoints = ("status",)
 
     _attr_name = "Tone Mapping Black Floor Estimate"
     _attr_icon = "mdi:brightness-4"
@@ -623,6 +633,7 @@ class TesseractBlackFloorSensor(TesseractVPEntity, SensorEntity):
 
 class TesseractSceneCutsSensor(TesseractVPEntity, SensorEntity):
     """Scene-cut count reported by the processing status endpoint."""
+    _availability_endpoints = ("status",)
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     _attr_name = "Tone Mapping Scene Cuts"
@@ -638,6 +649,7 @@ class TesseractSceneCutsSensor(TesseractVPEntity, SensorEntity):
 
 class TesseractBarsSensor(TesseractVPEntity, SensorEntity):
     """Detected letterbox or pillarbox bar proportion."""
+    _availability_endpoints = ("status",)
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     _attr_native_unit_of_measurement = "%"

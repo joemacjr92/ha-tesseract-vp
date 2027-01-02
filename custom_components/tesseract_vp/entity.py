@@ -25,3 +25,16 @@ class TesseractVPEntity(CoordinatorEntity[TesseractVPCoordinator]):
             model="Fire TV Cube video processor",
             configuration_url=coordinator.api.base_url,
         )
+
+    # Subclasses declare only the API snapshots their state depends on.
+    _availability_endpoints: tuple[str, ...] = ()
+
+    @property
+    def available(self) -> bool:
+        """Keep entities available only while their own data source is healthy."""
+        if not super().available:
+            return False
+        return all(
+            self.coordinator.is_endpoint_available(endpoint)
+            for endpoint in self._availability_endpoints
+        )
