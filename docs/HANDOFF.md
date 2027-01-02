@@ -2,9 +2,8 @@
 
 **Repository:** joemacjr92/ha-tesseract-vp  
 **Working branch:** `feature-validation`  
-**Current phase:** In addition to the existing playback, signal, processing, configuration, scene, profile, and webhook features, the integration now has read-only PJLink and EDID Diagnostic sensors. The PJLink sensor reports connection readiness, last command/reply latency, API error, and full-black state. The EDID sensor reports applied state, selected mode, builder/receiver identities, generated EDID length, and CEC delay metadata without exposing raw EDID bytes. HACS compliance remains explicitly deferred. No live Cube commands, settings writes, CEC scans/controls, webhook actions, or calibration/LUT operations were performed for this batch.  
-**Working rule:** `feature-validation` only; `main` remains untouched. Inspect the latest remote branch head and CI before every new change.  
-**Latest completed baseline before this expansion:** [Run #116 — 53190845980](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53190845980).
+**Current phase:** Feature validation is complete through the saved-scene lifecycle and Scenes Status work. The user reports GitHub Actions run [#346](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53224335477) passed. The integration manifest is version `0.1.0`, but no release ZIP, tag, GitHub Release, or promotion to `main` has been created. The next phase is a user-led release-scope review: select exactly which features/commits should enter `main`, then prepare the public-facing README and manual-install/release documentation against that approved baseline. HACS remains deferred.  
+**Working rule:** `feature-validation` only until the user explicitly approves a promotion plan. GitHub is authoritative; inspect the latest remote branch and CI before further changes. No PR, merge, tag, release, publish, or manual release-workflow dispatch without explicit approval.
 
 ### New-chat continuity rule
 
@@ -975,3 +974,67 @@ The user approved a compact Scene Status entity, with all scene controls grouped
 - Existing saved-scene run buttons retain their **Scenes** prefix and behavior. Dynamic addition/rename/deletion and entity-registry cleanup remain intact.
 - Scene editing remains in Tesseract's WebUI. No scene-definition write API, duplicate run mechanism, or device-side action was added by sensor setup.
 - Tests cover sensor state/attributes/category and event-triggered snapshot refresh. Validate full GitHub Actions before installation.
+
+
+## 27. Pre-release handoff and build preparation — 2027-01-01
+
+### Current validated implementation state
+
+- Repository: `joemacjr92/ha-tesseract-vp`.
+- Development/validation branch: `feature-validation`; `main` remains release-ready and is not to be changed without the user's explicit approval.
+- Current code tip recorded at handoff: `83a12fe0c77151ccda05d125ebefa9db89871710`.
+- User-confirmed green validation: [GitHub Actions run #346](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53224335477).
+- Integration manifest version: `0.1.0`; this is not evidence that a tag or release exists.
+- HACS remains on hold.
+- The user is installing/testing the latest branch locally. Do not assume the HA install has been verified until the user reports it.
+
+### Current platform inventory (from code)
+
+Per configured device:
+- 41 sensors.
+- 7 binary sensors.
+- 1 HDMI video-layer switch.
+- 24 Number controls (6 global tone-mapping/synchronization values plus 18 picture adjustments).
+- 11 Select entities (5 source-profile mappings, 3 output controls, aspect-ratio override, mixed-film handling, mixed-film keep preference).
+- 13 fixed buttons (7 OSD/navigation, 3 DTM preset recall, 3 aspect-shape actions), plus one dynamically reconciled button per saved scene.
+
+The current names are grouped by functional prefixes. Home Assistant's Device page still separates entities by platform/category; prefixes do not create custom folders. Persistent settings/selectors use Configuration, read-only technical telemetry uses Diagnostic, and playback/session entities and routine operational actions remain uncategorized.
+
+### Scenes are complete
+
+- Saved-scene run buttons are dynamically added, renamed, and removed as the validated saved-scene inventory changes.
+- Malformed/incomplete scene snapshots do not cause cleanup; only scene entities owned by this platform are removed.
+- Built-in fallback scenes (`saved: false`) are excluded.
+- **Scenes Status** is a read-only Diagnostic sensor with Running/Idle state and attributes for running scene, last run, result/message/age, and saved-scene count.
+- A `type: scene` event triggers an immediate scene snapshot refresh; the existing 60-second refresh remains the fallback.
+- Scene editing stays in Tesseract's WebUI. No destructive whole-list scene editor was added to HA.
+- Latest user-confirmed CI run #346 passed.
+
+### Optional webhook: purpose and operation
+
+Webhook support is optional; the integration works without it using the normal 2-second event polling.
+
+- The user configures the advertised Home Assistant IPv4 address and HTTP port in integration options. Saving options creates/enables a random local HA endpoint but does not register it on the Cube.
+- `tesseract_vp.register_webhook` reads the existing Cube URL list, adds only this integration's URL, preserves other destinations, and verifies the readback.
+- `tesseract_vp.test_webhook` verifies an actual receipt at the HA endpoint; a Cube HTTP success alone is not considered sufficient.
+- Once webhook delivery is confirmed, the coordinator refreshes promptly after webhook receipt and relaxes event polling from 2 seconds to 15 seconds. The event cursor remains authoritative for order/deduplication. Missing or unannounced events cause fallback to 2-second polling.
+- `tesseract_vp.unregister_webhook` removes only this integration's URL. If the advertised address/port is changing, unregister the old URL first. Disabling the listener retains the previous URL for cleanup.
+- The potential advantages are fewer repeated event-poll requests and push-triggered refresh rather than waiting for the next poll. It is not required for correctness and should not be described as mandatory. If Cube-to-HA routing is unavailable, leave it disabled.
+
+### Build/release plan — not yet authorized
+
+The next chat should be a controlled build-preparation and release-scope review, not an automatic release.
+
+1. Fetch the latest remote `feature-validation`, `main`, and relevant workflow definitions. Inspect the actual commits, code, tests, manifest, docs, and latest Actions runs. Do not assume the recorded SHA/run is still current.
+2. Compare `feature-validation` against `main` and produce a human-readable inventory of commits/features and files changed.
+3. Review features with the user and obtain explicit include/exclude decisions. The user decides what goes into `main`; do not silently promote the entire branch.
+4. Identify dependencies between selected features and tests/docs. If a feature is selected, include the necessary supporting code, translations, tests, and docs. Flag dependencies rather than silently dropping them.
+5. Only after the user approves the exact promotion scope, prepare the promotion path. Do not merge or update `main` until the user explicitly approves that specific operation.
+6. After the approved code is on `main), rewrite README as public/user-facing documentation for the selected release only. It must accurately document current released features, requirements, webhook value and setup (including optionality and network reachability), available services, and manual installation.
+7. Inspect release workflow behavior. The user wants a manually triggered build workflow and a version tag as the release/build input. Confirm whether the current workflow supports this; propose any required workflow changes and get approval before editing.
+8. Build a ZIP whose root contains only `tesseract_vp/` and the integration package files, suitable for extraction into `config/custom_components/`. Validate the archive listing, manifest/version, and contents. Do not include repository root, docs, tests, or development artifacts.
+9. The user wants a tag and manual workflow for the build. Do not create/push a tag, dispatch a workflow, publish an asset, or create a GitHub Release until the user explicitly approves each action. First prepare and inspect the workflow and package plan.
+
+### Documentation precedence
+
+This Section 27 is the current handoff for the pre-release phase and supersedes older historical notes elsewhere in this document that say scene synchronization or Scene Status is undecided, or that CI is still pending. Earlier sections remain as historical investigation/decision records, not the current task list.
