@@ -1882,6 +1882,40 @@ async def test_reconfigure_updates_address_without_replacing_entry(
     assert entry.entry_id in hass.data[DOMAIN]
 
 
+async def test_changing_webhook_host_does_not_register_unlisted_old_url(hass):
+    """A saved but unregistered URL must not cause a new Cube registration."""
+    old_url = "http://192.0.2.50:8123/api/webhook/saved-id"
+    new_url = "http://192.0.2.51:8123/api/webhook/saved-id"
+    other_url = "http://other/"
+    api = SimpleNamespace(
+        get_webhooks=AsyncMock(return_value={"urls": [other_url]}),
+        set_webhooks=AsyncMock(),
+    )
+    entry = _entry(
+        options={
+            "webhook_host": "192.0.2.50",
+            "webhook_port": 8123,
+            "webhook_id": "saved-id",
+            "webhook_url": old_url,
+        }
+    )
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = SimpleNamespace(
+        webhook_url=old_url, api=api
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={"webhook_host": "192.0.2.51", "webhook_port": 8123},
+    )
+
+    assert result["type"] == "create_entry"
+    assert result["data"]["webhook_url"] == new_url
+    api.get_webhooks.assert_awaited_once()
+    api.set_webhooks.assert_not_awaited()
+
+
 async def test_changing_webhook_host_replaces_cube_registration(hass):
     """Changing the HA webhook address replaces only this integration URL."""
     old_url = "http://192.0.2.50:8123/api/webhook/saved-id"
