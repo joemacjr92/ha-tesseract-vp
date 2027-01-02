@@ -1670,11 +1670,11 @@ async def test_signal_sensor_recovers_after_malformed_field(hass, monkeypatch):
 
     TesseractVPApi.get_info.side_effect = [
         {
-            "input": {"width": 3840, "decoder": []},
-            "output": {"width": 3840, "signal": "HDR10"},
+            "input": {"width": 3840, "height": 2160, "decoder": []},
+            "output": {"width": 3840, "height": 2160, "signal": "HDR10"},
         },
         {
-            "input": {"width": 3840, "decoder": "AV1"},
+            "input": {"width": 3840, "height": 2160, "decoder": "AV1"},
             "output": {"width": 3840, "signal": "HDR10"},
         },
     ]
