@@ -43,12 +43,15 @@ def parse_event_batch(
         )
 
     raw_events = payload.get("events")
-    if not isinstance(raw_events, list):
-        raise ValueError("Tesseract events response 'events' must be a list")
+    history_valid = isinstance(raw_events, list)
+    if not history_valid:
+        # The current-state snapshot and cursor remain useful even when the
+        # retained-history collection is absent or malformed.
+        raw_events = []
 
     # Validate the state snapshot independently from retained history. A
-    # malformed history entry makes the whole history batch unsafe to dispatch,
-    # but must not discard an otherwise usable current-state snapshot.
+    # malformed history entry or collection makes the whole history batch
+    # unsafe to dispatch, but must not discard an otherwise usable snapshot.
     state = payload.get("state")
     if not isinstance(state, dict):
         raise ValueError("Tesseract event response 'state' must be a JSON object")
@@ -63,7 +66,6 @@ def parse_event_batch(
 
     events: list[dict[str, Any]] = []
     event_ids: list[int] = []
-    history_valid = True
     for event in raw_events:
         if not isinstance(event, dict):
             history_valid = False

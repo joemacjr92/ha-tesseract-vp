@@ -581,8 +581,87 @@ async def test_config_flow_accepts_valid_device(hass, monkeypatch):
     assert result["data"][CONF_HOST] == "192.0.2.20"
 
 
+async def test_config_flow_uses_host_title_when_name_endpoint_fails(
+    hass, monkeypatch
+):
+    """A failed optional name lookup does not block a usable device entry."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_name",
+        AsyncMock(side_effect=TesseractVPConnectionError("name endpoint unavailable")),
+    )
+    monkeypatch.setattr(
+        TesseractVPApi, "get_events", AsyncMock(return_value=_event_payload())
+    )
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_HOST: "192.0.2.20", CONF_PORT: 8090},
+    )
+
+    assert result["type"] == "create_entry"
+    assert result["title"] == "Tesseract VP (192.0.2.20)"
+
+
+@pytest.mark.parametrize("device", [{"name": ""}, {"name": "   "}, {}])
+async def test_config_flow_uses_host_title_when_name_is_empty_or_missing(
+    hass, monkeypatch, device
+):
+    """Missing or empty name metadata uses the existing host-based fallback."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    monkeypatch.setattr(
+        TesseractVPApi, "get_name", AsyncMock(return_value=device)
+    )
+    monkeypatch.setattr(
+        TesseractVPApi, "get_events", AsyncMock(return_value=_event_payload())
+    )
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_HOST: "192.0.2.20", CONF_PORT: 8090},
+    )
+
+    assert result["type"] == "create_entry"
+    assert result["title"] == "Tesseract VP (192.0.2.20)"
+
+
+async def test_config_flow_accepts_unavailable_event_history_collection(
+    hass, monkeypatch
+):
+    """Valid state and cursor permit setup when retained history is malformed."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    monkeypatch.setattr(
+        TesseractVPApi, "get_name", AsyncMock(return_value={"name": "Tesseract"})
+    )
+    payload = _event_payload()
+    payload["events"] = None
+    monkeypatch.setattr(
+        TesseractVPApi, "get_events", AsyncMock(return_value=payload)
+    )
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_HOST: "192.0.2.20", CONF_PORT: 8090},
+    )
+
+    assert result["type"] == "create_entry"
+
+
 async def test_config_flow_reports_invalid_event_payload(hass, monkeypatch):
-    """An invalid event snapshot is rejected rather than creating an entry."""
+    """An invalid event cursor is rejected rather than creating an entry."""
     from custom_components.tesseract_vp.api import TesseractVPApi
 
     monkeypatch.setattr(

@@ -102,3 +102,33 @@ def test_unknown_event_type_with_valid_id_is_preserved():
 
     assert batch.events[0]["type"] == "future_event_type"
     assert batch.gap_detected is False
+
+
+
+@pytest.mark.parametrize("bad_events", [None, "not-a-list", {}])
+def test_missing_or_invalid_history_collection_preserves_state(bad_events):
+    """An unusable history collection is a gap, not a fatal snapshot error."""
+    payload = _payload(4, [1, 2, 3, 4])
+    payload["events"] = bad_events
+
+    batch = parse_event_batch(payload, previous_cursor=0)
+
+    assert batch.last == 4
+    assert batch.state["playing"] == "yes"
+    assert batch.events == ()
+    assert batch.gap_detected is True
+
+
+def test_missing_history_collection_can_recover_on_next_valid_batch():
+    """After advancing the cursor over bad history, valid events resume."""
+    payload = _payload(4, [1, 2, 3, 4])
+    payload.pop("events")
+    unusable = parse_event_batch(payload, previous_cursor=0)
+
+    recovered = parse_event_batch(_payload(6, [5, 6]), previous_cursor=unusable.last)
+
+    assert unusable.last == 4
+    assert unusable.events == ()
+    assert unusable.gap_detected is True
+    assert [event["id"] for event in recovered.events] == [5, 6]
+    assert recovered.gap_detected is False

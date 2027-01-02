@@ -3,7 +3,7 @@
 **Working branch:** `feature-validation`  
 **Baseline:** `main` at `2224aed24db89370a72c51821a4b36af263ad8e0` (v0.1.1)  
 **Current working head:** see the live `feature-validation` branch; this document avoids pinning a moving commit.  
-**Last updated:** 2027-01-01 — scene inventory validation hardening documented
+**Last updated:** 2027-01-01 — setup validation hardening documented
 
 ## Purpose
 
@@ -19,7 +19,7 @@ Preserve checks that protect against transport failures, invalid JSON, explicit 
 | Event handling | **Addressed on feature-validation** | Retain recovery and dispatch-suppression tests; validate on a live device. |
 | Webhook fallback | **Addressed on feature-validation** | Retain fixed-cadence and webhook-refresh tests; validate delivery and request load on a live device. |
 | Scene inventory | **Addressed on feature-validation** | Retain mixed-inventory and reconciliation tests; validate against a live device. |
-| Setup validation | Open | Determine which checks are essential for identifying and operating a device; test partial API availability. |
+| Setup validation | **Addressed on feature-validation** | Retain fallback and malformed-history tests; validate against supported device/API versions. |
 | Numeric controls | Open | Compare hard-coded fallback ranges/steps and API-reported limits with upstream definitions and real device values. |
 | API response shape | Open | Determine whether every endpoint really guarantees an object response; keep endpoint-specific validation where required. |
 | Selectors and sensors | Open | Decide how unknown/future values should be represented without offering unsafe unsupported write options. |
@@ -108,13 +108,22 @@ No changes were made to scene execution or service behavior. Scene buttons still
 
 **Trade-off:** malformed individual entries are now silently ignored rather than causing all scene buttons to be withheld. The integration may not expose a scene whose name is malformed, but it continues exposing all valid named scenes in the same response.
 
-### 4. Setup validation
+### 4. Setup validation — hardened on feature-validation
 
-**Relevant code:** `custom_components/tesseract_vp/config_flow.py`, `api.py`, `events.py`.
+**Relevant code:** `custom_components/tesseract_vp/config_flow.py`, `events.py`, `coordinator.py`.  
+**Regression coverage:** `tests/test_home_assistant.py`, `tests/test_events.py`.
 
-Current setup requires both `GET /api/name` and a successfully parsed `GET /api/events?since=0`. The name endpoint is used for the entry title, with a host-based fallback already present if the returned name is empty. The event parser currently validates every retained event strictly.
+Setup no longer requires `GET /api/name`. The endpoint supplies only a display name; it does not establish device identity or a capability needed by the integration. If the request raises a `TesseractVPError`, or the response has no usable name, the config flow uses the existing `Tesseract VP (<host>)` title fallback. Device uniqueness remains based on host and port.
 
-Investigate whether `/api/name` is a necessary capability check or merely optional metadata, and whether strict history validation should block setup when a valid state snapshot is available. Keep a meaningful connectivity/capability check so setup does not create a permanently unusable entry. Test older/partial API versions and transient endpoint failures.
+The initial `GET /api/events?since=0` remains the meaningful connectivity and capability check. Its envelope must still be a JSON object, `last` must be a non-negative integer, and `state` must be an object whose recognized fields have valid scalar values. Invalid cursor/state data and transport/API failures still block setup.
+
+The retained `events` collection is now treated as optional history rather than a prerequisite for a valid current-state snapshot. If it is missing or is not a list, the parser returns the valid `last` and `state`, an empty event tuple, and `gap_detected=True`. No partial history is dispatched. The coordinator advances its cursor to the returned `last` value as a new baseline; a later valid contiguous batch resumes normal event dispatch. Existing per-record validation remains strict: one malformed record suppresses the entire history batch while preserving valid state.
+
+**Why this is safe:** the state snapshot drives the integration's current-state entities, while retained event history is needed only for replaying notifications. An unreliable history window must not make otherwise valid state unavailable. Keeping cursor/state validation and the events endpoint itself as required checks prevents setup from accepting an unusable or unidentifiable device.
+
+**Trade-off:** events that occurred before the new cursor baseline may be skipped when the history collection is unavailable. This is deliberate; replaying an incomplete or malformed sequence could emit incorrect HA events. Current-state entities still initialize, and subsequent valid contiguous history is delivered normally.
+
+**Regression coverage:** failed name lookup still permits setup with a host-based title; missing/blank name uses the fallback; missing or non-list event history preserves state and suppresses dispatch; the next valid contiguous batch resumes dispatch; invalid `last` and invalid state remain fatal. The event endpoint transport/API failure remains fatal because it is the required source of the current-state snapshot.
 
 ### 5. Numeric controls
 
