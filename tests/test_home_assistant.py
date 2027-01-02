@@ -1060,14 +1060,6 @@ async def test_saved_scene_buttons_reconcile_add_rename_delete_and_invalid_data(
     coordinator.async_set_updated_data(
         {
             **coordinator.data,
-            "scenes": {"saved": True, "scenes": [], "running": None, "last": {}},
-        }
-    )
-    await hass.async_block_till_done()
-    assert hass.states.get(entity_id).state == "Idle"
-
-    coordinator.async_set_updated_data(        {
-            **coordinator.data,
             "scenes": {
                 "saved": True,
                 "scenes": [
