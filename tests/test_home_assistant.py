@@ -43,6 +43,7 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
     from custom_components.tesseract_vp.api import TesseractVPApi
 
     responses = {
+        "get_name": {"name": "Tesseract"},
         "get_events": event_response or _event_payload(),
         "get_info": {
             "input": {
