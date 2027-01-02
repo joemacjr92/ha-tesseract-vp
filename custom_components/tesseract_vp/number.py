@@ -138,6 +138,25 @@ class TesseractTargetNitsNumber(TesseractVPEntity, NumberEntity):
             else "mdi:brightness-6"
         )
 
+    def _hdr_target_is_active(self) -> bool:
+        """Return whether the selected output mode uses the HDR target peak."""
+        status = self.coordinator.data.get("status", {})
+        params = status.get("params", {}) if isinstance(status, dict) else {}
+        mode = _numeric(params.get("out_hdr")) if isinstance(params, dict) else None
+        # HDR10 output and SDR-gamma output with HDR10 signalling both use
+        # target_nits_hdr. SDR and HDR passthrough do not.
+        return mode in (1.0, 3.0)
+
+    @property
+    def available(self) -> bool:
+        """Hide the HDR target control when the output mode does not use it."""
+        if not super().available:
+            return False
+        return (
+            self._parameter != "target_nits_hdr"
+            or self._hdr_target_is_active()
+        )
+
     @property
     def native_value(self) -> float | None:
         """Return the configured value, not the measured curve peak."""
@@ -187,6 +206,11 @@ class TesseractTargetNitsNumber(TesseractVPEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         """Write the parameter and immediately confirm it from device status."""
+        if self._parameter == "target_nits_hdr" and not self._hdr_target_is_active():
+            raise HomeAssistantError(
+                "HDR target nits can only be changed when output mode is HDR10 "
+                "or SDR gamma with HDR10 signalling"
+            )
         numeric = float(value)
         if not self.native_min_value <= numeric <= self.native_max_value:
             unit = self.native_unit_of_measurement or ""
