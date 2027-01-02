@@ -21,7 +21,7 @@ Preserve checks that protect against transport failures, invalid JSON, explicit 
 | Scene inventory | **Addressed on feature-validation** | Retain mixed-inventory and reconciliation tests; validate against a live device. |
 | Setup validation | **Addressed on feature-validation** | Retain fallback and malformed-history tests; validate against supported device/API versions. |
 | Numeric controls | **API limit validation addressed on feature-validation; CI passed** | Live-device validation of entity ranges and writes; then continue the separate step/default/transform audit. |
-| API response shape | Open | Determine whether every endpoint really guarantees an object response; keep endpoint-specific validation where required. |
+| API response shape | **Shared object-response gate retained; regression coverage added** | Run CI; no runtime change indicated by the documented endpoint contracts. |
 | Selectors and sensors | Open | Decide how unknown/future values should be represented without offering unsafe unsupported write options. |
 
 ## Completed: Picture Delay refresh lifecycle
@@ -162,13 +162,24 @@ The limit-validation issue is addressed, but the broader numeric-control audit r
 - Keep the HDR target zero/default semantics unresolved until the API or live-device behavior establishes whether zero is writable or a sentinel.
 - Do not change fallback ranges, steps, precision, transformations, or write behavior without separate evidence and approval.
 
-### 6. API response shape
+### 6. API response shape — investigation complete; shared gate retained
 
-**Relevant code:** `custom_components/tesseract_vp/api.py`, `tests/test_api.py`.
+**Relevant code:** `custom_components/tesseract_vp/api.py`, `tests/test_api.py`.  
+**API reference reviewed:** `docs/API-nightly-20261229.md` from the preserved `backup/feature-validation-2027-01-01` branch. The upstream server implementation is not publicly inspectable, so the published API reference is the available contract source.
 
-The shared `_request()` helper currently requires every successful JSON response to be a dictionary, then treats `ok: false` as an API error. This is simple and protects downstream code, but may be stricter than necessary if any documented endpoint legitimately returns a list, scalar, or empty response.
+The shared `_request()` helper requires every successful JSON response to be a dictionary, then treats `ok: false` as an API error. The documented response examples and endpoint descriptions for the endpoints used by this integration are object-shaped. No documented integration endpoint was identified as returning a top-level list, scalar, or empty response. Several write endpoints do not fully specify every success-response field, but the reference does not provide evidence for relaxing the shared shape requirement.
 
-Audit each endpoint individually against the upstream implementation/documentation. If response shapes differ, use endpoint-specific parsing/validation rather than weakening the shared client indiscriminately. Continue rejecting invalid JSON, HTTP errors, and explicit API failures.
+**Decision:** retain the shared dictionary requirement and explicit `ok: false` handling. Do not change `api.py`. If future endpoint evidence establishes a legitimate non-object response, introduce endpoint-specific parsing/validation rather than weakening the shared helper for every caller.
+
+**Regression coverage added to `tests/test_api.py`:**
+- Reject top-level list, string, number, and null JSON values.
+- Raise `TesseractVPError` for `ok: false`, using the documented `error` field or `msg` fallback, and a generic fallback when neither is present.
+- Convert malformed JSON (`ValueError`) into `TesseractVPConnectionError`.
+- Return a successful object response unchanged.
+
+**Trade-off:** valid downstream API objects remain protected from unexpected top-level shapes. The gate could reject a future undocumented endpoint response shape, but there is no current contract evidence that this happens. This is a deliberate conservative choice; no runtime behavior changed.
+
+**Validation status:** regression tests and audit documentation have been committed to `feature-validation`; CI validation is pending.
 
 ### 7. Selectors and sensors: unknown values
 
