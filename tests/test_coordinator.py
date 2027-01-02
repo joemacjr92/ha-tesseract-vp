@@ -1,6 +1,7 @@
 """Coordinator tests using a Home Assistant event bus and mocked API."""
 from __future__ import annotations
 
+import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -248,23 +249,54 @@ async def test_webhook_receipt_confirms_delivery_and_coalesces_refresh(hass):
 
 
 
-async def test_picture_delay_is_not_paired_outside_input_retry_window(
+async def test_picture_delay_refreshes_during_stable_playback(
     hass: HomeAssistant,
 ):
-    """The coordinator does not build a paired snapshot after the retry window."""
+    """A stable input still gets a fresh paired snapshot every 15 seconds."""
     api = _api([_batch(1, []), _batch(2, [])])
     coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
-    coordinator._picture_delay_signature = ("org.xbmc.kodi", None, None, None)
-    coordinator._picture_delay_retry_until = 0
 
     first = await coordinator._async_update_data()
-    assert first["picture_delay"] is None
-    paired_reads = api.get_hdmi.await_count
+    coordinator.async_set_updated_data(first)
+    api.get_hdmi.return_value = {"on": True, "lag_us": 167000}
+    api.get_status.return_value = {
+        "hdmi_delay": {"state": "held", "us": 165000},
+        "curve_peak": 170,
+    }
+    coordinator._last_picture_delay_refresh = time.monotonic() - 15
 
     second = await coordinator._async_update_data()
 
-    assert second["picture_delay"] is None
-    assert api.get_hdmi.await_count == paired_reads
+    assert second["picture_delay"]["hdmi"]["lag_us"] == 167000
+    assert second["picture_delay"]["status"]["curve_peak"] == 170
+    assert api.get_hdmi.await_count == 2
+    assert api.get_status.await_count == 2
+
+
+async def test_webhook_triggers_fresh_picture_delay_pair(
+    hass: HomeAssistant,
+):
+    """A webhook causes an immediate pair refresh even when polling is not due."""
+    api = _api([_batch(1, []), _batch(2, [])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    first = await coordinator._async_update_data()
+    coordinator.async_set_updated_data(first)
+    api.get_hdmi.return_value = {"on": True, "lag_us": 172000}
+    api.get_status.return_value = {
+        "hdmi_delay": {"state": "held", "us": 170000},
+        "curve_peak": 175,
+    }
+
+    coordinator.async_handle_webhook({"id": 2, "type": "playing"})
+    coordinator.async_stop_webhook_tasks()
+    second = await coordinator._async_update_data()
+
+    assert second["picture_delay"]["hdmi"]["lag_us"] == 172000
+    assert second["picture_delay"]["status"]["curve_peak"] == 175
+    assert api.get_hdmi.await_count == 2
+    assert api.get_status.await_count == 2
+
 
 async def test_picture_delay_status_failure_never_publishes_partial_pair(
     hass: HomeAssistant,
