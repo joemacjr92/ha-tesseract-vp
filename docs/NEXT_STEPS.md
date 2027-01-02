@@ -116,3 +116,8 @@ In the next chat:
    tests, update README/HANDOFF/NEXT_STEPS, and verify GitHub Actions. Do not
    change `main`, create PRs, merge, tag, release, publish, or manually
    dispatch workflows without explicit approval.
+
+
+## Complete-preset selector cleanup implemented
+
+A config-entry migration now removes only the retired `select` entity with unique ID `<config_entry_id>_load_preset`. It does not remove or modify the five source-profile assignment selectors (Game, HDMI, Film, Video, SDR). The complete-preset `tesseract_vp.load_preset` service remains supported. Verify the migration tests and GitHub Actions before installing this branch.
