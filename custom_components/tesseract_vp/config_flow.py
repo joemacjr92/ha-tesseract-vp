@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ipaddress
-import logging
 import secrets
 
 import voluptuous as vol
@@ -15,8 +14,6 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import TesseractVPApi, TesseractVPError
 from .const import DEFAULT_PORT, DOMAIN
 from .events import parse_event_batch
-
-_LOGGER = logging.getLogger(__name__)
 
 
 class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -105,35 +102,9 @@ class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 except (TesseractVPError, ValueError):
                     errors["base"] = "cannot_connect"
                 else:
-                    coordinator = self.hass.data.get(DOMAIN, {}).get(
-                        config_entry.entry_id
-                    )
-                    old_host = config_entry.data.get(CONF_HOST)
-                    old_port = config_entry.data.get(CONF_PORT)
-                    old_url = coordinator.webhook_url if coordinator else None
-                    if old_url and (host != old_host or port != old_port):
-                        try:
-                            current = await coordinator.api.get_webhooks()
-                            urls = current.get("urls", [])
-                            if not isinstance(urls, list) or not all(
-                                isinstance(item, str) for item in urls
-                            ):
-                                raise TesseractVPError(
-                                    "Cube returned an invalid webhook URL list"
-                                )
-                            remaining = [item for item in urls if item != old_url]
-                            if remaining != urls:
-                                await coordinator.api.set_webhooks(remaining)
-                        except TesseractVPError as err:
-                            # Reconfiguration should not be blocked by an
-                            # offline old Cube; the obsolete URL is then a
-                            # best-effort cleanup item for the user.
-                            _LOGGER.warning(
-                                "Unable to remove the old Tesseract VP webhook "
-                                "during reconfiguration of %s: %s",
-                                config_entry.entry_id,
-                                err,
-                            )
+                    # The registered webhook URL belongs to Home Assistant,
+                    # not the Cube's address. Preserve it when the Cube IP/port
+                    # changes; only the device API connection is being moved.
                     if not errors:
                         device_name = (
                             device.get("name") if isinstance(device, dict) else None
@@ -212,8 +183,20 @@ class TesseractVPOptionsFlow(config_entries.OptionsFlow):
                                 "Cube returned an invalid webhook URL list"
                             )
                         remaining = [item for item in urls if item != old_url]
+                        if webhook_url and webhook_url not in remaining:
+                            remaining.append(webhook_url)
                         if remaining != urls:
                             await coordinator.api.set_webhooks(remaining)
+                        verified = await coordinator.api.get_webhooks()
+                        verified_urls = verified.get("urls", [])
+                        if (
+                            not isinstance(verified_urls, list)
+                            or old_url in verified_urls
+                            or (webhook_url and webhook_url not in verified_urls)
+                        ):
+                            raise TesseractVPError(
+                                "Cube did not confirm the updated webhook URL list"
+                            )
                     except TesseractVPError:
                         errors["base"] = "cannot_connect"
                     else:
