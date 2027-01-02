@@ -65,7 +65,10 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_picture_delay_refresh: float | None = None
         self._picture_delay_refresh_requested = False
         # Protect action-triggered readbacks from polls that began earlier.
-        self._data_generations = {"status": 0, "picture_delay": 0, "profiles": 0}
+        self._data_generations = {
+            "status": 0, "picture_delay": 0, "profiles": 0,
+            "hdmi": 0, "scenes": 0,
+        }
 
     @property
     def webhook_receipt_count(self) -> int:
@@ -147,6 +150,69 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         data["profiles"] = profiles
         self.async_set_updated_data(data)
         return profiles
+
+    async def async_refresh_hdmi(self) -> dict[str, Any]:
+        """Refresh HDMI switch state after a successful HDMI action."""
+        self._data_generations["hdmi"] += 1
+        hdmi = await self.api.get_hdmi()
+        data = dict(self.data or {})
+        data["hdmi"] = hdmi
+        self.async_set_updated_data(data)
+        return hdmi
+
+    async def async_refresh_action_state(
+        self,
+        *,
+        refresh_hdmi: bool = False,
+        refresh_scenes: bool = False,
+        refresh_profiles: bool = False,
+    ) -> None:
+        """Refresh relevant readback after a successful user action.
+
+        The action itself has already succeeded. Readback failures are logged
+        and left for the normal polling cycle rather than misreporting the
+        action as failed.
+        """
+        try:
+            await self.async_refresh_status()
+        except TesseractVPError as err:
+            _LOGGER.warning(
+                "Action succeeded for %s, but status readback failed: %s",
+                self.entry_id,
+                err,
+            )
+        if refresh_hdmi:
+            try:
+                await self.async_refresh_hdmi()
+            except TesseractVPError as err:
+                _LOGGER.warning(
+                    "HDMI action succeeded for %s, but HDMI readback failed: %s",
+                    self.entry_id,
+                    err,
+                )
+        if refresh_scenes:
+            self._data_generations["scenes"] += 1
+            try:
+                scenes = await self.api.get_scenes()
+            except TesseractVPError as err:
+                _LOGGER.warning(
+                    "Scene action succeeded for %s, but scene readback failed: %s",
+                    self.entry_id,
+                    err,
+                )
+            else:
+                data = dict(self.data or {})
+                data["scenes"] = scenes
+                self.async_set_updated_data(data)
+        if refresh_profiles:
+            try:
+                await self.async_refresh_profiles()
+            except TesseractVPError as err:
+                _LOGGER.warning(
+                    "Profile action succeeded for %s, but profile readback failed: %s",
+                    self.entry_id,
+                    err,
+                )
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch events and selectively refresh ancillary API data."""

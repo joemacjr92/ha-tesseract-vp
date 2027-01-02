@@ -19,7 +19,7 @@ def async_register_endpoint(
     port = entry.options.get("webhook_port", 8123)
     webhook_id = entry.options.get("webhook_id")
     if not host or not webhook_id:
-        coordinator.webhook_url = entry.options.get("webhook_url")
+        coordinator.webhook_url = None
         coordinator.webhook_endpoint_enabled = False
         return None
 

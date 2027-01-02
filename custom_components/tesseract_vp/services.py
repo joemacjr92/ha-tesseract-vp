@@ -43,6 +43,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         coordinator = _get_coordinator(hass, call.data["device_id"])
         try:
             await coordinator.api.run_scene(call.data["name"])
+            await coordinator.async_refresh_action_state(refresh_scenes=True)
         except TesseractVPError as err:
             _raise_service_error("run the requested scene", err)
 
@@ -50,6 +51,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         coordinator = _get_coordinator(hass, call.data["device_id"])
         try:
             await coordinator.api.load_preset(call.data["name"])
+            await coordinator.async_refresh_action_state()
         except TesseractVPError as err:
             _raise_service_error("load the requested preset", err)
 
@@ -57,6 +59,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         coordinator = _get_coordinator(hass, call.data["device_id"])
         try:
             await coordinator.api.load_dtm_preset(call.data["slot"])
+            await coordinator.async_refresh_action_state()
         except TesseractVPError as err:
             _raise_service_error("load the requested DTM preset", err)
 
@@ -158,6 +161,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             await coordinator.api.set_profile(
                 call.data["kind"], call.data["preset"]
             )
+            await coordinator.async_refresh_action_state(refresh_profiles=True)
         except TesseractVPError as err:
             _raise_service_error("update the source profile", err)
 

@@ -174,16 +174,7 @@ class TesseractDtmPresetButton(TesseractVPEntity, ButtonEntity):
                 f"Unable to recall DTM preset slot {self._slot}: {err}"
             ) from err
 
-        try:
-            await self.coordinator.async_refresh_status()
-        except TesseractVPError as err:
-            # The recall succeeded; retain the last status and let normal polling
-            # retry the readback without reporting the preset action as failed.
-            _LOGGER.warning(
-                "DTM preset slot %s loaded, but status readback failed: %s",
-                self._slot,
-                err,
-            )
+        await self.coordinator.async_refresh_action_state()
 
 
 
@@ -212,6 +203,7 @@ class TesseractSceneButton(TesseractVPEntity, ButtonEntity):
             raise HomeAssistantError(
                 f"Unable to run scene {self._scene_name}: {err}"
             ) from err
+        await self.coordinator.async_refresh_action_state(refresh_scenes=True)
 
 
 NATIVE_BUTTONS = (
@@ -253,7 +245,7 @@ class TesseractNativeButton(TesseractVPEntity, ButtonEntity):
                         "Cannot toggle OSD: device visibility is unknown"
                     )
                 await self.coordinator.api.set_osd(visible == 0)
-                await self.coordinator.async_refresh_status()
+                await self.coordinator.async_refresh_action_state()
             else:
                 await self.coordinator.api.send_key(NAVIGATION_CODES[self._action])
         except TesseractVPError as err:
@@ -279,11 +271,4 @@ class TesseractAspectShapeButton(TesseractVPEntity, ButtonEntity):
             raise HomeAssistantError(
                 f"Unable to execute {self.name}: {err}"
             ) from err
-        try:
-            await self.coordinator.async_refresh_status()
-        except TesseractVPError as err:
-            _LOGGER.warning(
-                "%s succeeded, but aspect status readback failed: %s",
-                self.name,
-                err,
-            )
+        await self.coordinator.async_refresh_action_state()

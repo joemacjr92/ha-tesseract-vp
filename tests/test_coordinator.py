@@ -575,3 +575,25 @@ async def test_poll_does_not_overwrite_newer_action_status_readback(
     result = await poll
 
     assert result["status"]["curve_peak"] == 200
+
+
+async def test_action_refresh_updates_scene_profile_and_hdmi_snapshots(
+    hass: HomeAssistant,
+):
+    """Successful actions can refresh all affected read-only snapshots."""
+    api = _api([_batch(1, [])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    coordinator.async_set_updated_data({"status": {}, "hdmi": {}, "scenes": {}, "profiles": {}})
+    api.get_status.return_value = {"curve_peak": 220}
+    api.get_hdmi.return_value = {"on": False, "lag_us": 150000}
+    api.get_scenes.return_value = {"saved": True, "scenes": [{"name": "Updated"}]}
+    api.get_profiles.return_value = {"map": {"film": "Updated"}}
+
+    await coordinator.async_refresh_action_state(
+        refresh_hdmi=True, refresh_scenes=True, refresh_profiles=True
+    )
+
+    assert coordinator.data["status"]["curve_peak"] == 220
+    assert coordinator.data["hdmi"]["on"] is False
+    assert coordinator.data["scenes"]["scenes"][0]["name"] == "Updated"
+    assert coordinator.data["profiles"]["map"]["film"] == "Updated"
