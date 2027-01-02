@@ -132,7 +132,11 @@ class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         title = str(device_name or f"Tesseract VP ({host})")
                         self.hass.config_entries.async_update_entry(
                             config_entry,
-                            data={**config_entry.data, CONF_HOST: host, CONF_PORT: port},
+                            data={
+                                **config_entry.data,
+                                CONF_HOST: host,
+                                CONF_PORT: port,
+                            },
                             title=title,
                             unique_id=new_unique_id,
                         )

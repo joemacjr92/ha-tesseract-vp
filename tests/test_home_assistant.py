@@ -1413,9 +1413,6 @@ async def test_disabling_webhook_endpoint_removes_cube_registration(hass):
         get_webhooks=AsyncMock(return_value={"urls": [saved_url, "http://other/"]}),
         set_webhooks=AsyncMock(return_value={"ok": True}),
     )
-    hass.data.setdefault(DOMAIN, {})["entry-id"] = SimpleNamespace(
-        webhook_url=saved_url, api=api
-    )
     entry = _entry(
         options={
             "webhook_host": "192.0.2.50",
@@ -1423,6 +1420,9 @@ async def test_disabling_webhook_endpoint_removes_cube_registration(hass):
             "webhook_id": "saved-id",
             "webhook_url": saved_url,
         }
+    )
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = SimpleNamespace(
+        webhook_url=saved_url, api=api
     )
     entry.add_to_hass(hass)
 
