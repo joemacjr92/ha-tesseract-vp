@@ -80,7 +80,10 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def is_endpoint_available(self, endpoint: str) -> bool:
         """Return whether an endpoint has fewer than three consecutive failures."""
-        return self._endpoint_failures.get(endpoint, 0) < self._endpoint_failure_threshold
+        return (
+            self._endpoint_failures.get(endpoint, 0)
+            < self._endpoint_failure_threshold
+        )
 
     def _record_endpoint_success(self, endpoint: str) -> None:
         """Clear an endpoint's consecutive-failure count after a good read."""
