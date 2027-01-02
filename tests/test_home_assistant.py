@@ -1693,3 +1693,69 @@ async def test_signal_sensor_recovers_after_malformed_field(hass, monkeypatch):
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     assert hass.states.get(entity_id).state == "AV1"
+
+
+async def test_selectors_expose_unsupported_scalar_values_safely(hass, monkeypatch):
+    """Unknown selector values are diagnostic only, never writable options."""
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    selector_ids = {
+        "out_hdr": "select.theater_tesseract_output_hdr_mode",
+        "out_rate": "select.theater_tesseract_output_frame_rate",
+        "hdmi_range": "select.theater_tesseract_hdmi_input_range",
+        "aspect_force": "select.theater_tesseract_picture_aspect_ratio_override",
+        "mixed": "select.theater_tesseract_playback_mixed_film_handling",
+        "mixed_keep": "select.theater_tesseract_playback_mixed_film_keep_preference",
+    }
+    for entity_id in selector_ids.values():
+        assert hass.states.get(entity_id) is not None
+        assert "unsupported_value" not in hass.states.get(entity_id).attributes
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    data = dict(coordinator.data)
+    status = dict(data["status"])
+    params = dict(status["params"])
+    params.update({
+        "out_hdr": 9,
+        "out_rate": "future-mode",
+        "hdmi_range": [1],
+        "aspect_force": 2.5,
+        "mixed": 7,
+    })
+    params.pop("mixed_keep", None)
+    status["params"] = params
+    data["status"] = status
+    coordinator.async_set_updated_data(data)
+    await hass.async_block_till_done()
+
+    for key in ("out_hdr", "out_rate", "aspect_force", "mixed"):
+        state = hass.states.get(selector_ids[key])
+        assert state.state == "unknown"
+    assert hass.states.get(selector_ids["out_hdr"]).attributes[
+        "unsupported_value"
+    ] == 9
+    assert hass.states.get(selector_ids["out_rate"]).attributes[
+        "unsupported_value"
+    ] == "future-mode"
+    assert hass.states.get(selector_ids["aspect_force"]).attributes[
+        "unsupported_value"
+    ] == 2.5
+    assert hass.states.get(selector_ids["mixed"]).attributes[
+        "unsupported_value"
+    ] == 7
+
+    # Compound malformed payloads and absent parameters are not copied to HA.
+    for key in ("hdmi_range", "mixed_keep"):
+        state = hass.states.get(selector_ids[key])
+        assert state.state == "unknown"
+        assert "unsupported_value" not in state.attributes
+
+    # An unsupported device value must never expand the advertised write choices.
+    assert hass.states.get(selector_ids["out_rate"]).attributes["options"] == [
+        "Application default",
+        "Match film",
+    ]
