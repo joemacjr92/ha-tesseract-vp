@@ -24,7 +24,7 @@ async def test_migration_removes_only_retired_load_preset_select(hass):
         DOMAIN,
         f"{entry.entry_id}_load_preset",
         suggested_object_id="presets_load_preset",
-    ).entity_id
+    )
     profile_entity_ids = {
         kind: registry.async_get_or_create(
             "select",
