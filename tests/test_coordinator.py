@@ -652,3 +652,27 @@ async def test_endpoint_failure_counters_are_independent(hass: HomeAssistant):
     assert coordinator.is_endpoint_available("health") is False
     assert coordinator.is_endpoint_available("match") is True
     assert coordinator.is_endpoint_available("info") is True
+
+
+async def test_signal_entity_availability_tracks_only_info_endpoint(hass: HomeAssistant):
+    """The signal entity follows its own endpoint failure counter."""
+    from custom_components.tesseract_vp.sensor import TesseractSignalSensor
+
+    api = _api([_batch(index, []) for index in range(1, 4)])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    coordinator.async_set_updated_data({"signal": None, "state": {}})
+    entity = TesseractSignalSensor(
+        coordinator, "entry-id", "input_resolution", "Input Resolution",
+        "input", "resolution", None,
+    )
+
+    assert entity.available is True
+    coordinator._record_endpoint_failure("info")
+    coordinator._record_endpoint_failure("info")
+    assert entity.available is True
+    coordinator._record_endpoint_failure("info")
+    assert entity.available is False
+
+    coordinator._record_endpoint_success("info")
+    assert entity.available is True
+    assert coordinator.is_endpoint_available("match") is True
