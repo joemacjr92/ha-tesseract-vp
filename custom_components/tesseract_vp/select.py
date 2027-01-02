@@ -175,11 +175,11 @@ class TesseractSourceProfileSelect(TesseractVPEntity, SelectEntity):
         preset = "" if option == NO_PRESET else option
         try:
             await self.coordinator.api.set_profile(self._kind, preset)
-            await self.coordinator.async_refresh_profiles()
         except TesseractVPError as err:
             raise HomeAssistantError(
                 f"Unable to update the {self._kind} source profile: {err}"
             ) from err
+        await self.coordinator.async_refresh_action_state(refresh_profiles=True)
 
 
 
