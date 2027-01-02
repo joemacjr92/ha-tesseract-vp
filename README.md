@@ -4,8 +4,8 @@ A native Home Assistant integration for monitoring and controlling a local **Tes
 
 The integration connects to the Tesseract VP HTTP API and exposes playback state, input/output signal information, tone-mapping telemetry, picture controls, saved profiles and scenes, synchronization diagnostics, and selected device controls as native Home Assistant entities and services.
 
-> **Release:** 0.1.0  
-> This is the first release. The integration exposes selected documented Tesseract VP API capabilities; it is not a replacement for the Tesseract VP interface or a complete mirror of every processor feature.
+> **Next release:** 0.1.2 (promotion pending)  
+> This release focuses on reliability, defensive validation, and recovery while preserving the integration's existing feature set. The integration exposes selected documented Tesseract VP API capabilities; it is not a replacement for the Tesseract VP interface or a complete mirror of every processor feature.
 
 ## Features
 
@@ -83,11 +83,9 @@ Webhook support is optional. The integration works without it and continues to u
 
 ### Why enable it?
 
-Without a confirmed webhook, the integration checks the Tesseract VP event endpoint every **2 seconds**. When Tesseract VP successfully delivers a webhook to Home Assistant, the integration uses the notification to trigger a prompt refresh and lengthens the event-endpoint polling interval to **15 seconds**.
+The integration polls the Tesseract VP event endpoint every **2 seconds**, whether or not a webhook is configured. A successfully delivered webhook provides an additional prompt-refresh trigger; it does not replace or slow event polling.
 
-The webhook therefore reduces routine event-endpoint polling while retaining API polling as a backup. It does **not** eliminate the other API refreshes used for signal details, status, HDMI information, and diagnostics. The webhook payload is treated as a notification; the integration refreshes authoritative state from the Tesseract VP API.
-
-If delivery appears incomplete or the registered URL is no longer present, the integration returns to the 2-second event polling interval. This fallback is automatic.
+The webhook does **not** eliminate the other API refreshes used for signal details, status, HDMI information, and diagnostics. The webhook payload is treated as a notification; the integration refreshes authoritative state from the Tesseract VP API. If webhook delivery is unavailable, normal event polling continues independently.
 
 ### Configure the Home Assistant endpoint
 
