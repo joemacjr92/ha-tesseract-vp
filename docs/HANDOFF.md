@@ -778,3 +778,130 @@ The user approved a hardware-agnostic set of HA features for users with motorize
 - Added API and HA tests for action encoding, selectors/readback, and button behavior.
 - No motor-specific commands, new polling endpoints, or higher-frequency polling were introduced. The existing status refresh cadence is unchanged.
 - Physical masking motors remain outside this integration and should be controlled through the user's chosen HA device integration/automation.
+
+
+## 23. Saved Scenes API and Home Assistant integration review — 2027-01-01
+
+### Scope and safety
+
+Reviewed the current `feature-validation` implementation against
+`docs/API-nightly-20261229.md`, including the API client, coordinator, button
+platform, services, and API/Home Assistant tests. This was a read-only
+investigation. No production code, entity behavior, polling, scene definitions,
+or device state was changed. No scene was executed against a live Cube.
+
+### Confirmed API contract
+
+- `GET /api/scenes` returns `saved`, a `scenes` array containing each scene's
+  `name` and `steps`, `running` (the scene currently executing, or null), and
+  `last` (the most recent run's `name`, `ok`, `msg`, and `ago` fields).
+- Before a user saves scenes, the API may return built-in defaults with
+  `saved: false`. These are not the user's saved scene list and should not be
+  represented as saved-scene buttons.
+- `GET /api/scenes?apps=1` returns the apps that a scene can open. This is
+  metadata for scene editing, not a useful HA control surface by itself.
+- `POST /api/scenes?run=NAME` starts a scene in the background; matching is
+  case-insensitive and an unknown scene returns HTTP 404. Starting another scene
+  stops the remaining steps of the previous run.
+- Scene definitions are replaced as a whole by `POST /api/scenes`; the API
+  allows up to 8 scenes and 12 steps per scene. Scene names have documented
+  character and length restrictions.
+- A completed/attempted scene run is also emitted as a `scene` event. The
+  existing integration's event stream is already the natural event-driven
+  signal source; do not add a new high-frequency poll.
+
+### Current integration behavior
+
+- `TesseractVPApi.get_scenes()` performs a read-only GET of `/api/scenes`.
+- The coordinator reads the scene inventory at initial refresh and then every
+  `PRESET_DATA_REFRESH_INTERVAL` (60 seconds). Failed reads log a warning and
+  retain the last successful snapshot.
+- The Button platform creates one uncategorized `Scenes Run Scene: <name>`
+  action button for each non-empty saved scene name, but only when
+  `saved is true`. The unique ID is derived from a SHA-1 digest of the scene
+  name. Built-in fallback scenes are correctly excluded.
+- **Important lifecycle gap:** the scene buttons are created only once during
+  platform setup. The 60-second coordinator refresh updates coordinator data,
+  not the platform's entity collection. Adding, renaming, or deleting a scene
+  in Tesseract therefore does not synchronize the HA buttons. The current
+  documented workaround is to reload the integration after editing scenes.
+  Renames can leave the old button entity in HA's entity registry and create a
+  new one on reload; deletion can leave an obsolete entity unless lifecycle
+  cleanup is deliberately implemented.
+- The button calls `POST /api/scenes?run=NAME`, catches `TesseractVPError`,
+  and surfaces a `HomeAssistantError`. The `tesseract_vp.run_scene` service
+  resolves the selected HA device and calls the same API method. Its schema
+  requires `device_id` and a string `name`; it does not pre-validate the
+  scene against the cached list, so the Cube remains authoritative for
+  unknown-scene/404 behavior.
+- There is currently no HA entity exposing `running` or `last` scene-run
+  status. The API response includes useful fields, but HA only consumes the
+  saved scene names for button creation.
+- Scene buttons and the service are operational actions and correctly remain
+  uncategorized. Setup performs only GET requests; it does not write or run
+  scenes.
+
+### Test coverage found
+
+- API tests verify that `get_scenes()` uses a read-only GET and that
+  `run_scene(name)` encodes the name as the `run` query parameter.
+- HA setup tests verify a saved scene creates a button, that the button is
+  uncategorized, and that pressing it invokes the API.
+- A dedicated test verifies `saved: false` fallback scenes do not create
+  buttons.
+- Service tests verify `tesseract_vp.run_scene` resolves a real HA device and
+  invokes the API. Shared service error tests verify API errors are surfaced
+  as Home Assistant errors.
+- Gaps: no tests currently cover scene inventory changes after setup, scene
+  button removal/rename lifecycle, malformed or duplicate scene entries,
+  or a scene-specific 404/error path beyond the generic service error handling.
+  There are also no tests or entities for the API's `running` and `last`
+  result fields.
+
+### Review recommendations — proposals only
+
+1. **Keep current scene execution button and service.** They provide distinct
+   UI and automation entry points; the service is not redundant because it
+   supports automations/scripts without relying on a particular entity ID.
+2. **Fix or explicitly accept the inventory lifecycle limitation.** Preferred
+   behavior is to reconcile buttons when the saved-scene inventory changes.
+   Before implementation, decide how to handle renames/deletions safely:
+   preserve unique IDs for unchanged scene names, remove obsolete integration
+   entities without deleting unrelated registry entries, and tolerate
+   transient API failures without interpreting a failed/empty response as
+   deletion. A simpler reload-required approach is acceptable if dynamic
+   lifecycle complexity outweighs the benefit, but the limitation should
+   remain prominent in documentation.
+3. **Evaluate one compact read-only Scene Status diagnostic entity.** It could
+   expose the currently running scene or idle state and attributes for the
+   last run (`name`, `ok`, `msg`, `ago`) plus saved-scene count. The
+   existing 60-second `/api/scenes` snapshot avoids adding a new endpoint or
+   polling cadence. However, 60 seconds may be too slow for useful run-status
+   feedback; a scene event-triggered refresh or a targeted refresh after an
+   HA-initiated run may be preferable. Confirm exact event payload and
+   refresh behavior before implementing. This is optional, not an automatic
+   recommendation to add another entity.
+4. **Do not expose scene editing or `POST /api/scenes` in HA.** It replaces
+   the complete scene list, so it is destructive if a client sends an
+   incomplete/stale definition. Tesseract WebUI remains the appropriate editor.
+5. **Do not expose `GET /api/scenes?apps=1` as an entity.** It is editing
+   metadata with little standalone automation value.
+6. **Do not add a second scene execution mechanism.** Keep the existing button
+   and service; avoid a state-less Select or duplicate controls.
+
+### Related Automation Rules opportunity
+
+The API's `GET /api/rules` returns saved rule definitions and the state against
+which they are evaluated. Rules can invoke scenes as well as profiles, webhooks,
+CEC, IR, and lens actions. The integration currently does not expose this
+endpoint. This should be a separate review group after the Scenes decisions:
+first determine whether HA needs visibility into configured rules or whether
+Tesseract WebUI plus the existing `scene`/webhook events are sufficient.
+Do not expose `POST /api/rules`, rule testing, pause changes, or rule editing
+without separate explicit approval; these operations can replace or execute
+device automation configuration.
+
+### Current decision status
+
+No scene changes have been approved or implemented as a result of this review.
+The findings and options above are for user review in the next chat.
