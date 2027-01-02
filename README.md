@@ -4,8 +4,8 @@ A native Home Assistant integration for monitoring and controlling a local **Tes
 
 The integration connects to the Tesseract VP HTTP API and exposes playback state, input/output signal information, tone-mapping telemetry, picture controls, saved profiles and scenes, synchronization diagnostics, and selected device controls as native Home Assistant entities and services.
 
-> **Current release:** 0.1.3 (published prerelease for hardware validation).  
-> The latest stable release remains 0.1.2. Version 0.1.3 is available as a GitHub prerelease while hardware validation is completed. The Home Assistant Marketplace catalog listing is pending review and approval. The integration exposes selected documented Tesseract VP API capabilities; it is not a replacement for the Tesseract VP interface or a complete mirror of every processor feature.
+> **Current release:** 0.1.3.  
+> The Home Assistant Marketplace catalog listing is pending review and approval. The integration exposes selected documented Tesseract VP API capabilities; it is not a replacement for the Tesseract VP interface or a complete mirror of every processor feature.
 
 ## Features
 
@@ -67,9 +67,7 @@ Once the repository is accepted into the Marketplace catalog, install it directl
 
 The Marketplace is built into Home Assistant **2026.11 and newer**. The catalog listing is pending review and approval, so it will not appear in Marketplace search until accepted.
 
-**Testing prerelease 0.1.3:** The current 0.1.3 release is a prerelease for hardware validation. The Marketplace offers stable releases by default. After installing the repository, enable its **Pre-release** setting on the Marketplace device page (**Settings → Devices & services → Marketplace**) to receive prerelease versions. The latest stable release is currently 0.1.2.
-
-For Home Assistant **2026.10 and older**, use HACS to install the repository after it is accepted into the HACS default catalog. Enable the repository's prerelease option if you want to test version 0.1.3.
+For Home Assistant **2026.10 and older**, use HACS to install the repository after it is accepted into the HACS default catalog.
 
 ### Manual installation (fallback)
 
