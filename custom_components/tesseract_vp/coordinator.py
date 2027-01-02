@@ -160,6 +160,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             gap_detected = batch.gap_detected
 
             new_events = [event for event in events if event["id"] > previous_cursor]
+            scene_event = any(event.get("type") == "scene" for event in new_events)
             if self._webhook_confirmed and new_events:
                 unannounced = any(
                     event["id"] not in self._webhook_announced_ids
@@ -373,7 +374,8 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     )
 
             if (
-                self._last_scenes is None
+                scene_event
+                or self._last_scenes is None
                 or now - self._last_scenes
                 >= PRESET_DATA_REFRESH_INTERVAL.total_seconds()
             ):
