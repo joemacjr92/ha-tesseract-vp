@@ -3,7 +3,7 @@
 **Working branch:** `feature-validation`  
 **Baseline:** `main` at `2224aed24db89370a72c51821a4b36af263ad8e0` (v0.1.1)  
 **Current working head:** see the live `feature-validation` branch; this document avoids pinning a moving commit.  
-**Last updated:** 2027-01-02 — selector diagnostics completed; next focus is the remaining numeric-control audit
+**Last updated:** 2027-01-02 — defensive-gate code audit complete on feature-validation; pending live-device validation and release preparation
 
 ## Purpose
 
@@ -20,7 +20,7 @@ Preserve checks that protect against transport failures, invalid JSON, explicit 
 | Webhook fallback | **Addressed on feature-validation** | Retain fixed-cadence and webhook-refresh tests; validate delivery and request load on a live device. |
 | Scene inventory | **Addressed on feature-validation** | Retain mixed-inventory and reconciliation tests; validate against a live device. |
 | Setup validation | **Addressed on feature-validation** | Retain fallback and malformed-history tests; validate against supported device/API versions. |
-| Numeric controls | **API limit validation implemented and CI-verified; broader audit remains open** | Audit fallback ranges, transforms, fractional/end-point round-trips, HA step enforcement, and HDR target-nits zero semantics. Live-device validation remains separate. |
+| Numeric controls | **Broader audit complete; CI-verified** | Retain range/transform, round-trip, step, HDR output-mode, and malformed-number regression coverage; complete live-device validation before promotion. |
 | API response shape | **Shared object-response gate retained; CI passed** | Retain regression coverage; no runtime change indicated by the documented endpoint contracts. |
 | Selectors and sensors | **Signal-field recovery and selector unknown-value diagnostics implemented; CI passed** | Retain regression coverage; no further broad selector review planned unless a concrete unknown-state issue appears. |
 
@@ -152,15 +152,44 @@ The API reference documents `GET /api/status` as the source of `params`, `limits
 
 **Current validation stage:** Ready for live-device testing on `feature-validation`. Check entity creation and reported ranges against `/api/status`, malformed/missing-limit fallback behavior where practical, reversible setting writes and device readback, and transformed controls (especially Highlights and scale/offset controls). Do not promote or release until device testing and the remaining review are complete.
 
-#### Remaining numeric-control audit
+#### Broader numeric-control audit — complete on feature-validation
 
-The limit-validation issue is addressed, but the broader numeric-control audit remains open for separate review:
+The broader audit is complete. No unsupported changes were made to the existing fallback ranges, steps, precision, or scale/offset definitions.
 
-- Compare all picture-control fallback ranges and transformations against captured device limits.
-- Verify endpoint and fractional round-trips for scale/offset controls.
-- Determine whether Home Assistant service calls enforce advertised step alignment before adding redundant setter checks.
-- Keep the HDR target zero/default semantics unresolved until the API or live-device behavior establishes whether zero is writable or a sentinel.
-- Do not change fallback ranges, steps, precision, transformations, or write behavior without separate evidence and approval.
+**Fallback ranges and transforms**
+- Reviewed all 18 picture controls in number_specs.py against the captured API limits and the integration's conversion logic.
+- Confirmed the conversion pair remains Display = (API - Offset) * Scale and API = Display / Scale + Offset.
+- Confirmed negative-scale handling orders the resulting display bounds correctly; Highlights does not have a demonstrated range-direction defect.
+- Confirmed Mid-tone Scaling and percentage controls retain their intended scale/offset mappings.
+- Existing display precision is intentional. For example, an API fractional value rounded to integer display precision is expected to write back at that advertised precision; no defect was demonstrated.
+
+**Endpoint and fractional round-trips**
+- Added parameterized endpoint round-trip coverage for all 18 picture controls.
+- Added fractional-value round-trip cases for representative scale/offset controls, including Shadow Depth, Scene Brightness, Shadow Detail, Deep Lift, Black Floor Limit, and Black Floor Speed.
+- Added representative display-precision assertions.
+- Tests are in tests/test_number_limits.py; commit [9ca540c](https://github.com/joemacjr92/ha-tesseract-vp/commit/9ca540ca66a7984b6e7657a2aa6548dbd6fca438).
+
+**Home Assistant step enforcement**
+- Inspected Home Assistant's number service/entity implementation. The standard number service validates range but does not enforce alignment to native_step.
+- Added explicit native-step validation in TesseractPictureNumber.async_set_native_value(), anchored to the effective native minimum. Non-finite, out-of-range, and off-step values are rejected before any API write or refresh; valid writes retain the existing conversion and refresh path.
+- Added tests across all 18 picture controls for off-step rejection and first-step acceptance, plus NaN and infinity rejection.
+- Runtime commit [210f214](https://github.com/joemacjr92/ha-tesseract-vp/commit/210f214966a8191caffdba3a9a9cfd6b206d1be8); final lint correction [97b04e8](https://github.com/joemacjr92/ha-tesseract-vp/commit/97b04e8e8f66f4c19dcbcefdd84e06980541a550). CI workflow [#53258254291](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53258254291) passed all four jobs.
+
+**HDR target nits**
+- The captured API contract distinguishes current params, writable limits, and defaults. It reports target_nits_hdr defaulting to 0 while its minimum writable value is 20; the documentation does not establish that zero is writable.
+- Kept zero outside the writable range. The HDR target number entity is now available only when out_hdr is 1 (HDR10) or 3 (SDR-gamma picture flagged as HDR10); it is unavailable for modes 0 (SDR), 2 (HDR passthrough), and unknown/invalid modes. The setter independently guards inactive modes.
+- This avoids exposing an inactive control while preserving the documented HDR target use cases. Zero's deeper API meaning remains undocumented; the integration does not attempt to write zero.
+- Runtime commit [e3b6c0f](https://github.com/joemacjr92/ha-tesseract-vp/commit/e3b6c0fb8c40b51bc44daa561cbd2f5375940d55); regression coverage [e447506](https://github.com/joemacjr92/ha-tesseract-vp/commit/e4475060604b5aba239d70f522ef5375c68d32b7).
+
+**Malformed numeric API values**
+- Selector diagnostics exposed a remaining overflow path: an extremely large integer could raise OverflowError while converting an API scalar to float, or while determining whether the HDR target's output mode was active.
+- Hardened selector comparisons and the shared _numeric() conversion so unrepresentably large integers return an invalid/unknown result rather than crashing entity updates.
+- Added regression coverage for oversized positive and negative integers.
+- Selector comparison commits: [c300024](https://github.com/joemacjr92/ha-tesseract-vp/commit/c300024bcd4dea749e31928ca710dbda5611d6f0) and [06be31b](https://github.com/joemacjr92/ha-tesseract-vp/commit/06be31b4e27871ff881f0f46b37cfba908673acc). Final numeric parser/test commits: [113a8e6](https://github.com/joemacjr92/ha-tesseract-vp/commit/113a8e62a1013d545e7fa24db0943c95908b4362) and [a904810](https://github.com/joemacjr92/ha-tesseract-vp/commit/a904810e776c5ca73390140fffd211e2a45cc16e).
+
+**Validation result:** GitHub Actions workflow [#53260102852](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53260102852) passed on feature-validation at commit a904810e776c5ca73390140fffd211e2a45cc16e. Pytest, Ruff, Hassfest, and Integration JSON validation all passed. This is CI validation only; it does not establish live-device behavior.
+
+**Remaining numeric work:** live-device confirmation only. Check actual entity ranges, transformed values, accepted/rejected step values, HDR target availability as out_hdr changes, and device readback for representative writes. Do not reinterpret target_nits_hdr: 0 without new authoritative evidence.
 
 ### 6. API response shape — investigation complete; shared gate retained
 
@@ -216,45 +245,51 @@ A malformed field is not permanently marked invalid. Each successful poll is par
 
 **Validation status:** signal-field recovery implementation and HA recovery test passed CI run [#402](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53255065203). Selector diagnostic implementation and regression coverage are on `feature-validation` (runtime commits [c7afe34](https://github.com/joemacjr92/ha-tesseract-vp/commit/c7afe34aa9ec7f67241fd97a6e7db06b059bf905) and [c33e0d5](https://github.com/joemacjr92/ha-tesseract-vp/commit/c33e0d520fe5dea17030a7dda0c9a77a61d0909f); test commits [ba56091](https://github.com/joemacjr92/ha-tesseract-vp/commit/ba56091e1c0c87730a1fcd24cbd65c1451f9f211) and [e45ce10](https://github.com/joemacjr92/ha-tesseract-vp/commit/e45ce10e379759ed950013500cdc323075074951)). CI run [#408](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53256011980) passed all four jobs: tests, lint, Hassfest, and JSON validation.
 
-## Next audit session — numeric controls
+## Audit completion and release readiness
 
-The next code-audit task is the **remaining numeric-control audit**, not another round of API-limit validation. The shared limit parser and its regression coverage are already implemented and CI-verified. Do not reopen that work unless the deeper review finds a concrete defect.
+All seven defensive-gate areas in this document have been investigated and implemented or deliberately retained on feature-validation:
 
-Start by inspecting the current remote `feature-validation` branch, especially:
+1. Picture Delay refresh lifecycle.
+2. Event handling and unreliable-history recovery.
+3. Webhook fallback and fixed two-second event polling.
+4. Scene inventory validation and per-entry tolerance.
+5. Setup validation and host-based name fallback.
+6. Numeric controls, including API limits, transformations, round-trips, native-step enforcement, HDR target output-mode availability, and oversized numeric values.
+7. API response-shape validation and signal/selector unknown-value handling.
 
-- `custom_components/tesseract_vp/number.py`
-- `custom_components/tesseract_vp/number_specs.py`
-- `tests/test_number_limits.py`
-- `tests/test_home_assistant.py`
-- The captured API reference `docs/API-nightly-20261229.md` on `backup/feature-validation-2027-01-01`, plus any newer relevant API documentation or device captures.
+The current feature-validation head is a904810e776c5ca73390140fffd211e2a45cc16e, 64 commits ahead of main with no commits behind it. The latest full validation workflow [#53260102852](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53260102852) passed all four jobs: pytest, Ruff, Hassfest, and Integration JSON validation.
 
-Review in this order:
+### Remaining before release
 
-1. Compare every picture-control fallback range and scale/offset transformation with the captured device limits and parameter definitions.
-2. Check fractional values and both endpoints for round-trip correctness between HA entity values and API values, with particular attention to negative-scale controls such as Highlights.
-3. Establish from Home Assistant's actual number service/entity behavior whether advertised step alignment is already enforced; do not add redundant setter validation without evidence.
-4. Investigate the meaning of `target_nits_hdr: 0` using authoritative API documentation or observed device behavior. Keep it unresolved if evidence is insufficient; do not infer that zero is either writable or merely a sentinel.
-5. For each concrete issue, describe the current gate, valid behavior it could reject, trade-offs, and exact regression tests. Propose the smallest change and wait for approval before editing code.
+**Live-device validation**
+- Confirm Picture Delay refresh and recovery during stable playback, input changes, and transient API failures.
+- Confirm event delivery/recovery and the operational impact of the fixed two-second /api/events polling cadence.
+- Confirm webhook registration, test receipt, prompt refresh, and polling fallback.
+- Confirm saved-scene inventory reconciliation with valid, empty, and (if safely reproducible) mixed/malformed inventory data.
+- Confirm setup when name metadata is missing/unavailable and recovery from unreliable event history.
+- Confirm numeric entity ranges, transformed writes/readback, native-step rejection, and HDR target entity availability for output modes 0/1/2/3.
+- Confirm selector unknown-value behavior and signal-field recovery if a suitable device/API response can be observed.
 
-Keep the API-limit implementation, existing fallback ranges, steps, precision, transformations, and write behavior unchanged unless a specific discrepancy is demonstrated and approved. Continue to work only on `feature-validation`; remote GitHub is authoritative. No changes to `main`, merges, PRs, tags, or releases without explicit approval.
+**Release documentation and packaging**
+- The current README is not release-ready: it still describes the old adaptive webhook polling behavior (2-second polling lengthening to 15 seconds), while the implementation now polls events every 2 seconds continuously and uses webhooks as an additional prompt-refresh trigger.
+- README release banner still says 0.1.0; current main and latest published release are 0.1.1.
+- The manifest on both main and feature-validation is still version 0.1.1. Select the next version only after reviewing the complete feature delta and intended release scope.
+- Review the README, installation/update instructions, entity/service descriptions, and release notes against current code.
+- Validate the release ZIP and SHA256 asset workflow before publishing.
 
-Live-device validation remains a separate outstanding task for the already implemented hardening. Do not describe CI success as device validation or promote the branch based on CI alone.
-
-## Investigation workflow
-
-For each item:
-
-1. Start from the current `feature-validation` head and inspect the relevant implementation, tests, upstream docs, and upstream code where available.
-2. State the exact gate, the valid behavior it may reject, and the failure mode the gate was originally protecting against.
-3. Decide whether the gate is necessary, too broad, or simply needs better observability.
-4. Propose the smallest change and regression tests before implementation.
-5. Implement one item at a time; run focused tests and then the full project validation suite.
-6. Report behavior changes and remaining risks. Do not merge, tag, release, or modify `main` without explicit approval.
+**Promotion/release workflow**
+- main is currently 2224aed24db89370a72c51821a4b36af263ad8e0 (v0.1.1).
+- feature-validation is a direct descendant of main (64 commits ahead, zero behind). No changes have been made to main.
+- The release workflow .github/workflows/build-integration.yml runs on a published GitHub release, checks that the tag is v<manifest version>, packages custom_components/tesseract_vp, verifies package structure/checksum, and uploads the ZIP and SHA256 file to that release.
+- The workflow's manual-dispatch path is restricted to legacy test refs; do not use it as a release shortcut. A real published release event is the intended asset-publication path.
+- Before release, promote the reviewed feature branch to main through the agreed GitHub process, ensure the version in manifest.json matches the intended release tag, and verify that the release tag points to the intended main commit.
+- Do not merge, tag, publish a release, or manually dispatch a release workflow without the user's explicit approval.
 
 ## Branch safety and provenance
 
-- `main` remains the release-ready baseline and is unchanged by this work.
-- `feature-validation` is now based directly on `main` plus the Picture Delay fix.
-- The former feature-validation tip was preserved at `backup/feature-validation-2027-01-01` (commit `4d86dce723c686321e47a148db6d72415213f3cb`).
-- Do not restore the old branch history or merge it wholesale. Its only unique runtime-relevant test change was already superseded by the current Picture Delay behavior.
-- Do not merge PR #6 or make any release action unless explicitly asked. The same fix is already present on `feature-validation` for continued investigation.
+- main remains the release-ready baseline and has not been modified by the hardening work.
+- feature-validation contains the 64-commit hardening delta directly on top of main.
+- The former feature-validation tip was preserved at backup/feature-validation-2027-01-01 (commit 4d86dce723c686321e47a148db6d72415213f3cb).
+- Do not restore the old branch history or merge it wholesale. Its prior changes were superseded by the current branch structure.
+- GitHub remote is authoritative. Inspect the current remote branch and workflow results before each promotion step.
+- No merges, tags, releases, or manual release workflow dispatches without explicit user approval.
