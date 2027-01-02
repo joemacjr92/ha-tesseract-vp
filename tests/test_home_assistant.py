@@ -1843,3 +1843,32 @@ async def test_selectors_expose_unsupported_scalar_values_safely(hass, monkeypat
 def test_numeric_rejects_integers_outside_float_range(value):
     """Unrepresentably large API integers are treated as invalid values."""
     assert _numeric(value) is None
+
+
+async def test_reconfigure_updates_address_without_replacing_entry(
+    hass, monkeypatch
+):
+    """Reconfigure changes host/port and unique ID while retaining entry ID."""
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.unique_id = "192.0.2.20:8090"
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": "reconfigure", "entry_id": entry.entry_id},
+    )
+    assert result["type"] == "form"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_HOST: "192.0.2.21", CONF_PORT: 8091},
+    )
+
+    assert result["type"] == "abort"
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_HOST] == "192.0.2.21"
+    assert entry.data[CONF_PORT] == 8091
+    assert entry.unique_id == "192.0.2.21:8091"
+    assert entry.entry_id in hass.data[DOMAIN]

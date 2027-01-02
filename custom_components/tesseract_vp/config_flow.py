@@ -70,6 +70,91 @@ class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="user", data_schema=schema, errors=errors
         )
 
+    async def async_step_reconfigure(self, user_input=None):
+        """Allow the device address to change without replacing the HA device."""
+        config_entry = self._get_reconfigure_entry()
+        errors = {}
+        if user_input is not None:
+            host = user_input[CONF_HOST].strip()
+            port = user_input[CONF_PORT]
+            new_unique_id = f"{host}:{port}"
+            duplicate = next(
+                (
+                    entry
+                    for entry in self.hass.config_entries.async_entries(DOMAIN)
+                    if entry.entry_id != config_entry.entry_id
+                    and entry.unique_id == new_unique_id
+                ),
+                None,
+            )
+            if duplicate is not None:
+                errors["base"] = "already_configured"
+            else:
+                api = TesseractVPApi(
+                    host, port, async_get_clientsession(self.hass)
+                )
+                try:
+                    try:
+                        device = await api.get_name()
+                    except TesseractVPError:
+                        device = {}
+                    parse_event_batch(await api.get_events(0))
+                except (TesseractVPError, ValueError):
+                    errors["base"] = "cannot_connect"
+                else:
+                    coordinator = self.hass.data.get(DOMAIN, {}).get(
+                        config_entry.entry_id
+                    )
+                    old_host = config_entry.data.get(CONF_HOST)
+                    old_port = config_entry.data.get(CONF_PORT)
+                    old_url = coordinator.webhook_url if coordinator else None
+                    if old_url and (host != old_host or port != old_port):
+                        try:
+                            current = await coordinator.api.get_webhooks()
+                            urls = current.get("urls", [])
+                            if not isinstance(urls, list) or not all(
+                                isinstance(item, str) for item in urls
+                            ):
+                                raise TesseractVPError(
+                                    "Cube returned an invalid webhook URL list"
+                                )
+                            remaining = [item for item in urls if item != old_url]
+                            if remaining != urls:
+                                await coordinator.api.set_webhooks(remaining)
+                        except TesseractVPError:
+                            errors["base"] = "cannot_connect"
+                    if not errors:
+                        device_name = (
+                            device.get("name") if isinstance(device, dict) else None
+                        )
+                        if not isinstance(device_name, str) or not device_name.strip():
+                            device_name = None
+                        title = str(device_name or f"Tesseract VP ({host})")
+                        self.hass.config_entries.async_update_entry(
+                            config_entry,
+                            data={**config_entry.data, CONF_HOST: host, CONF_PORT: port},
+                            title=title,
+                            unique_id=new_unique_id,
+                        )
+                        await self.hass.config_entries.async_reload(
+                            config_entry.entry_id
+                        )
+                        return self.async_abort(reason="reconfigure_successful")
+
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_HOST, default=config_entry.data[CONF_HOST]
+                ): str,
+                vol.Optional(
+                    CONF_PORT, default=config_entry.data[CONF_PORT]
+                ): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
+            }
+        )
+        return self.async_show_form(
+            step_id="reconfigure", data_schema=schema, errors=errors
+        )
+
 
 
 class TesseractVPOptionsFlow(config_entries.OptionsFlow):
