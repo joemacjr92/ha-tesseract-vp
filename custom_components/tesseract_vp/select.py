@@ -15,6 +15,17 @@ from .api import TesseractVPError
 from .entity import TesseractVPEntity
 
 
+def _matches_aspect_ratio(value: Any, expected: float) -> bool:
+    """Return whether a numeric API value matches a supported aspect ratio."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        numeric = float(value)
+    except (OverflowError, ValueError):
+        return False
+    return math.isfinite(numeric) and abs(numeric - expected) <= 1e-6
+
+
 def _unsupported_scalar(value: Any, supported: bool) -> dict[str, Any]:
     """Expose an unsupported scalar value without publishing malformed payloads."""
     if supported or isinstance(value, bool) or value is None:
@@ -258,7 +269,7 @@ class TesseractAspectRatioSelect(TesseractVPEntity, SelectEntity):
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             return None
         for label, api_value in ASPECT_RATIO_VALUES.items():
-            if abs(float(value) - api_value) <= 1e-6:
+            if _matches_aspect_ratio(value, api_value):
                 return label
         return None
 
@@ -268,13 +279,9 @@ class TesseractAspectRatioSelect(TesseractVPEntity, SelectEntity):
         status = self.coordinator.data.get("status", {})
         params = status.get("params", {}) if isinstance(status, dict) else {}
         value = params.get("aspect_force") if isinstance(params, dict) else None
-        supported = (
-            not isinstance(value, bool)
-            and isinstance(value, (int, float))
-            and any(
-                abs(float(value) - api_value) <= 1e-6
-                for api_value in ASPECT_RATIO_VALUES.values()
-            )
+        supported = any(
+            _matches_aspect_ratio(value, api_value)
+            for api_value in ASPECT_RATIO_VALUES.values()
         )
         return _unsupported_scalar(value, supported)
 
