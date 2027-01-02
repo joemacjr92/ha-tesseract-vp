@@ -67,8 +67,13 @@ def _numeric(value: Any) -> float | None:
 
 def _finite_numeric(value: Any) -> float | None:
     """Return a finite numeric value suitable for an entity limit."""
-    numeric = _numeric(value)
-    return numeric if numeric is not None and math.isfinite(numeric) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        numeric = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return numeric if math.isfinite(numeric) else None
 
 
 def _validated_limits(
