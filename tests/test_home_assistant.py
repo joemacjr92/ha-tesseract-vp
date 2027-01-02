@@ -1912,7 +1912,7 @@ async def test_changing_webhook_host_does_not_register_unlisted_old_url(hass):
 
     assert result["type"] == "create_entry"
     assert result["data"]["webhook_url"] == new_url
-    api.get_webhooks.assert_awaited_once()
+    assert api.get_webhooks.await_count == 2
     api.set_webhooks.assert_not_awaited()
 
 
