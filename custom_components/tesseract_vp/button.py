@@ -1,6 +1,7 @@
 """DTM preset recall and saved-scene buttons for Tesseract VP."""
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 from typing import Any
@@ -18,12 +19,36 @@ _LOGGER = logging.getLogger(__name__)
 DTM_SLOTS = (1, 2, 3)
 
 
+def _saved_scene_names(payload: Any) -> tuple[str, ...] | None:
+    """Return a validated saved-scene inventory, or None for unsafe data."""
+    if (
+        not isinstance(payload, dict)
+        or type(payload.get("saved")) is not bool
+        or not isinstance(payload.get("scenes"), list)
+    ):
+        return None
+    if not payload["saved"]:
+        return ()
+
+    names: list[str] = []
+    for scene in payload["scenes"]:
+        if not isinstance(scene, dict):
+            return None
+        name = scene.get("name")
+        if not isinstance(name, str) or not name.strip():
+            return None
+        normalized = name.strip()
+        if normalized not in names:
+            names.append(normalized)
+    return tuple(names)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up one recall button for each DTM preset slot."""
+    """Set up fixed buttons and dynamically reconcile saved-scene buttons."""
     coordinator = hass.data["tesseract_vp"][entry.entry_id]
     entities = [
         TesseractAspectShapeButton(
@@ -44,21 +69,54 @@ async def async_setup_entry(
         TesseractDtmPresetButton(coordinator, entry.entry_id, slot)
         for slot in DTM_SLOTS
     )
-    scene_payload = coordinator.data.get("scenes", {})
-    scenes = (
-        scene_payload.get("scenes", [])
-        if isinstance(scene_payload, dict) and scene_payload.get("saved") is True
-        else []
+
+    initial_names = _saved_scene_names(coordinator.data.get("scenes"))
+    scene_entities = {
+        name: TesseractSceneButton(coordinator, entry.entry_id, name)
+        for name in (initial_names or ())
+    }
+    async_add_entities([*entities, *scene_entities.values()])
+
+    reconcile_lock = asyncio.Lock()
+
+    async def _async_reconcile_scenes() -> None:
+        """Add new scene buttons and remove only obsolete scene entities."""
+        async with reconcile_lock:
+            names = _saved_scene_names(
+                (coordinator.data or {}).get("scenes")
+            )
+            if names is None:
+                _LOGGER.warning(
+                    "Ignoring invalid Tesseract VP scene inventory for %s; "
+                    "existing scene buttons are retained",
+                    entry.entry_id,
+                )
+                return
+
+            desired_names = set(names)
+            additions = [
+                TesseractSceneButton(coordinator, entry.entry_id, name)
+                for name in names
+                if name not in scene_entities
+            ]
+            for entity in additions:
+                scene_entities[entity._scene_name] = entity
+            if additions:
+                async_add_entities(additions)
+
+            for name in tuple(scene_entities):
+                if name in desired_names:
+                    continue
+                entity = scene_entities.pop(name)
+                await entity.async_remove(force_remove=True)
+
+    def _schedule_scene_reconciliation() -> None:
+        """Reconcile after the coordinator publishes a new scene snapshot."""
+        hass.async_create_task(_async_reconcile_scenes())
+
+    entry.async_on_unload(
+        coordinator.async_add_listener(_schedule_scene_reconciliation)
     )
-    if isinstance(scenes, list):
-        entities.extend(
-            TesseractSceneButton(coordinator, entry.entry_id, scene["name"])
-            for scene in scenes
-            if isinstance(scene, dict)
-            and isinstance(scene.get("name"), str)
-            and scene["name"].strip()
-        )
-    async_add_entities(entities)
 
 
 class TesseractDtmPresetButton(TesseractVPEntity, ButtonEntity):
