@@ -79,3 +79,40 @@ Potential scope to validate against the API and current coordinator:
 - Prefer event-driven updates from `/api/events` plus existing status snapshots; do not introduce a new high-frequency poll.
 - Test API parameter encoding, status readback, unsupported/missing values, and no-write setup behavior.
 - Update README, HANDOFF, NEXT_STEPS, translations, and tests with any approved entities.
+
+
+## Next review: Saved Scenes findings and decisions
+
+The saved-scenes investigation is complete; no code or device changes were made.
+Review Section 23 of `docs/HANDOFF.md` before proceeding.
+
+Key findings:
+- One uncategorized action button is created for each saved scene when the
+  button platform is first set up. Built-in scenes (`saved: false`) are excluded.
+- Scene inventory is polled every 60 seconds, but the button entity list is not
+  dynamically reconciled. Reload the integration after scene edits.
+- The existing `tesseract_vp.run_scene` service and per-scene buttons should
+  remain the supported execution surfaces.
+- `GET /api/scenes` also returns current-running and last-run information,
+  which the integration does not currently expose.
+- The API's scene editing endpoint replaces the entire scene list and should
+  not be exposed casually in HA.
+
+In the next chat:
+1. Fetch latest remote `feature-validation`, inspect the latest GitHub Actions
+   run, and read current source/docs before changing anything.
+2. Present the Scene review choices from HANDOFF Section 23:
+   - Keep the current reload-required scene-button behavior, or approve work
+     to dynamically reconcile additions/renames/deletions.
+   - Decide whether a compact read-only Scene Status diagnostic entity is
+     worth adding, or whether the existing API status should remain unused.
+   - Keep scene editing out of scope.
+3. Do not implement until the user explicitly approves the selected changes.
+4. After the Scenes decision, review Automation Rules as a separate API group.
+   Inspect the exact `/api/rules` response, event behavior, and possible HA
+   value. Keep rule editing/testing/pause operations out of scope unless
+   explicitly approved.
+5. If implementation is approved, work only on `feature-validation`, add
+   tests, update README/HANDOFF/NEXT_STEPS, and verify GitHub Actions. Do not
+   change `main`, create PRs, merge, tag, release, publish, or manually
+   dispatch workflows without explicit approval.
