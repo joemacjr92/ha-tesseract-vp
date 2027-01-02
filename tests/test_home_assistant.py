@@ -540,6 +540,63 @@ async def test_output_select_does_not_optimistically_change_on_write_error(
     TesseractVPApi.set_params.assert_awaited_once_with({"out_hdr": 1})
 
 
+
+async def test_hdr_target_nits_availability_tracks_output_mode(hass, monkeypatch):
+    """HDR target is editable only for output modes that use its target peak."""
+    from homeassistant.exceptions import HomeAssistantError
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    entity_id = "number.theater_tesseract_tone_mapping_hdr_target_nits"
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    entity = hass.data["entity_components"]["number"].get_entity(entity_id)
+
+    # SDR output: the API reports zero by default, but the control is inactive.
+    assert hass.states.get(entity_id).state == "unavailable"
+    assert entity.available is False
+    with pytest.raises(HomeAssistantError, match="only be changed"):
+        await entity.async_set_native_value(500)
+    TesseractVPApi.set_params.assert_not_awaited()
+
+    for mode, should_be_available in ((1, True), (2, False), (3, True), (0, False)):
+        data = dict(coordinator.data)
+        status = dict(data["status"])
+        params = dict(status["params"])
+        params["out_hdr"] = mode
+        status["params"] = params
+        data["status"] = status
+        coordinator.async_set_updated_data(data)
+        await hass.async_block_till_done()
+
+        assert entity.available is should_be_available
+        assert (hass.states.get(entity_id).state != "unavailable") is should_be_available
+
+        if should_be_available:
+            await entity.async_set_native_value(500)
+            TesseractVPApi.set_params.assert_awaited_with({"target_nits_hdr": 500})
+            TesseractVPApi.set_params.reset_mock()
+        else:
+            with pytest.raises(HomeAssistantError, match="only be changed"):
+                await entity.async_set_native_value(500)
+            TesseractVPApi.set_params.assert_not_awaited()
+
+    # An unknown output mode is not assumed to use the HDR target.
+    data = dict(coordinator.data)
+    status = dict(data["status"])
+    params = dict(status["params"])
+    params["out_hdr"] = 99
+    status["params"] = params
+    data["status"] = status
+    coordinator.async_set_updated_data(data)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "unavailable"
+
+
 async def test_config_entry_unloads_cleanly(hass, monkeypatch):
     """Unloading removes platforms and the coordinator from integration data."""
     await _patch_api(monkeypatch)
