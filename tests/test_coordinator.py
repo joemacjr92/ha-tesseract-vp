@@ -583,7 +583,9 @@ async def test_action_refresh_updates_scene_profile_and_hdmi_snapshots(
     """Successful actions can refresh all affected read-only snapshots."""
     api = _api([_batch(1, [])])
     coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
-    coordinator.async_set_updated_data({"status": {}, "hdmi": {}, "scenes": {}, "profiles": {}})
+    coordinator.async_set_updated_data(
+        {"status": {}, "hdmi": {}, "scenes": {}, "profiles": {}}
+    )
     api.get_status.return_value = {"curve_peak": 220}
     api.get_hdmi.return_value = {"on": False, "lag_us": 150000}
     api.get_scenes.return_value = {"saved": True, "scenes": [{"name": "Updated"}]}

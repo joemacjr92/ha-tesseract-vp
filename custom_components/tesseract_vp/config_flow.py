@@ -97,15 +97,45 @@ class TesseractVPOptionsFlow(config_entries.OptionsFlow):
                     if host
                     else None
                 )
-                return self.async_create_entry(
-                    title="",
-                    data={
-                        "webhook_host": host,
-                        "webhook_port": port,
-                        "webhook_id": webhook_id,
-                        "webhook_url": webhook_url,
-                    },
+                coordinator = self.hass.data.get(DOMAIN, {}).get(
+                    config_entry.entry_id
                 )
+                old_url = coordinator.webhook_url if coordinator else None
+                if old_url and old_url != webhook_url:
+                    try:
+                        current = await coordinator.api.get_webhooks()
+                        urls = current.get("urls", [])
+                        if not isinstance(urls, list) or not all(
+                            isinstance(item, str) for item in urls
+                        ):
+                            raise TesseractVPError(
+                                "Cube returned an invalid webhook URL list"
+                            )
+                        remaining = [item for item in urls if item != old_url]
+                        if remaining != urls:
+                            await coordinator.api.set_webhooks(remaining)
+                    except TesseractVPError:
+                        errors["base"] = "cannot_connect"
+                    else:
+                        return self.async_create_entry(
+                            title="",
+                            data={
+                                "webhook_host": host,
+                                "webhook_port": port,
+                                "webhook_id": webhook_id,
+                                "webhook_url": webhook_url,
+                            },
+                        )
+                else:
+                    return self.async_create_entry(
+                        title="",
+                        data={
+                            "webhook_host": host,
+                            "webhook_port": port,
+                            "webhook_id": webhook_id,
+                            "webhook_url": webhook_url,
+                        },
+                    )
 
         schema = vol.Schema(
             {

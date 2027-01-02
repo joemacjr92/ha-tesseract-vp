@@ -467,7 +467,11 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # action-triggered readback that completed while this poll awaited IO.
             latest_data = dict(self.data or {})
             latest_data.update(
-                {"state": state, "last": self._last_event_id, "gap_detected": gap_detected}
+                {
+                    "state": state,
+                    "last": self._last_event_id,
+                    "gap_detected": gap_detected,
+                }
             )
             for key in refreshed_keys:
                 if self._data_generations.get(key, 0) == poll_generations.get(key, 0):

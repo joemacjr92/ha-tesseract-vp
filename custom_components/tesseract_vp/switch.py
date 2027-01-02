@@ -40,12 +40,16 @@ class TesseractHDMISwitch(TesseractVPEntity, SwitchEntity):
         try:
             await self.coordinator.api.set_hdmi(True)
         except TesseractVPError as err:
-            raise HomeAssistantError(f"Unable to enable HDMI input video layer: {err}") from err
+            raise HomeAssistantError(
+                f"Unable to enable HDMI input video layer: {err}"
+            ) from err
         await self.coordinator.async_refresh_action_state(refresh_hdmi=True)
 
     async def async_turn_off(self, **kwargs):
         try:
             await self.coordinator.api.set_hdmi(False)
         except TesseractVPError as err:
-            raise HomeAssistantError(f"Unable to disable HDMI input video layer: {err}") from err
+            raise HomeAssistantError(
+                f"Unable to disable HDMI input video layer: {err}"
+            ) from err
         await self.coordinator.async_refresh_action_state(refresh_hdmi=True)

@@ -73,14 +73,11 @@ async def _async_update_listener(
 
 
 async def _async_remove_registered_webhook(
-    coordinator: TesseractVPCoordinator,
+    api: TesseractVPApi, url: str, entry_id: str
 ) -> None:
-    """Remove only this integration's previous URL from the Cube."""
-    url = coordinator.webhook_url
-    if not url:
-        return
+    """Remove only this integration's URL from the Cube."""
     try:
-        current = await coordinator.api.get_webhooks()
+        current = await api.get_webhooks()
         urls = current.get("urls", [])
         if not isinstance(urls, list) or not all(
             isinstance(item, str) for item in urls
@@ -88,18 +85,18 @@ async def _async_remove_registered_webhook(
             _LOGGER.warning(
                 "Cannot safely clean up the previous Tesseract VP webhook for %s: "
                 "the Cube returned an invalid URL list",
-                coordinator.entry_id,
+                entry_id,
             )
             return
         remaining = [item for item in urls if item != url]
         if remaining != urls:
-            await coordinator.api.set_webhooks(remaining)
+            await api.set_webhooks(remaining)
     except TesseractVPError as err:
         # Unload must remain possible when the Cube is offline. The stale URL
         # is reported so it can be removed manually or on a later setup.
         _LOGGER.warning(
             "Unable to remove the previous Tesseract VP webhook URL for %s: %s",
-            coordinator.entry_id,
+            entry_id,
             err,
         )
 
@@ -112,6 +109,20 @@ async def async_unload_entry(
     if unload_ok:
         coordinator = hass.data[DOMAIN].pop(entry.entry_id)
         coordinator.async_stop_webhook_tasks()
-        await _async_remove_registered_webhook(coordinator)
         async_unregister_endpoint(hass, entry)
     return unload_ok
+
+
+async def async_remove_entry(
+    hass: HomeAssistant, entry: TesseractVPConfigEntry
+) -> None:
+    """Remove the remote webhook only when the config entry is deleted."""
+    url = entry.options.get("webhook_url")
+    if not url:
+        return
+    api = TesseractVPApi(
+        entry.data[CONF_HOST],
+        entry.data[CONF_PORT],
+        async_get_clientsession(hass),
+    )
+    await _async_remove_registered_webhook(api, url, entry.entry_id)
