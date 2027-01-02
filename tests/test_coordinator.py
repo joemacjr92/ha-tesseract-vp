@@ -193,24 +193,20 @@ async def test_status_and_match_are_refreshed_as_read_only_snapshots(
 
 
 
-async def test_picture_delay_is_unavailable_until_paired_status_is_held(
+async def test_picture_delay_is_published_without_held_controller_state(
     hass: HomeAssistant,
 ):
-    """An unsettled timing snapshot is not exposed as a current delay."""
-    api = _api([_batch(1, []), _batch(2, [])])
-    api.get_status.side_effect = [
-        {"hdmi_delay": {"state": "settling", "us": 149773}},
-        {"hdmi_delay": {"state": "held", "us": 149773}},
-    ]
+    """A valid paired HDMI lag is published even while the delay controller settles."""
+    api = _api([_batch(1, [])])
+    api.get_status.return_value = {
+        "hdmi_delay": {"state": "settling", "us": 149773}
+    }
     coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
 
-    first = await coordinator._async_update_data()
-    assert first["picture_delay"] is None
+    data = await coordinator._async_update_data()
 
-    second = await coordinator._async_update_data()
-    assert second["picture_delay"]["hdmi"]["lag_us"] == 151586
-    assert second["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
-
+    assert data["picture_delay"]["hdmi"]["lag_us"] == 151586
+    assert data["picture_delay"]["status"]["hdmi_delay"]["state"] == "settling"
 
 async def test_picture_delay_failed_paired_hdmi_read_is_unavailable(
     hass: HomeAssistant,
@@ -252,24 +248,23 @@ async def test_webhook_receipt_confirms_delivery_and_coalesces_refresh(hass):
 
 
 
-async def test_picture_delay_timeout_stays_unavailable(hass: HomeAssistant):
-    """The bounded settle window ends without publishing an unsettled value."""
+async def test_picture_delay_is_not_paired_outside_input_retry_window(
+    hass: HomeAssistant,
+):
+    """The coordinator does not build a paired snapshot after the retry window."""
     api = _api([_batch(1, []), _batch(2, [])])
-    api.get_status.return_value = {
-        "hdmi_delay": {"state": "settling", "us": 149773}
-    }
     coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    coordinator._picture_delay_signature = ("org.xbmc.kodi", None, None, None)
+    coordinator._picture_delay_retry_until = 0
 
     first = await coordinator._async_update_data()
     assert first["picture_delay"] is None
     paired_reads = api.get_hdmi.await_count
 
-    coordinator._picture_delay_retry_until = 0
     second = await coordinator._async_update_data()
 
     assert second["picture_delay"] is None
     assert api.get_hdmi.await_count == paired_reads
-
 
 async def test_picture_delay_status_failure_never_publishes_partial_pair(
     hass: HomeAssistant,
