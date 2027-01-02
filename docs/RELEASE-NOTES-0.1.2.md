@@ -8,11 +8,13 @@ Version 0.1.2 is a reliability and defensive-hardening release. It improves resi
 
 - **Picture Delay lifecycle:** refresh paired HDMI/status measurements periodically, on input changes, and when a webhook prompts a refresh; recover cleanly after a failed paired read.
 - **Event processing:** preserve valid current-state snapshots when retained event history is unreliable, suppress partial or discontinuous event dispatch, and resynchronize the event cursor safely.
-- **Webhook behavior:** keep `/api/events` polling at a fixed two-second cadence. Webhooks provide an additional prompt-refresh trigger and do not replace polling.
+- **Webhook behavior:** keep `/api/events` polling at a fixed two-second cadence. Webhooks provide an additional prompt-refresh trigger and do not replace polling. Changing or clearing an existing webhook destination now verifies that the old URL is actually registered before attempting replacement; changes fail with a translated explanation if the Cube is unreachable.
 - **Scene inventory and setup:** tolerate malformed individual scene entries, avoid destructive reconciliation from malformed top-level inventory, and allow setup to fall back when optional device-name metadata is unavailable.
 - **Numeric controls:** validate documented ranges, conversions, fractional values, and native-step alignment; prevent invalid writes; expose HDR target nits only in supported output modes; safely handle oversized numeric API values.
 - **Selectors and signal diagnostics:** isolate malformed signal fields so valid sibling data can continue updating, recover automatically when fields become valid again, and expose unsupported selector values diagnostically without offering unsupported write choices.
 - **API validation:** retain strict successful-object response validation and explicit API error handling where the documented API contract supports it.
+- **Endpoint availability:** track consecutive read failures independently for supplementary API endpoints. Entities backed by an endpoint become unavailable after three consecutive failed reads and recover after a successful read; event-backed playback entities remain independent.
+- **Translations:** add the missing reconfigure step, successful reconfigure message, and explicit webhook-update failure text.
 
 ## Compatibility and behavior notes
 
