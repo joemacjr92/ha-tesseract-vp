@@ -1,6 +1,7 @@
 """Configurable target-nits controls for Tesseract VP."""
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from homeassistant.components.number import NumberEntity, NumberMode
@@ -64,6 +65,38 @@ def _numeric(value: Any) -> float | None:
     return float(value)
 
 
+def _finite_numeric(value: Any) -> float | None:
+    """Return a finite numeric value suitable for an entity limit."""
+    numeric = _numeric(value)
+    return numeric if numeric is not None and math.isfinite(numeric) else None
+
+
+def _validated_limits(
+    setting: Any, fallback_min: float, fallback_max: float
+) -> tuple[float, float]:
+    """Return a complete, ordered pair of finite device limits or safe fallbacks.
+
+    The API reports either a {min, max} object or a two-item sequence. Missing
+    or invalid individual bounds use their corresponding fallback. An invalid
+    shape or reversed resulting range uses both fallbacks.
+    """
+    if isinstance(setting, dict):
+        raw_min = setting.get("min")
+        raw_max = setting.get("max")
+    elif isinstance(setting, (list, tuple)) and len(setting) == 2:
+        raw_min, raw_max = setting
+    else:
+        return fallback_min, fallback_max
+
+    minimum = _finite_numeric(raw_min)
+    maximum = _finite_numeric(raw_max)
+    minimum = fallback_min if minimum is None else minimum
+    maximum = fallback_max if maximum is None else maximum
+
+    if minimum > maximum:
+        return fallback_min, fallback_max
+    return minimum, maximum
+
 class TesseractTargetNitsNumber(TesseractVPEntity, NumberEntity):
     """A numeric processing parameter read back from /api/status."""
 
@@ -107,21 +140,14 @@ class TesseractTargetNitsNumber(TesseractVPEntity, NumberEntity):
         params = status.get("params", {})
         return _numeric(params.get(self._parameter))
 
-    def _limit(self, bound: str, fallback: float) -> float:
-        """Use the device-reported limit when available."""
+    def _limits(self) -> tuple[float, float]:
+        """Return validated device limits, falling back safely when malformed."""
         status = self.coordinator.data.get("status", {})
         limits = status.get("limits", {})
         setting = limits.get(self._parameter) if isinstance(limits, dict) else None
-        if isinstance(setting, dict):
-            value = _numeric(setting.get(bound))
-            if value is not None:
-                return value
-        if isinstance(setting, (list, tuple)) and len(setting) >= 2:
-            index = 0 if bound == "min" else 1
-            value = _numeric(setting[index])
-            if value is not None:
-                return value
-        return fallback
+        return _validated_limits(
+            setting, self._fallback_min, self._fallback_max
+        )
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -148,11 +174,11 @@ class TesseractTargetNitsNumber(TesseractVPEntity, NumberEntity):
 
     @property
     def native_min_value(self) -> float:
-        return self._limit("min", self._fallback_min)
+        return self._limits()[0]
 
     @property
     def native_max_value(self) -> float:
-        return self._limit("max", self._fallback_max)
+        return self._limits()[1]
 
     async def async_set_native_value(self, value: float) -> None:
         """Write the parameter and immediately confirm it from device status."""
@@ -210,20 +236,30 @@ class TesseractPictureNumber(TesseractVPEntity, NumberEntity):
         numeric = _numeric(value)
         return self._api_to_display(numeric) if numeric is not None else None
 
-    def _limit(self, index, fallback):
+    def _display_limits(self) -> tuple[float, float]:
+        """Validate API-space bounds before converting them to display space."""
         _, bounds = self._api_bounds()
-        if not isinstance(bounds, (list, tuple)) or len(bounds) != 2:
-            return fallback
-        numeric = _numeric(bounds[index])
-        return self._api_to_display(numeric) if numeric is not None else fallback
+        api_endpoints = (
+            self._spec["min"] / self._spec["scale"] + self._spec["offset"],
+            self._spec["max"] / self._spec["scale"] + self._spec["offset"],
+        )
+        fallback_min, fallback_max = min(api_endpoints), max(api_endpoints)
+        api_min, api_max = _validated_limits(
+            bounds, fallback_min, fallback_max
+        )
+        display_endpoints = (
+            self._api_to_display(api_min),
+            self._api_to_display(api_max),
+        )
+        return min(display_endpoints), max(display_endpoints)
 
     @property
     def native_min_value(self):
-        return min(self._limit(0, self._spec["min"]), self._limit(1, self._spec["max"]))
+        return self._display_limits()[0]
 
     @property
     def native_max_value(self):
-        return max(self._limit(0, self._spec["min"]), self._limit(1, self._spec["max"]))
+        return self._display_limits()[1]
 
     async def async_set_native_value(self, value):
         numeric = float(value)
