@@ -292,3 +292,21 @@ At the start of release preparation, `feature-validation` was 67 commits ahead o
 - Do not restore the old branch history or merge it wholesale. Its prior changes were superseded by the current branch structure.
 - GitHub remote is authoritative. Inspect the current remote branch and workflow results before each promotion step.
 - No merges, tags, releases, or manual release workflow dispatches without explicit user approval.
+
+
+## Follow-up feedback — 2027-01-02
+
+The additional release-readiness review identified three webhook/configuration items and one stale-data behavior. These changes are implemented on `feature-validation`:
+
+1. **Webhook host replacement:** only register the new Home Assistant URL when the previous URL is actually present in the Cube's webhook list. A saved HA URL that was never registered on the Cube no longer causes an unrequested registration. The flow verifies the resulting list after a write.
+2. **Offline Cube behavior:** when an existing webhook destination must be replaced or cleared, the Cube must be reachable so the integration can inspect and verify its remote list. If it is offline, the options flow remains open and displays a translated `webhook_update_failed` explanation; no local options are saved.
+3. **Missing config-flow translations:** added the reconfigure step, successful reconfigure message, and webhook-update failure explanation to both `strings.json` and `translations/en.json`.
+4. **Supplementary endpoint staleness:** independently count consecutive failures for info, HDMI, status, match, DTM presets, saved presets, profiles, scenes, health, PJLink, and EDID. Entities depending on an endpoint become unavailable after three consecutive failed reads and recover after a successful read. A failure on one supplementary endpoint does not make event-backed playback entities unavailable. Picture Delay remains a paired HDMI/status snapshot and is invalidated if either half fails.
+
+Regression tests cover the previously unregistered webhook case, offline webhook update explanation, independent endpoint failure counters, recovery after a successful read, and entity availability tied to the signal-info endpoint.
+
+**CI status at the time of this update:** the focused endpoint availability tests and webhook regression tests are included in the current full suite. Check the latest `feature-validation` Actions run before treating the branch as validated. Hassfest, JSON validation, and Ruff have passed on the newest code commits observed so far; the latest pytest job was still running.
+
+**Live Cube checks remain outstanding:** capture the actual request body from Tesseract VP's webhook test and confirm the handler receives the documented `rule`, `cube`, and `state` shape; confirm the HDMI video-layer switch holds the expected state. Neither behavior is claimed as hardware-verified by CI.
+
+**Intentionally unchanged:** two-second event polling remains in place until webhook delivery is proven live. Picture Delay continues publishing while the controller is settling; AVR automations should wait for a stable value or `delay_state: held`. The Load Preset dropdown remains intentionally absent.
