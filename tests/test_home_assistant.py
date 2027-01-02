@@ -1851,8 +1851,10 @@ async def test_reconfigure_updates_address_without_replacing_entry(
     """Reconfigure changes host/port and unique ID while retaining entry ID."""
     await _patch_api(monkeypatch)
     entry = _entry()
-    entry.unique_id = "192.0.2.20:8090"
     entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        entry, unique_id="192.0.2.20:8090"
+    )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
