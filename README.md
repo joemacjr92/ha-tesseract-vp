@@ -94,7 +94,7 @@ The webhook does **not** eliminate the other API refreshes used for signal detai
 3. Enter the Home Assistant HTTP port that accepts local connections (commonly **8123**).
 4. Save the options.
 
-The integration creates a local HTTP webhook endpoint using that address and port. Make sure the Tesseract VP device can reach Home Assistant at that address and that the relevant network/firewall rules allow the connection.
+The integration creates a local HTTP webhook endpoint using that address and port. Make sure the Tesseract VP device can reach Home Assistant at that address and that the relevant network/firewall rules allow the connection. If you later change or clear an existing webhook destination, the Cube must be reachable so the integration can verify and safely update its registered URL list; if it is offline, the options are not saved.
 
 Use a reachable **local network address**. Do not expose this endpoint directly to the public internet.
 
@@ -142,7 +142,7 @@ Each service requires the target Home Assistant `device_id`. The service fields 
 ## Troubleshooting
 
 - **Cannot connect during setup:** Confirm the Tesseract VP IP/hostname, API port (default 8090), API availability, and network reachability from Home Assistant.
-- **Entities are unavailable or stale:** Check Home Assistant logs and confirm that the device API is reachable. Supplementary diagnostic endpoints can fail independently of event-backed playback state.
+- **Entities are unavailable or stale:** Check Home Assistant logs and confirm that the device API is reachable. Entities backed by a supplementary API endpoint become unavailable after three consecutive failed reads of that endpoint and become available again after a successful read. Endpoint failures are tracked independently, so a failing diagnostic endpoint does not make event-backed playback entities unavailable.
 - **Webhook test fails:** Confirm the configured Home Assistant IPv4 address and port are reachable from Tesseract VP, check firewall rules, and verify the URL is registered on the device. The integration can continue using event polling without a webhook.
 - **A saved-scene button is missing:** Confirm that the scene is saved and visible to Tesseract VP's scenes API, then allow the integration to refresh its scene inventory.
 - **A DTM recall button label is generic:** The slot may not have a saved name available from the API. The button still targets its corresponding slot.
