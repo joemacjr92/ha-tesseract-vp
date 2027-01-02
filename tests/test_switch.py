@@ -17,6 +17,7 @@ from custom_components.tesseract_vp.switch import TesseractHDMISwitch
 async def test_hdmi_switch_translates_api_errors(hass, method_name, enabled):
     """The switch exposes API failures as HomeAssistantError."""
     api = SimpleNamespace(
+        base_url="http://192.0.2.20:8090",
         set_hdmi=AsyncMock(
             side_effect=TesseractVPConnectionError("connection refused")
         )
@@ -36,7 +37,9 @@ async def test_hdmi_switch_translates_api_errors(hass, method_name, enabled):
 )
 async def test_hdmi_switch_refreshes_state_after_success(hass, method_name, enabled):
     """A successful HDMI write refreshes its readback without a full poll."""
-    api = SimpleNamespace(set_hdmi=AsyncMock())
+    api = SimpleNamespace(
+        base_url="http://192.0.2.20:8090", set_hdmi=AsyncMock()
+    )
     coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
     coordinator.async_refresh_action_state = AsyncMock()
     switch = TesseractHDMISwitch(coordinator, "entry-id")
