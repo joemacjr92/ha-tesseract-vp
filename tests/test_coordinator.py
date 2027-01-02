@@ -600,3 +600,55 @@ async def test_action_refresh_updates_scene_profile_and_hdmi_snapshots(
     assert coordinator.data["hdmi"]["on"] is False
     assert coordinator.data["scenes"]["scenes"][0]["name"] == "Updated"
     assert coordinator.data["profiles"]["map"]["film"] == "Updated"
+
+
+async def test_supplementary_endpoint_becomes_unavailable_after_three_failures_and_recovers(
+    hass: HomeAssistant,
+):
+    """Three consecutive /api/info failures hide only its dependent entities."""
+    api = _api(
+        [_batch(index, []) for index in range(1, 5)],
+        info_error=TesseractVPConnectionError("temporary info failure"),
+    )
+    api.get_info.side_effect = [
+        TesseractVPConnectionError("info failure 1"),
+        TesseractVPConnectionError("info failure 2"),
+        TesseractVPConnectionError("info failure 3"),
+        {
+            "input": {"width": 3840, "height": 2160},
+            "output": {"width": 3840, "height": 2160},
+        },
+    ]
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    for index in range(3):
+        coordinator._last_info = None
+        await coordinator._async_update_data()
+        assert coordinator.is_endpoint_available("info") is (index < 2)
+
+    assert coordinator.is_endpoint_available("match") is True
+    assert coordinator.is_endpoint_available("health") is True
+
+    coordinator._last_info = None
+    await coordinator._async_update_data()
+    assert coordinator.is_endpoint_available("info") is True
+
+
+async def test_endpoint_failure_counters_are_independent(hass: HomeAssistant):
+    """A failed health endpoint does not affect match or playback availability."""
+    api = _api([_batch(index, []) for index in range(1, 4)])
+    api.get_health.side_effect = [
+        TesseractVPConnectionError("health failure"),
+        TesseractVPConnectionError("health failure"),
+        TesseractVPConnectionError("health failure"),
+    ]
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    for _ in range(3):
+        coordinator._last_health = None
+        data = await coordinator._async_update_data()
+
+    assert data["state"]["playing"] == "yes"
+    assert coordinator.is_endpoint_available("health") is False
+    assert coordinator.is_endpoint_available("match") is True
+    assert coordinator.is_endpoint_available("info") is True
