@@ -4,8 +4,8 @@ A native Home Assistant integration for monitoring and controlling a local **Tes
 
 The integration connects to the Tesseract VP HTTP API and exposes playback state, input/output signal information, tone-mapping telemetry, picture controls, saved profiles and scenes, synchronization diagnostics, and selected device controls as native Home Assistant entities and services.
 
-> **Next release:** 0.1.2 (promotion pending)  
-> This release focuses on reliability, defensive validation, and recovery while preserving the integration's existing feature set. The integration exposes selected documented Tesseract VP API capabilities; it is not a replacement for the Tesseract VP interface or a complete mirror of every processor feature.
+> **Marketplace submission target:** 0.1.3 (in development).  
+> The currently published release remains 0.1.2. Version 0.1.3 is being prepared as the first release intended for Home Assistant Marketplace submission. Marketplace availability is subject to catalog review and approval. The integration exposes selected documented Tesseract VP API capabilities; it is not a replacement for the Tesseract VP interface or a complete mirror of every processor feature.
 
 ## Features
 
@@ -55,6 +55,8 @@ This control is included, but its behavior as a way to launch or switch into HDM
 No additional Python packages are required at runtime. The integration uses Home Assistant's built-in HTTP client and APIs.
 
 ## Installation
+
+The Home Assistant Marketplace listing is planned for release **0.1.3** and will become available only after the catalog submission is accepted. Until then, install the integration manually using the steps below.
 
 ### Manual installation
 
