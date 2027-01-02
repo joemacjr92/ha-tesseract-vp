@@ -46,9 +46,12 @@ def test_event_batch_detects_cursor_reset():
     assert batch.gap_detected is True
 
 
-def test_event_batch_rejects_non_increasing_event_ids():
-    with pytest.raises(ValueError, match="strictly increasing"):
-        parse_event_batch(_payload(2, [2, 1]))
+def test_event_batch_suppresses_non_increasing_event_ids():
+    batch = parse_event_batch(_payload(2, [2, 1]), previous_cursor=0)
+
+    assert batch.state["playing"] == "yes"
+    assert batch.events == ()
+    assert batch.gap_detected is True
 
 
 def test_event_batch_rejects_invalid_state_values():
