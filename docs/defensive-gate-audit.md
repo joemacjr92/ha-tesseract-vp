@@ -3,7 +3,7 @@
 **Working branch:** `feature-validation`  
 **Baseline:** `main` at `2224aed24db89370a72c51821a4b36af263ad8e0` (v0.1.1)  
 **Current working head:** see the live `feature-validation` branch; this document avoids pinning a moving commit.  
-**Last updated:** 2027-01-02 — signal-field recovery and selector unknown-value diagnostics implemented; CI passed
+**Last updated:** 2027-01-02 — selector diagnostics completed; next focus is the remaining numeric-control audit
 
 ## Purpose
 
@@ -20,9 +20,9 @@ Preserve checks that protect against transport failures, invalid JSON, explicit 
 | Webhook fallback | **Addressed on feature-validation** | Retain fixed-cadence and webhook-refresh tests; validate delivery and request load on a live device. |
 | Scene inventory | **Addressed on feature-validation** | Retain mixed-inventory and reconciliation tests; validate against a live device. |
 | Setup validation | **Addressed on feature-validation** | Retain fallback and malformed-history tests; validate against supported device/API versions. |
-| Numeric controls | **API limit validation addressed on feature-validation; CI passed** | Live-device validation of entity ranges and writes; then continue the separate step/default/transform audit. |
+| Numeric controls | **API limit validation implemented and CI-verified; broader audit remains open** | Audit fallback ranges, transforms, fractional/end-point round-trips, HA step enforcement, and HDR target-nits zero semantics. Live-device validation remains separate. |
 | API response shape | **Shared object-response gate retained; CI passed** | Retain regression coverage; no runtime change indicated by the documented endpoint contracts. |
-| Selectors and sensors | **Signal-field recovery and selector diagnostics implemented; CI passed** | Retain regression coverage; continue broader sensor/selector review only if a concrete unknown-state issue is identified. |
+| Selectors and sensors | **Signal-field recovery and selector unknown-value diagnostics implemented; CI passed** | Retain regression coverage; no further broad selector review planned unless a concrete unknown-state issue appears. |
 
 ## Completed: Picture Delay refresh lifecycle
 
@@ -181,7 +181,7 @@ The shared `_request()` helper requires every successful JSON response to be a d
 
 **Automated validation result (2027-01-02):** GitHub Actions workflow [#53253524155](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53253524155) passed on `feature-validation` at commit `e530e49b8ed229851dcd2014507c6a180e0f29d1`. The shared response-shape gate and regression coverage are CI-verified; no runtime behavior changed.
 
-### 7. Selectors and sensors — signal-field recovery implemented; selector review remains open
+### 7. Selectors and sensors — signal-field recovery and selector diagnostics implemented
 
 **Relevant code:** `custom_components/tesseract_vp/signal_parser.py`, `signal_state.py`, `sensor.py`; tests in `tests/test_signal_parser.py` and `tests/test_home_assistant.py`.
 
@@ -215,6 +215,30 @@ A malformed field is not permanently marked invalid. Each successful poll is par
 **Trade-off:** this improves diagnosis without implying that an unknown value is supported or allowing it to be written back. A future device/API value still requires explicit documentation and a deliberate supported-option update.
 
 **Validation status:** signal-field recovery implementation and HA recovery test passed CI run [#402](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53255065203). Selector diagnostic implementation and regression coverage are on `feature-validation` (runtime commits [c7afe34](https://github.com/joemacjr92/ha-tesseract-vp/commit/c7afe34aa9ec7f67241fd97a6e7db06b059bf905) and [c33e0d5](https://github.com/joemacjr92/ha-tesseract-vp/commit/c33e0d520fe5dea17030a7dda0c9a77a61d0909f); test commits [ba56091](https://github.com/joemacjr92/ha-tesseract-vp/commit/ba56091e1c0c87730a1fcd24cbd65c1451f9f211) and [e45ce10](https://github.com/joemacjr92/ha-tesseract-vp/commit/e45ce10e379759ed950013500cdc323075074951)). CI run [#408](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53256011980) passed all four jobs: tests, lint, Hassfest, and JSON validation.
+
+## Next audit session — numeric controls
+
+The next code-audit task is the **remaining numeric-control audit**, not another round of API-limit validation. The shared limit parser and its regression coverage are already implemented and CI-verified. Do not reopen that work unless the deeper review finds a concrete defect.
+
+Start by inspecting the current remote `feature-validation` branch, especially:
+
+- `custom_components/tesseract_vp/number.py`
+- `custom_components/tesseract_vp/number_specs.py`
+- `tests/test_number_limits.py`
+- `tests/test_home_assistant.py`
+- The captured API reference `docs/API-nightly-20261229.md` on `backup/feature-validation-2027-01-01`, plus any newer relevant API documentation or device captures.
+
+Review in this order:
+
+1. Compare every picture-control fallback range and scale/offset transformation with the captured device limits and parameter definitions.
+2. Check fractional values and both endpoints for round-trip correctness between HA entity values and API values, with particular attention to negative-scale controls such as Highlights.
+3. Establish from Home Assistant's actual number service/entity behavior whether advertised step alignment is already enforced; do not add redundant setter validation without evidence.
+4. Investigate the meaning of `target_nits_hdr: 0` using authoritative API documentation or observed device behavior. Keep it unresolved if evidence is insufficient; do not infer that zero is either writable or merely a sentinel.
+5. For each concrete issue, describe the current gate, valid behavior it could reject, trade-offs, and exact regression tests. Propose the smallest change and wait for approval before editing code.
+
+Keep the API-limit implementation, existing fallback ranges, steps, precision, transformations, and write behavior unchanged unless a specific discrepancy is demonstrated and approved. Continue to work only on `feature-validation`; remote GitHub is authoritative. No changes to `main`, merges, PRs, tags, or releases without explicit approval.
+
+Live-device validation remains a separate outstanding task for the already implemented hardening. Do not describe CI success as device validation or promote the branch based on CI alone.
 
 ## Investigation workflow
 
