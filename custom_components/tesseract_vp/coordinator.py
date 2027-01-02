@@ -50,7 +50,6 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_event_id = 0
         self._first_refresh = True
         self._last_info: float | None = None
-        self._last_status: float | None = None
         self._last_match: float | None = None
         self._last_health: float | None = None
         self._last_pjlink: float | None = None
@@ -132,11 +131,9 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             status = await self.api.get_status()
         except TesseractVPError:
-            self._last_status = None
             raise
         data = dict(self.data or {})
         data["status"] = status
-        self._last_status = time.monotonic()
         self.async_set_updated_data(data)
         return status
 
@@ -261,7 +258,6 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 else:
                     data["hdmi"] = paired_hdmi
                     data["status"] = paired_status
-                    self._last_status = now
                     # The measured HDMI lag is valid independently of the
                     # delay controller's state (for example, "held" or
                     # "settling"). Do not gate publication on that state.
