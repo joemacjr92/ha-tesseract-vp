@@ -28,7 +28,7 @@ from custom_components.tesseract_vp.number_specs import PICTURE_CONTROL_SPECS
         ([20, float("inf")], (20.0, 10000.0)),
         ([float("-inf"), 9000], (20.0, 9000.0)),
         ([9000, 20], (20.0, 10000.0)),
-        ({"min": 11000, "max": 12000}, (20.0, 10000.0)),
+        ({"min": 11000, "max": 12000}, (11000.0, 12000.0)),
         ([20, 10000, 20000], (20.0, 10000.0)),
         ("invalid", (20.0, 10000.0)),
         (None, (20.0, 10000.0)),
@@ -81,5 +81,6 @@ def test_picture_entity_falls_back_for_nonfinite_limits():
     )
     entity._spec = PICTURE_CONTROL_SPECS["highlights"]
 
-    assert entity.native_min_value == -5.0
+    # Keep the valid API max=4 and fall back only for the malformed min.
+    assert entity.native_min_value == -4.0
     assert entity.native_max_value == 5.0
