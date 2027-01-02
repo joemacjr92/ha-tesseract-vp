@@ -483,3 +483,56 @@ async def test_pjlink_and_edid_failures_keep_last_good_data_and_recover(
     assert recovered["pjlink"]["ready"] is False
     assert recovered["edid"]["applied"] == 0
     assert recovered["state"]["playing"] == "yes"
+
+
+
+async def test_malformed_history_keeps_state_and_resynchronizes_without_dispatch(
+    hass: HomeAssistant,
+):
+    """A malformed retained record cannot block state or leak partial events."""
+    malformed = _batch(3, [2, 3])
+    malformed["events"].insert(0, None)
+    api = _api([_batch(1, []), malformed, _batch(4, [4])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    received = []
+    hass.bus.async_listen(
+        f"{DOMAIN}_event", lambda event: received.append(event.data)
+    )
+
+    await coordinator._async_update_data()
+    second = await coordinator._async_update_data()
+    await hass.async_block_till_done()
+
+    assert second["state"]["playing"] == "yes"
+    assert second["last"] == 3
+    assert second["gap_detected"] is True
+    assert coordinator._last_event_id == 3
+    assert received == []
+
+    third = await coordinator._async_update_data()
+    await hass.async_block_till_done()
+    assert third["last"] == 4
+    assert [item["event"]["id"] for item in received] == [4]
+
+
+async def test_cursor_gap_suppresses_partial_event_dispatch(hass: HomeAssistant):
+    """A retention gap uses the snapshot and does not fire partial history."""
+    api = _api([_batch(1, []), _batch(70, [7, 8, 9]), _batch(71, [71])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    received = []
+    hass.bus.async_listen(
+        f"{DOMAIN}_event", lambda event: received.append(event.data)
+    )
+
+    await coordinator._async_update_data()
+    gap_data = await coordinator._async_update_data()
+    await hass.async_block_till_done()
+
+    assert gap_data["state"]["playing"] == "yes"
+    assert gap_data["gap_detected"] is True
+    assert coordinator._last_event_id == 70
+    assert received == []
+
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+    assert [item["event"]["id"] for item in received] == [71]
