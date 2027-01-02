@@ -88,8 +88,8 @@ see the implementation notes below and Section 25 of `docs/HANDOFF.md`.
 Validate the latest GitHub Actions run before asking the user to install.
 
 Remaining Scenes work:
-1. Decide separately whether to add one compact read-only Scene Status
-   diagnostic entity exposing the API's running/last-run information.
+1. Validate the new read-only **Scenes Status** Diagnostic sensor and
+   event-triggered refresh with the full GitHub Actions workflow.
 2. Keep scene editing exclusively in Tesseract's WebUI. Do not expose the
    whole-list `POST /api/scenes` editor or a second scene execution mechanism.
 
