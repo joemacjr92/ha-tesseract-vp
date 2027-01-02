@@ -206,7 +206,7 @@ class TesseractVPOptionsFlow(config_entries.OptionsFlow):
                                 "Cube did not confirm the updated webhook URL list"
                             )
                     except TesseractVPError:
-                        errors["base"] = "cannot_connect"
+                        errors["base"] = "webhook_update_failed"
                     else:
                         return self.async_create_entry(
                             title="",
