@@ -1720,7 +1720,7 @@ async def test_selectors_expose_unsupported_scalar_values_safely(hass, monkeypat
     status = dict(data["status"])
     params = dict(status["params"])
     params.update({
-        "out_hdr": 9,
+        "out_hdr": 10**1000,
         "out_rate": "future-mode",
         "hdmi_range": [1],
         "aspect_force": 2.5,
@@ -1737,7 +1737,7 @@ async def test_selectors_expose_unsupported_scalar_values_safely(hass, monkeypat
         assert state.state == "unknown"
     assert hass.states.get(selector_ids["out_hdr"]).attributes[
         "unsupported_value"
-    ] == 9
+    ] == 10**1000
     assert hass.states.get(selector_ids["out_rate"]).attributes[
         "unsupported_value"
     ] == "future-mode"
@@ -1759,3 +1759,13 @@ async def test_selectors_expose_unsupported_scalar_values_safely(hass, monkeypat
         "Application default",
         "Match film",
     ]
+
+    # Boolean values are malformed API data, not meaningful diagnostic scalars.
+    params["mixed_keep"] = True
+    status["params"] = params
+    data["status"] = status
+    coordinator.async_set_updated_data(data)
+    await hass.async_block_till_done()
+    state = hass.states.get(selector_ids["mixed_keep"])
+    assert state.state == "unknown"
+    assert "unsupported_value" not in state.attributes
