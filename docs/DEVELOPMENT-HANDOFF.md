@@ -22,7 +22,7 @@ A fresh validation run is queued/running for the release-preparation commits; ve
 The user has installed the feature-validation build and performed an initial device spot-check, reporting that behavior looks better. This is encouraging but is not a substitute for recording the targeted live checks below. Do not treat CI as proof of device behavior.
 
 The branch comparison was checked against the remote:
-- feature-validation was 67 commits ahead of main at the start of release preparation; re-check the live comparison before promotion.
+- feature-validation was ahead of main at the start of release preparation; re-check the live comparison count before promotion.
 - feature-validation is 0 commits behind main.
 - Merge base is the current main head, 2224aed24db89370a72c51821a4b36af263ad8e0.
 - No changes have been made to main.
