@@ -252,16 +252,15 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     data["status"] = paired_status
                     self._last_hdmi = now
                     self._last_status = now
-                    delay = paired_status.get("hdmi_delay", {})
-                    if isinstance(delay, dict) and delay.get("state") == "held":
-                        data["picture_delay"] = {
-                            "hdmi": paired_hdmi,
-                            "status": paired_status,
-                            "signature": signature,
-                        }
-                        self._picture_delay_retry_until = None
-                    elif now >= (self._picture_delay_retry_until or now):
-                        self._picture_delay_retry_until = None
+                    # The measured HDMI lag is valid independently of the
+                    # delay controller's state (for example, "held"). Do not
+                    # gate publication on a particular controller state.
+                    data["picture_delay"] = {
+                        "hdmi": paired_hdmi,
+                        "status": paired_status,
+                        "signature": signature,
+                    }
+                    self._picture_delay_retry_until = None
 
             # These endpoints are supplementary. A failure must not make the
             # event-backed playback entities unavailable.
