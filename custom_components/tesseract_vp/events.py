@@ -43,27 +43,15 @@ def parse_event_batch(
         )
 
     raw_events = payload.get("events")
-    if not isinstance(raw_events, list):
-        raise ValueError("Tesseract events response 'events' must be a list")
+    history_valid = isinstance(raw_events, list)
+    if not history_valid:
+        # The current-state snapshot and cursor remain useful even when the
+        # retained-history collection is absent or malformed.
+        raw_events = []
 
-    events: list[dict[str, Any]] = []
-    event_ids: list[int] = []
-    for event in raw_events:
-        if not isinstance(event, dict):
-            raise ValueError("Tesseract event records must be JSON objects")
-        event_id = event.get("id")
-        if isinstance(event_id, bool) or not isinstance(event_id, int) or event_id < 0:
-            raise ValueError(
-                "Tesseract event record 'id' must be a non-negative integer"
-            )
-        if event_ids and event_id <= event_ids[-1]:
-            raise ValueError("Tesseract event IDs must be strictly increasing")
-        event_ids.append(event_id)
-        events.append(dict(event))
-
-    if event_ids and event_ids[-1] > last:
-        raise ValueError("Tesseract event ID cannot be greater than response 'last'")
-
+    # Validate the state snapshot independently from retained history. A
+    # malformed history entry or collection makes the whole history batch
+    # unsafe to dispatch, but must not discard an otherwise usable snapshot.
     state = payload.get("state")
     if not isinstance(state, dict):
         raise ValueError("Tesseract event response 'state' must be a JSON object")
@@ -76,7 +64,28 @@ def parse_event_batch(
                 f"Tesseract event state field '{field}' must be a scalar value"
             )
 
-    gap_detected = False
+    events: list[dict[str, Any]] = []
+    event_ids: list[int] = []
+    for event in raw_events:
+        if not isinstance(event, dict):
+            history_valid = False
+            continue
+        event_id = event.get("id")
+        if isinstance(event_id, bool) or not isinstance(event_id, int) or event_id < 0:
+            history_valid = False
+            continue
+        if event_id > last or (event_ids and event_id <= event_ids[-1]):
+            history_valid = False
+            continue
+        event_ids.append(event_id)
+        events.append(dict(event))
+
+    # Never dispatch a partial or internally inconsistent history window.
+    if not history_valid:
+        events = []
+        event_ids = []
+
+    gap_detected = not history_valid
     if previous_cursor is not None:
         if (
             isinstance(previous_cursor, bool)

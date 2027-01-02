@@ -25,7 +25,6 @@ from .const import (
     MATCH_REFRESH_INTERVAL,
     PJLINK_REFRESH_INTERVAL,
     PRESET_DATA_REFRESH_INTERVAL,
-    STATUS_REFRESH_INTERVAL,
 )
 from .events import parse_event_batch
 from .signal_parser import parse_info
@@ -51,8 +50,6 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_event_id = 0
         self._first_refresh = True
         self._last_info: float | None = None
-        self._last_hdmi: float | None = None
-        self._last_status: float | None = None
         self._last_match: float | None = None
         self._last_health: float | None = None
         self._last_pjlink: float | None = None
@@ -63,22 +60,10 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.webhook_url: str | None = None
         self.webhook_endpoint_enabled = False
         self._webhook_receipt_count = 0
-        self._webhook_announced_ids: set[int] = set()
-        self._webhook_last_receipt: float | None = None
-        self._webhook_confirmed = False
-        self._last_webhook_check: float | None = None
         self._webhook_refresh_cancel = None
         self._picture_delay_signature: tuple[Any, ...] | None = None
-        self._picture_delay_retry_until: float | None = None
-
-    def _set_event_poll_interval(self, seconds: int) -> None:
-        """Change the coordinator's event polling cadence."""
-        from datetime import timedelta
-
-        self.update_interval = timedelta(seconds=seconds)
-        reschedule = getattr(self, "_schedule_refresh", None)
-        if callable(reschedule):
-            reschedule()
+        self._last_picture_delay_refresh: float | None = None
+        self._picture_delay_refresh_requested = False
 
     def async_handle_webhook(self, event: dict[str, Any]) -> None:
         """Record a webhook receipt and coalesce its follow-up refresh."""
@@ -91,15 +76,11 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ):
             return
         self._webhook_receipt_count += 1
-        self._webhook_last_receipt = time.monotonic()
-        if (
-            isinstance(event_id, int)
-            and not isinstance(event_id, bool)
-            and event_id > self._last_event_id
-        ):
-            self._webhook_announced_ids.add(event_id)
-        self._webhook_confirmed = True
-        self._set_event_poll_interval(15)
+        # Tesseract's webhook payload reports playback/picture-state changes,
+        # not the measured HDMI lag itself. Use it to request an authoritative
+        # paired /api/hdmi + /api/status refresh.
+        if event_type != "test":
+            self._picture_delay_refresh_requested = True
         if self._webhook_refresh_cancel is not None:
             self._webhook_refresh_cancel()
         self._webhook_refresh_cancel = async_call_later(
@@ -125,14 +106,9 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def async_refresh_status(self) -> dict[str, Any]:
         """Refresh status immediately after a user-initiated setting change."""
-        try:
-            status = await self.api.get_status()
-        except TesseractVPError:
-            self._last_status = None
-            raise
+        status = await self.api.get_status()
         data = dict(self.data or {})
         data["status"] = status
-        self._last_status = time.monotonic()
         self.async_set_updated_data(data)
         return status
 
@@ -161,27 +137,6 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             new_events = [event for event in events if event["id"] > previous_cursor]
             scene_event = any(event.get("type") == "scene" for event in new_events)
-            if self._webhook_confirmed and new_events:
-                unannounced = any(
-                    event["id"] not in self._webhook_announced_ids
-                    for event in new_events
-                )
-                if (
-                    unannounced
-                    and self._webhook_last_receipt is not None
-                    and now - self._webhook_last_receipt > 3.0
-                ):
-                    _LOGGER.warning(
-                        "Tesseract VP webhook delivery appears incomplete for %s; "
-                        "restoring two-second event polling",
-                        self.entry_id,
-                    )
-                    self._webhook_confirmed = False
-                    self._set_event_poll_interval(2)
-            self._webhook_announced_ids.difference_update(
-                event["id"] for event in new_events
-            )
-
             if gap_detected:
                 _LOGGER.warning(
                     "Tesseract VP event history gap or cursor reset for %s "
@@ -194,7 +149,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             # The initial request may contain retained events. A reset cursor
             # establishes a new history baseline rather than replaying old events.
-            if not self._first_refresh and not device_restarted:
+            if not self._first_refresh and not device_restarted and not gap_detected:
                 for event in events:
                     if event["id"] > previous_cursor:
                         self.hass.bus.async_fire(
@@ -207,12 +162,16 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             previous = self.data or {}
             signature = tuple(state.get(key) for key in ("source", "fps", "res", "hdr"))
-            if signature != self._picture_delay_signature:
+            signature_changed = signature != self._picture_delay_signature
+            if signature_changed:
                 self._picture_delay_signature = signature
-                self._picture_delay_retry_until = now + 20.0
-            retry_picture_delay = (
-                self._picture_delay_retry_until is not None
-                and now <= self._picture_delay_retry_until
+
+            refresh_picture_delay = (
+                signature_changed
+                or self._picture_delay_refresh_requested
+                or self._last_picture_delay_refresh is None
+                or now - self._last_picture_delay_refresh
+                >= HDMI_REFRESH_INTERVAL.total_seconds()
             )
             data: dict[str, Any] = {
                 "state": state,
@@ -233,10 +192,13 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "scenes": previous.get("scenes", {}),
             }
 
-            # Picture delay is meaningful only when /api/hdmi and /api/status
-            # describe the same settled input mode. Never carry a stale pair
-            # across a source-format transition or a failed paired read.
-            if retry_picture_delay:
+            # The live lag value and its diagnostic context are published as
+            # one snapshot. Refresh it on input changes, webhook notifications,
+            # and the regular HDMI refresh cadence. Webhooks are a fast trigger;
+            # the periodic pair remains the fallback if a webhook is missed.
+            if refresh_picture_delay:
+                self._picture_delay_refresh_requested = False
+                self._last_picture_delay_refresh = now
                 data["picture_delay"] = None
                 try:
                     paired_hdmi = await self.api.get_hdmi()
@@ -250,17 +212,14 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 else:
                     data["hdmi"] = paired_hdmi
                     data["status"] = paired_status
-                    self._last_hdmi = now
-                    self._last_status = now
                     # The measured HDMI lag is valid independently of the
-                    # delay controller's state (for example, "held"). Do not
-                    # gate publication on a particular controller state.
+                    # delay controller's state (for example, "held" or
+                    # "settling"). Do not gate publication on that state.
                     data["picture_delay"] = {
                         "hdmi": paired_hdmi,
                         "status": paired_status,
                         "signature": signature,
                     }
-                    self._picture_delay_retry_until = None
 
             # These endpoints are supplementary. A failure must not make the
             # event-backed playback entities unavailable.
@@ -276,46 +235,6 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 except (TesseractVPError, ValueError) as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP signal information for %s: %s",
-                        self.entry_id,
-                        err,
-                    )
-
-            if (
-                self._last_hdmi is None
-                or now - self._last_hdmi >= HDMI_REFRESH_INTERVAL.total_seconds()
-            ):
-                self._last_hdmi = now
-                try:
-                    data["hdmi"] = await self.api.get_hdmi()
-                except TesseractVPError as err:
-                    data["picture_delay"] = None
-                    if (
-                        self._picture_delay_retry_until is None
-                        or now > self._picture_delay_retry_until
-                    ):
-                        self._picture_delay_retry_until = now + 20.0
-                    _LOGGER.warning(
-                        "Unable to refresh Tesseract VP HDMI state for %s: %s",
-                        self.entry_id,
-                        err,
-                    )
-
-            if (
-                self._last_status is None
-                or now - self._last_status >= STATUS_REFRESH_INTERVAL.total_seconds()
-            ):
-                self._last_status = now
-                try:
-                    data["status"] = await self.api.get_status()
-                except TesseractVPError as err:
-                    data["picture_delay"] = None
-                    if (
-                        self._picture_delay_retry_until is None
-                        or now > self._picture_delay_retry_until
-                    ):
-                        self._picture_delay_retry_until = now + 20.0
-                    _LOGGER.warning(
-                        "Unable to refresh Tesseract VP processing status for %s: %s",
                         self.entry_id,
                         err,
                     )
@@ -387,35 +306,6 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         self.entry_id,
                         err,
                     )
-
-            if (
-                self.webhook_url
-                and self._webhook_confirmed
-                and (
-                    self._last_webhook_check is None
-                    or now - self._last_webhook_check >= 180
-                )
-            ):
-                self._last_webhook_check = now
-                try:
-                    webhook_data = await self.api.get_webhooks()
-                    urls = webhook_data.get("urls", [])
-                    if self.webhook_url not in urls:
-                        _LOGGER.warning(
-                            "Tesseract VP webhook URL was removed for %s; "
-                            "restoring two-second event polling",
-                            self.entry_id,
-                        )
-                        self._webhook_confirmed = False
-                        self._set_event_poll_interval(2)
-                except TesseractVPError as err:
-                    _LOGGER.warning(
-                        "Unable to verify Tesseract VP webhook registration for %s: %s",
-                        self.entry_id,
-                        err,
-                    )
-                    self._webhook_confirmed = False
-                    self._set_event_poll_interval(2)
 
             if (
                 self._last_health is None

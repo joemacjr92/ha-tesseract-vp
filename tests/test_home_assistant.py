@@ -11,6 +11,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.tesseract_vp.api import TesseractVPConnectionError
 from custom_components.tesseract_vp.const import DOMAIN
+from custom_components.tesseract_vp.number import _numeric
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
@@ -317,9 +318,7 @@ async def test_config_entry_setup_creates_entities(hass, monkeypatch):
     hdr_target = hass.states.get(
         "number.theater_tesseract_tone_mapping_hdr_target_nits"
     )
-    assert hdr_target.state == "100.0"
-    assert hdr_target.attributes["device_default"] == 0
-    assert hdr_target.attributes["device_limits"] == [20, 10000]
+    assert hdr_target.state == "unavailable"
     assert (
         hass.states.get("number.theater_tesseract_tone_mapping_clip_nits").state
         == "4000.0"
@@ -540,6 +539,66 @@ async def test_output_select_does_not_optimistically_change_on_write_error(
     TesseractVPApi.set_params.assert_awaited_once_with({"out_hdr": 1})
 
 
+
+async def test_hdr_target_nits_availability_tracks_output_mode(hass, monkeypatch):
+    """HDR target is editable only for output modes that use its target peak."""
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    entity_id = "number.theater_tesseract_tone_mapping_hdr_target_nits"
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    entity = hass.data["entity_components"]["number"].get_entity(entity_id)
+
+    # SDR output: the API reports zero by default, but the control is inactive.
+    assert hass.states.get(entity_id).state == "unavailable"
+    assert entity.available is False
+    with pytest.raises(HomeAssistantError, match="only be changed"):
+        await entity.async_set_native_value(500)
+    TesseractVPApi.set_params.assert_not_awaited()
+
+    for mode, should_be_available in ((1, True), (2, False), (3, True), (0, False)):
+        data = dict(coordinator.data)
+        status = dict(data["status"])
+        params = dict(status["params"])
+        params["out_hdr"] = mode
+        status["params"] = params
+        data["status"] = status
+        coordinator.async_set_updated_data(data)
+        await hass.async_block_till_done()
+
+        assert entity.available is should_be_available
+        assert (
+            hass.states.get(entity_id).state != "unavailable"
+        ) is should_be_available
+
+        if should_be_available:
+            await entity.async_set_native_value(500)
+            TesseractVPApi.set_params.assert_awaited_with({"target_nits_hdr": 500})
+            TesseractVPApi.set_params.reset_mock()
+        else:
+            with pytest.raises(HomeAssistantError, match="only be changed"):
+                await entity.async_set_native_value(500)
+            TesseractVPApi.set_params.assert_not_awaited()
+
+    # An unknown output mode is not assumed to use the HDR target.
+    data = dict(coordinator.data)
+    status = dict(data["status"])
+    params = dict(status["params"])
+    params["out_hdr"] = 99
+    status["params"] = params
+    data["status"] = status
+    coordinator.async_set_updated_data(data)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "unavailable"
+
+
 async def test_config_entry_unloads_cleanly(hass, monkeypatch):
     """Unloading removes platforms and the coordinator from integration data."""
     await _patch_api(monkeypatch)
@@ -581,8 +640,112 @@ async def test_config_flow_accepts_valid_device(hass, monkeypatch):
     assert result["data"][CONF_HOST] == "192.0.2.20"
 
 
+async def test_config_flow_uses_host_title_when_name_endpoint_fails(
+    hass, monkeypatch
+):
+    """A failed optional name lookup does not block a usable device entry."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_name",
+        AsyncMock(side_effect=TesseractVPConnectionError("name endpoint unavailable")),
+    )
+    monkeypatch.setattr(
+        TesseractVPApi, "get_events", AsyncMock(return_value=_event_payload())
+    )
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_HOST: "192.0.2.20", CONF_PORT: 8090},
+    )
+
+    assert result["type"] == "create_entry"
+    assert result["title"] == "Tesseract VP (192.0.2.20)"
+
+
+@pytest.mark.parametrize("device", [{"name": ""}, {"name": "   "}, {}])
+async def test_config_flow_uses_host_title_when_name_is_empty_or_missing(
+    hass, monkeypatch, device
+):
+    """Missing or empty name metadata uses the existing host-based fallback."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    monkeypatch.setattr(
+        TesseractVPApi, "get_name", AsyncMock(return_value=device)
+    )
+    monkeypatch.setattr(
+        TesseractVPApi, "get_events", AsyncMock(return_value=_event_payload())
+    )
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_HOST: "192.0.2.20", CONF_PORT: 8090},
+    )
+
+    assert result["type"] == "create_entry"
+    assert result["title"] == "Tesseract VP (192.0.2.20)"
+
+
+async def test_config_flow_accepts_unavailable_event_history_collection(
+    hass, monkeypatch
+):
+    """Valid state and cursor permit setup when retained history is malformed."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    monkeypatch.setattr(
+        TesseractVPApi, "get_name", AsyncMock(return_value={"name": "Tesseract"})
+    )
+    payload = _event_payload()
+    payload["events"] = None
+    monkeypatch.setattr(
+        TesseractVPApi, "get_events", AsyncMock(return_value=payload)
+    )
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_HOST: "192.0.2.20", CONF_PORT: 8090},
+    )
+
+    assert result["type"] == "create_entry"
+
+
+async def test_config_flow_still_requires_event_endpoint(hass, monkeypatch):
+    """An unavailable event snapshot remains a real connectivity failure."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    monkeypatch.setattr(
+        TesseractVPApi, "get_name", AsyncMock(return_value={"name": "Tesseract"})
+    )
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_events",
+        AsyncMock(side_effect=TesseractVPConnectionError("events unavailable")),
+    )
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_HOST: "192.0.2.20", CONF_PORT: 8090},
+    )
+
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "cannot_connect"}
+
+
 async def test_config_flow_reports_invalid_event_payload(hass, monkeypatch):
-    """An invalid event snapshot is rejected rather than creating an entry."""
+    """An invalid event cursor is rejected rather than creating an entry."""
     from custom_components.tesseract_vp.api import TesseractVPApi
 
     monkeypatch.setattr(
@@ -971,12 +1134,14 @@ async def test_webhook_registration_preserves_other_urls_and_removes_only_own(
         DOMAIN, "test_webhook", {"device_id": device.id}, blocking=True
     )
     assert coordinator._webhook_receipt_count == 1
+    assert coordinator.update_interval.total_seconds() == 2
     coordinator.async_stop_webhook_tasks()
 
     await hass.services.async_call(
         DOMAIN, "unregister_webhook", {"device_id": device.id}, blocking=True
     )
     assert urls == ["http://192.0.2.99:8123/api/webhook/other"]
+    assert coordinator.update_interval.total_seconds() == 2
 
 
 
@@ -1065,6 +1230,12 @@ async def test_saved_scene_buttons_reconcile_add_rename_delete_and_invalid_data(
                 "scenes": [
                     {"name": "Movie night", "steps": []},
                     {"name": "Intermission", "steps": []},
+                    {"name": " Intermission ", "steps": ["duplicate"]},
+                    {"steps": []},
+                    None,
+                    {"name": ""},
+                    {"name": "   "},
+                    {"name": 42},
                 ],
             },
         }
@@ -1087,16 +1258,17 @@ async def test_saved_scene_buttons_reconcile_add_rename_delete_and_invalid_data(
     assert registry.async_get(original_id) is None
     assert registry.async_get(added_id) is None
 
-    # A malformed snapshot must not be interpreted as a deletion.
+    # A malformed top-level snapshot must not be interpreted as deletion.
     coordinator.async_set_updated_data(
         {
             **coordinator.data,
-            "scenes": {"saved": True, "scenes": [{"steps": []}]},
+            "scenes": {"saved": True, "scenes": None},
         }
     )
     await hass.async_block_till_done()
     assert hass.states.get(renamed_id) is not None
 
+    # A valid empty inventory is distinct from malformed top-level data.
     coordinator.async_set_updated_data(
         {
             **coordinator.data,
@@ -1106,6 +1278,45 @@ async def test_saved_scene_buttons_reconcile_add_rename_delete_and_invalid_data(
     await hass.async_block_till_done()
     assert hass.states.get(renamed_id) is None
     assert registry.async_get(renamed_id) is None
+
+
+async def test_saved_scene_inventory_recovers_after_invalid_initial_entries(
+    hass, monkeypatch
+):
+    """A later valid scene inventory creates buttons after bad initial entries."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_scenes",
+        AsyncMock(
+            return_value={
+                "saved": True,
+                "scenes": [None, {"steps": []}, {"name": "  "}],
+            }
+        ),
+    )
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    scene_id = "button.theater_tesseract_scenes_run_scene_later_scene"
+    assert hass.states.get(scene_id) is None
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator.async_set_updated_data(
+        {
+            **coordinator.data,
+            "scenes": {
+                "saved": True,
+                "scenes": [{"name": "Later scene", "steps": []}],
+            },
+        }
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(scene_id) is not None
 
 
 async def test_scene_status_sensor_exposes_running_and_last_run_details(
@@ -1502,3 +1713,124 @@ async def test_osd_button_refuses_unknown_visibility(hass, monkeypatch):
             {"entity_id": "button.theater_tesseract_navigation_osd"}, blocking=True
         )
     TesseractVPApi.set_osd.assert_not_awaited()
+
+async def test_signal_sensor_recovers_after_malformed_field(hass, monkeypatch):
+    """A malformed signal field becomes unknown and recovers on the next poll."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    entity_id = "sensor.theater_tesseract_input_decoder"
+    assert hass.states.get(entity_id).state == "HEVC"
+
+    TesseractVPApi.get_info.side_effect = [
+        {
+            "input": {"width": 3840, "height": 2160, "decoder": []},
+            "output": {"width": 3840, "height": 2160, "signal": "HDR10"},
+        },
+        {
+            "input": {"width": 3840, "height": 2160, "decoder": "AV1"},
+            "output": {"width": 3840, "signal": "HDR10"},
+        },
+    ]
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+
+    coordinator._last_info = None
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "unknown"
+    assert hass.states.get("sensor.theater_tesseract_input_resolution").state == (
+        "3840x2160"
+    )
+    assert hass.states.get("sensor.theater_tesseract_output_signal").state == "HDR10"
+
+    coordinator._last_info = None
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "AV1"
+
+
+async def test_selectors_expose_unsupported_scalar_values_safely(hass, monkeypatch):
+    """Unknown selector values are diagnostic only, never writable options."""
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    selector_ids = {
+        "out_hdr": "select.theater_tesseract_output_hdr_mode",
+        "out_rate": "select.theater_tesseract_output_frame_rate",
+        "hdmi_range": "select.theater_tesseract_hdmi_input_range",
+        "aspect_force": "select.theater_tesseract_picture_aspect_ratio_override",
+        "mixed": "select.theater_tesseract_playback_mixed_film_handling",
+        "mixed_keep": "select.theater_tesseract_playback_mixed_film_keep_preference",
+    }
+    for entity_id in selector_ids.values():
+        assert hass.states.get(entity_id) is not None
+        assert "unsupported_value" not in hass.states.get(entity_id).attributes
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    data = dict(coordinator.data)
+    status = dict(data["status"])
+    params = dict(status["params"])
+    params.update({
+        "out_hdr": 10**1000,
+        "out_rate": "future-mode",
+        "hdmi_range": [1],
+        "aspect_force": 2.5,
+        "mixed": 7,
+    })
+    params.pop("mixed_keep", None)
+    status["params"] = params
+    data["status"] = status
+    coordinator.async_set_updated_data(data)
+    await hass.async_block_till_done()
+
+    for key in ("out_hdr", "out_rate", "aspect_force", "mixed"):
+        state = hass.states.get(selector_ids[key])
+        assert state.state == "unknown"
+    assert hass.states.get(selector_ids["out_hdr"]).attributes[
+        "unsupported_value"
+    ] == 10**1000
+    assert hass.states.get(selector_ids["out_rate"]).attributes[
+        "unsupported_value"
+    ] == "future-mode"
+    assert hass.states.get(selector_ids["aspect_force"]).attributes[
+        "unsupported_value"
+    ] == 2.5
+    assert hass.states.get(selector_ids["mixed"]).attributes[
+        "unsupported_value"
+    ] == 7
+
+    # Compound malformed payloads and absent parameters are not copied to HA.
+    for key in ("hdmi_range", "mixed_keep"):
+        state = hass.states.get(selector_ids[key])
+        assert state.state == "unknown"
+        assert "unsupported_value" not in state.attributes
+
+    # An unsupported device value must never expand the advertised write choices.
+    assert hass.states.get(selector_ids["out_rate"]).attributes["options"] == [
+        "Application default",
+        "Match film",
+    ]
+
+    # Boolean values are malformed API data, not meaningful diagnostic scalars.
+    params["mixed_keep"] = True
+    status["params"] = params
+    data["status"] = status
+    coordinator.async_set_updated_data(data)
+    await hass.async_block_till_done()
+    state = hass.states.get(selector_ids["mixed_keep"])
+    assert state.state == "unknown"
+    assert "unsupported_value" not in state.attributes
+
+
+@pytest.mark.parametrize("value", [10**1000, -(10**1000)])
+def test_numeric_rejects_integers_outside_float_range(value):
+    """Unrepresentably large API integers are treated as invalid values."""
+    assert _numeric(value) is None

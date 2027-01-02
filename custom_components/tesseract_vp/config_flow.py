@@ -34,14 +34,25 @@ class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 host, port, async_get_clientsession(self.hass)
             )
             try:
-                device = await api.get_name()
+                # The device name is presentation metadata, not a capability
+                # check. A reachable events endpoint is sufficient to identify
+                # and initialize a usable integration entry.
+                try:
+                    device = await api.get_name()
+                except TesseractVPError:
+                    device = {}
                 parse_event_batch(await api.get_events(0))
             except (TesseractVPError, ValueError):
                 errors["base"] = "cannot_connect"
             else:
                 await self.async_set_unique_id(f"{host}:{port}")
                 self._abort_if_unique_id_configured()
-                title = str(device.get("name") or f"Tesseract VP ({host})")
+                device_name = (
+                    device.get("name") if isinstance(device, dict) else None
+                )
+                if not isinstance(device_name, str) or not device_name.strip():
+                    device_name = None
+                title = str(device_name or f"Tesseract VP ({host})")
                 return self.async_create_entry(
                     title=title,
                     data={CONF_HOST: host, CONF_PORT: port},

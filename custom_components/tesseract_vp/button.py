@@ -34,10 +34,10 @@ def _saved_scene_names(payload: Any) -> tuple[str, ...] | None:
     names: list[str] = []
     for scene in payload["scenes"]:
         if not isinstance(scene, dict):
-            return None
+            continue
         name = scene.get("name")
         if not isinstance(name, str) or not name.strip():
-            return None
+            continue
         normalized = name.strip()
         if normalized not in names:
             names.append(normalized)

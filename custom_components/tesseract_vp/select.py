@@ -1,6 +1,7 @@
 """Source-profile assignment selectors for Tesseract VP."""
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from homeassistant.components.select import SelectEntity
@@ -12,6 +13,41 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import TesseractVPError
 from .entity import TesseractVPEntity
+
+
+def _matches_api_value(value: Any, expected: int | float) -> bool:
+    """Compare an API scalar with a supported numeric choice safely."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return value == expected
+    except OverflowError:
+        return False
+
+
+def _matches_aspect_ratio(value: Any, expected: float) -> bool:
+    """Return whether a numeric API value matches a supported aspect ratio."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        numeric = float(value)
+    except (OverflowError, ValueError):
+        return False
+    return math.isfinite(numeric) and abs(numeric - expected) <= 1e-6
+
+
+def _unsupported_scalar(value: Any, supported: bool) -> dict[str, Any]:
+    """Expose an unsupported scalar value without publishing malformed payloads."""
+    if supported or isinstance(value, bool) or value is None:
+        return {}
+    if isinstance(value, str):
+        return {"unsupported_value": value}
+    if isinstance(value, int):
+        return {"unsupported_value": value}
+    if isinstance(value, float) and math.isfinite(value):
+        return {"unsupported_value": value}
+    return {}
+
 
 NO_PRESET = "No preset"
 PROFILE_KINDS = (
@@ -181,9 +217,21 @@ class TesseractOutputSelect(TesseractVPEntity, SelectEntity):
         if isinstance(value, bool):
             return None
         for api_value, label in self._choices:
-            if value == api_value:
+            if _matches_api_value(value, api_value):
                 return label
         return None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose a safe scalar when the device reports an undocumented value."""
+        status = self.coordinator.data.get("status", {})
+        params = status.get("params", {})
+        value = params.get(self._parameter) if isinstance(params, dict) else None
+        supported = any(
+            _matches_api_value(value, api_value)
+            for api_value, _ in self._choices
+        )
+        return _unsupported_scalar(value, supported)
 
     async def async_select_option(self, option: str) -> None:
         """Write the selected API value, then refresh from device readback."""
@@ -231,9 +279,21 @@ class TesseractAspectRatioSelect(TesseractVPEntity, SelectEntity):
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             return None
         for label, api_value in ASPECT_RATIO_VALUES.items():
-            if abs(float(value) - api_value) <= 1e-6:
+            if _matches_aspect_ratio(value, api_value):
                 return label
         return None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose an unsupported finite scalar aspect override for diagnostics."""
+        status = self.coordinator.data.get("status", {})
+        params = status.get("params", {}) if isinstance(status, dict) else {}
+        value = params.get("aspect_force") if isinstance(params, dict) else None
+        supported = any(
+            _matches_aspect_ratio(value, api_value)
+            for api_value in ASPECT_RATIO_VALUES.values()
+        )
+        return _unsupported_scalar(value, supported)
 
     async def async_select_option(self, option):
         if option not in ASPECT_RATIO_VALUES:
@@ -276,9 +336,21 @@ class TesseractMixedFilmSelect(TesseractVPEntity, SelectEntity):
         if isinstance(value, bool):
             return None
         for api_value, label in self._choices:
-            if value == api_value:
+            if _matches_api_value(value, api_value):
                 return label
         return None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose a safe scalar when the device reports an undocumented value."""
+        status = self.coordinator.data.get("status", {})
+        params = status.get("params", {}) if isinstance(status, dict) else {}
+        value = params.get(self._parameter) if isinstance(params, dict) else None
+        supported = any(
+            _matches_api_value(value, api_value)
+            for api_value, _ in self._choices
+        )
+        return _unsupported_scalar(value, supported)
 
     async def async_select_option(self, option: str) -> None:
         """Write the selected setting and confirm it through status readback."""

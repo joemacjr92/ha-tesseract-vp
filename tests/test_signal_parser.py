@@ -62,8 +62,68 @@ def test_parse_info_keeps_missing_fields_unknown():
     assert parsed.output.mode is None
 
 
-def test_parse_info_rejects_invalid_nested_values():
+def test_parse_info_preserves_unknown_scalar_values():
+    parsed = parse_info(
+        {
+            "input": {"codec": "FutureCodec", "hdr": "HDR10+"},
+            "output": {"signal": "FutureSignal"},
+        }
+    )
+
+    assert parsed.input.codec == "FutureCodec"
+    assert parsed.input.hdr == "HDR10+"
+    assert parsed.output.signal == "FutureSignal"
+
+
+def test_parse_info_isolates_malformed_input_field():
+    payload = {
+        "input": {"width": 3840, "codec": [], "decoder": "AV1"},
+        "output": {"width": 3840, "signal": "HDR10"},
+    }
+
+    parsed = parse_info(payload)
+
+    assert parsed.input.width == 3840
+    assert parsed.input.codec is None
+    assert parsed.input.decoder == "AV1"
+    assert parsed.output.width == 3840
+    assert parsed.output.signal == "HDR10"
+    assert parsed.raw_info == payload
+    assert parsed.raw_info["input"]["codec"] == []
+
+
+def test_parse_info_isolates_malformed_output_field():
+    parsed = parse_info(
+        {
+            "input": {"codec": "HEVC"},
+            "output": {"width": 3840, "format": [], "signal": "SDR"},
+        }
+    )
+
+    assert parsed.input.codec == "HEVC"
+    assert parsed.output.width == 3840
+    assert parsed.output.format is None
+    assert parsed.output.signal == "SDR"
+
+
+def test_parse_info_isolates_malformed_hdcp_object():
+    parsed = parse_info(
+        {
+            "input": {"codec": "HEVC"},
+            "output": {"signal": "SDR", "hdcp": []},
+        }
+    )
+
+    assert parsed.input.codec == "HEVC"
+    assert parsed.output.signal == "SDR"
+    assert parsed.output.hdcp is None
+    assert parsed.raw_info["output"]["hdcp"] == []
+
+
+def test_parse_info_still_rejects_invalid_section_shapes():
     import pytest
 
-    with pytest.raises(ValueError, match="input.codec"):
-        parse_info({"input": {"codec": []}, "output": {}})
+    with pytest.raises(ValueError, match="JSON object"):
+        parse_info({"input": [], "output": {}})
+    with pytest.raises(ValueError, match="JSON object"):
+        parse_info({"input": {}, "output": None})

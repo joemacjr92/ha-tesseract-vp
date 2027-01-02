@@ -1,6 +1,7 @@
 """Coordinator tests using a Home Assistant event bus and mocked API."""
 from __future__ import annotations
 
+import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -226,45 +227,98 @@ async def test_picture_delay_failed_paired_hdmi_read_is_unavailable(
 
     first = await coordinator._async_update_data()
     assert first["picture_delay"] is None
+    coordinator._last_picture_delay_refresh = time.monotonic() - 15
     second = await coordinator._async_update_data()
     assert second["picture_delay"] is not None
 
 
 
-async def test_webhook_receipt_confirms_delivery_and_coalesces_refresh(hass):
-    """A valid webhook confirms delivery and schedules one coalesced refresh."""
+async def test_webhook_receipts_keep_two_second_polling_and_coalesce_refresh(hass):
+    """Normal and test webhooks trigger refreshes without slowing event polling."""
     api = _api([_batch(1, [])])
     coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
 
     coordinator.async_handle_webhook({"id": 9, "type": "playing"})
-    assert coordinator._webhook_confirmed is True
     assert coordinator._webhook_receipt_count == 1
-    assert coordinator.update_interval.total_seconds() == 15
+    assert coordinator.update_interval.total_seconds() == 2
     assert await coordinator.async_wait_for_webhook(0, 0.1)
 
-    coordinator.async_handle_webhook({"id": 8, "type": "playing"})
+    coordinator.async_handle_webhook({"type": "test"})
     assert coordinator._webhook_receipt_count == 2
+    assert coordinator.update_interval.total_seconds() == 2
+    assert await coordinator.async_wait_for_webhook(1, 0.1)
     coordinator.async_stop_webhook_tasks()
 
 
 
-async def test_picture_delay_is_not_paired_outside_input_retry_window(
+async def test_picture_delay_refreshes_during_stable_playback(
     hass: HomeAssistant,
 ):
-    """The coordinator does not build a paired snapshot after the retry window."""
+    """A stable input still gets a fresh paired snapshot every 15 seconds."""
     api = _api([_batch(1, []), _batch(2, [])])
     coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
-    coordinator._picture_delay_signature = ("org.xbmc.kodi", None, None, None)
-    coordinator._picture_delay_retry_until = 0
 
     first = await coordinator._async_update_data()
-    assert first["picture_delay"] is None
-    paired_reads = api.get_hdmi.await_count
+    coordinator.async_set_updated_data(first)
+    api.get_hdmi.return_value = {"on": True, "lag_us": 167000}
+    api.get_status.return_value = {
+        "hdmi_delay": {"state": "held", "us": 165000},
+        "curve_peak": 170,
+    }
+    coordinator._last_picture_delay_refresh = time.monotonic() - 15
 
     second = await coordinator._async_update_data()
 
-    assert second["picture_delay"] is None
-    assert api.get_hdmi.await_count == paired_reads
+    assert second["picture_delay"]["hdmi"]["lag_us"] == 167000
+    assert second["picture_delay"]["status"]["curve_peak"] == 170
+    assert api.get_hdmi.await_count == 2
+    assert api.get_status.await_count == 2
+
+
+async def test_input_signature_change_refreshes_picture_delay_immediately(
+    hass: HomeAssistant,
+):
+    """An input signature change refreshes the pair without waiting 15 seconds."""
+    changed = _batch(2, [])
+    changed["state"]["fps"] = "23.976"
+    api = _api([_batch(1, []), changed])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    first = await coordinator._async_update_data()
+    coordinator.async_set_updated_data(first)
+    api.get_hdmi.return_value = {"on": True, "lag_us": 180000}
+
+    second = await coordinator._async_update_data()
+
+    assert second["picture_delay"]["hdmi"]["lag_us"] == 180000
+    assert api.get_hdmi.await_count == 2
+    assert api.get_status.await_count == 2
+
+
+async def test_webhook_triggers_fresh_picture_delay_pair(
+    hass: HomeAssistant,
+):
+    """A webhook causes an immediate pair refresh even when polling is not due."""
+    api = _api([_batch(1, []), _batch(2, [])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    first = await coordinator._async_update_data()
+    coordinator.async_set_updated_data(first)
+    api.get_hdmi.return_value = {"on": True, "lag_us": 172000}
+    api.get_status.return_value = {
+        "hdmi_delay": {"state": "held", "us": 170000},
+        "curve_peak": 175,
+    }
+
+    coordinator.async_handle_webhook({"id": 2, "type": "playing"})
+    coordinator.async_stop_webhook_tasks()
+    second = await coordinator._async_update_data()
+
+    assert second["picture_delay"]["hdmi"]["lag_us"] == 172000
+    assert second["picture_delay"]["status"]["curve_peak"] == 175
+    assert api.get_hdmi.await_count == 2
+    assert api.get_status.await_count == 2
+
 
 async def test_picture_delay_status_failure_never_publishes_partial_pair(
     hass: HomeAssistant,
@@ -281,43 +335,10 @@ async def test_picture_delay_status_failure_never_publishes_partial_pair(
     first = await coordinator._async_update_data()
     assert first["picture_delay"] is None
 
+    coordinator._last_picture_delay_refresh = time.monotonic() - 15
     second = await coordinator._async_update_data()
     assert second["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
 
-
-
-async def test_missed_webhook_restores_fast_event_polling(hass: HomeAssistant):
-    """An event found by polling without a matching webhook restores fast polling."""
-    api = _api([_batch(2, [2])])
-    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
-    coordinator._last_event_id = 1
-    coordinator._first_refresh = False
-    coordinator._webhook_confirmed = True
-    coordinator._webhook_last_receipt = 0
-    coordinator._set_event_poll_interval(15)
-
-    await coordinator._async_update_data()
-
-    assert coordinator._webhook_confirmed is False
-    assert coordinator.update_interval.total_seconds() == 2
-
-
-async def test_removed_webhook_url_restores_fast_event_polling(hass: HomeAssistant):
-    """A missing URL in the periodic webhook-list check restores fast polling."""
-    api = _api([_batch(1, [])])
-    api.get_webhooks.return_value = {"urls": ["http://192.0.2.50/other"]}
-    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
-    coordinator.webhook_url = "http://192.0.2.50/api/webhook/ours"
-    coordinator._last_event_id = 1
-    coordinator._first_refresh = False
-    coordinator._webhook_confirmed = True
-    coordinator._last_webhook_check = None
-    coordinator._set_event_poll_interval(15)
-
-    await coordinator._async_update_data()
-
-    assert coordinator._webhook_confirmed is False
-    assert coordinator.update_interval.total_seconds() == 2
 
 
 
@@ -335,10 +356,11 @@ async def test_periodic_hdmi_failure_invalidates_previously_held_picture_delay(
         TesseractVPConnectionError("periodic HDMI read failed"),
         {"on": True, "lag_us": 151586},
     ]
-    coordinator._last_hdmi = -1000
+    coordinator._last_picture_delay_refresh = time.monotonic() - 15
     second = await coordinator._async_update_data()
     assert second["picture_delay"] is None
 
+    coordinator._last_picture_delay_refresh = time.monotonic() - 15
     third = await coordinator._async_update_data()
     assert third["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
 
@@ -358,10 +380,11 @@ async def test_periodic_status_failure_invalidates_previously_held_picture_delay
         TesseractVPConnectionError("periodic status read failed"),
         {"hdmi_delay": {"state": "held", "us": 149773}},
     ]
-    coordinator._last_status = -1000
+    coordinator._last_picture_delay_refresh = time.monotonic() - 15
     second = await coordinator._async_update_data()
     assert second["picture_delay"] is None
 
+    coordinator._last_picture_delay_refresh = time.monotonic() - 15
     third = await coordinator._async_update_data()
     assert third["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
 
@@ -427,3 +450,58 @@ async def test_pjlink_and_edid_failures_keep_last_good_data_and_recover(
     assert recovered["pjlink"]["ready"] is False
     assert recovered["edid"]["applied"] == 0
     assert recovered["state"]["playing"] == "yes"
+
+
+
+async def test_malformed_history_keeps_state_and_resynchronizes_without_dispatch(
+    hass: HomeAssistant,
+):
+    """A malformed retained record cannot block state or leak partial events."""
+    malformed = _batch(3, [2, 3])
+    malformed["events"].insert(0, None)
+    api = _api([_batch(1, []), malformed, _batch(4, [4])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    received = []
+    hass.bus.async_listen(
+        f"{DOMAIN}_event", lambda event: received.append(event.data)
+    )
+
+    await coordinator._async_update_data()
+    second = await coordinator._async_update_data()
+    await hass.async_block_till_done()
+
+    assert second["state"]["playing"] == "yes"
+    assert second["last"] == 3
+    assert second["gap_detected"] is True
+    assert coordinator._last_event_id == 3
+    assert coordinator.update_interval.total_seconds() == 2
+    assert received == []
+
+    third = await coordinator._async_update_data()
+    await hass.async_block_till_done()
+    assert third["last"] == 4
+    assert [item["event"]["id"] for item in received] == [4]
+
+
+async def test_cursor_gap_suppresses_partial_event_dispatch(hass: HomeAssistant):
+    """A retention gap uses the snapshot and does not fire partial history."""
+    api = _api([_batch(1, []), _batch(70, [7, 8, 9]), _batch(71, [71])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    received = []
+    hass.bus.async_listen(
+        f"{DOMAIN}_event", lambda event: received.append(event.data)
+    )
+
+    await coordinator._async_update_data()
+    gap_data = await coordinator._async_update_data()
+    await hass.async_block_till_done()
+
+    assert gap_data["state"]["playing"] == "yes"
+    assert gap_data["gap_detected"] is True
+    assert coordinator._last_event_id == 70
+    assert coordinator.update_interval.total_seconds() == 2
+    assert received == []
+
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+    assert [item["event"]["id"] for item in received] == [71]
