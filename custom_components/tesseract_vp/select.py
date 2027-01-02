@@ -336,7 +336,7 @@ class TesseractMixedFilmSelect(TesseractVPEntity, SelectEntity):
         if isinstance(value, bool):
             return None
         for api_value, label in self._choices:
-            if value == api_value:
+            if _matches_api_value(value, api_value):
                 return label
         return None
 
@@ -347,7 +347,7 @@ class TesseractMixedFilmSelect(TesseractVPEntity, SelectEntity):
         params = status.get("params", {}) if isinstance(status, dict) else {}
         value = params.get(self._parameter) if isinstance(params, dict) else None
         supported = any(
-            not isinstance(value, bool) and value == api_value
+            _matches_api_value(value, api_value)
             for api_value, _ in self._choices
         )
         return _unsupported_scalar(value, supported)
