@@ -918,3 +918,43 @@ The user approved a narrowly scoped config-entry migration to clean up the orpha
 - Migration performs no Tesseract API request and makes no device-setting or preset changes.
 - Tests cover exact legacy-entry removal, preservation of source-profile entries, and safe migration when the legacy entry is absent.
 
+
+
+## 25. Dynamic saved-scene button synchronization — 2027-01-01
+
+The user approved dynamic synchronization of saved-scene buttons. Implemented on
+`feature-validation`:
+
+- The button platform subscribes to coordinator updates and reconciles its
+  scene-button collection whenever a refreshed `/api/scenes` snapshot arrives.
+  It reuses existing entities for unchanged names and adds buttons for new names.
+- Renames are handled as removal of the old name's button and creation of a new
+  name's button. The scene button unique-ID scheme remains SHA-1-derived from
+  the exact scene name; unchanged names retain their existing unique IDs.
+- Deleted scenes are removed from Home Assistant and their entity-registry
+  entries are removed using the entity's own `async_remove(force_remove=True)`
+  lifecycle. The cleanup operates only on the scene entities tracked by this
+  button-platform instance; it does not search or remove arbitrary registry
+  entries and does not touch navigation, DTM, or other buttons.
+- The inventory parser requires a boolean `saved` flag, a list-valued
+  `scenes` field, and a valid non-empty string name for every scene item.
+  Invalid/malformed snapshots are ignored and existing scene buttons are kept.
+  A valid `saved: false` snapshot represents no saved scenes and removes only
+  the previously tracked saved-scene buttons.
+- Duplicate names are de-duplicated. Built-in fallback scenes remain excluded.
+- The coordinator's existing 60-second refresh interval is unchanged. No new
+  endpoint, faster polling, scene execution, or device write was introduced.
+- The scene-run button and `tesseract_vp.run_scene` service remain unchanged.
+  Scene editing remains in Tesseract's WebUI; no HA editor or whole-list POST
+  was added.
+- A lifecycle regression test covers addition, rename, deletion, entity-registry
+  cleanup, and malformed-snapshot retention. The existing unsaved-default test
+  remains in place.
+
+### Remaining Scenes decision
+
+The optional compact read-only Scene Status diagnostic entity has not been
+approved or implemented. The API's `running` and `last` fields remain unused
+by HA. Decide separately whether that read-only visibility adds enough value
+and whether event-triggered refresh is warranted; do not add another polling
+loop. Automation Rules remain a separate follow-up review.
