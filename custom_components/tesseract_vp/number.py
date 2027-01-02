@@ -268,11 +268,26 @@ class TesseractPictureNumber(TesseractVPEntity, NumberEntity):
 
     async def async_set_native_value(self, value):
         numeric = float(value)
-        if not self.native_min_value <= numeric <= self.native_max_value:
+        minimum = self.native_min_value
+        maximum = self.native_max_value
+        if (
+            not math.isfinite(numeric)
+            or not minimum <= numeric <= maximum
+        ):
             raise HomeAssistantError(
-                f"{self.name} must be between {self.native_min_value:g} "
-                f"and {self.native_max_value:g}"
+                f"{self.name} must be between {minimum:g} and {maximum:g}"
             )
+
+        step = self._spec["step"]
+        step_position = (numeric - minimum) / step
+        if not math.isclose(
+            step_position, round(step_position), rel_tol=1e-9, abs_tol=1e-9
+        ):
+            raise HomeAssistantError(
+                f"{self.name} must use increments of {step:g} "
+                f"starting at {minimum:g}"
+            )
+
         api_value = numeric / self._spec["scale"] + self._spec["offset"]
         try:
             await self.coordinator.api.set_params({self._spec["api_key"]: api_value})
