@@ -117,6 +117,7 @@ async def async_setup_entry(
 
 class TesseractSourceProfileSelect(TesseractVPEntity, SelectEntity):
     """Select which saved preset is assigned to a source kind."""
+    _availability_endpoints = ("profiles", "presets")
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_icon = "mdi:movie-cog"
@@ -185,6 +186,7 @@ class TesseractSourceProfileSelect(TesseractVPEntity, SelectEntity):
 
 class TesseractOutputSelect(TesseractVPEntity, SelectEntity):
     """Select a documented Tesseract output configuration option."""
+    _availability_endpoints = ("status",)
 
     _attr_entity_category = EntityCategory.CONFIG
 
@@ -259,6 +261,7 @@ ASPECT_RATIO_VALUES = {
 
 class TesseractAspectRatioSelect(TesseractVPEntity, SelectEntity):
     """Select the fixed aspect-ratio override supported by the API."""
+    _availability_endpoints = ("status",)
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_icon = "mdi:aspect-ratio"
@@ -312,6 +315,7 @@ class TesseractAspectRatioSelect(TesseractVPEntity, SelectEntity):
 
 class TesseractMixedFilmSelect(TesseractVPEntity, SelectEntity):
     """Select a documented mixed-film aspect handling preference."""
+    _availability_endpoints = ("status",)
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_icon = "mdi:movie-filter"
