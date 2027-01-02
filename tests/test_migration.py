@@ -19,7 +19,7 @@ async def test_migration_removes_only_retired_load_preset_select(hass):
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
 
-    retired_entity_id = registry.async_get_or_create(
+    registry.async_get_or_create(
         "select",
         DOMAIN,
         f"{entry.entry_id}_load_preset",
