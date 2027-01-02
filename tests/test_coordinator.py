@@ -146,6 +146,25 @@ async def test_supplementary_endpoint_failure_keeps_event_state_available(
     assert data["profiles"]["map"]["film"] == "Cinema"
 
 
+async def test_scene_event_refreshes_scene_snapshot_immediately(hass: HomeAssistant):
+    """A scene event refreshes running/last status without waiting 60 seconds."""
+    initial = {"saved": True, "scenes": [{"name": "Movie night", "steps": []}], "running": None,
+               "last": {"name": "Off", "ok": True, "msg": "done", "ago": 20}}
+    updated = {**initial, "running": "Movie night",
+               "last": {"name": "Movie night", "ok": True, "msg": "done", "ago": 0}}
+    scene_batch = {"last": 2, "state": {"source": "org.xbmc.kodi", "playing": "yes"},
+                   "events": [{"id": 2, "type": "scene"}]}
+    api = _api([_batch(1, []), scene_batch])
+    api.get_scenes = AsyncMock(side_effect=[initial, updated])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    first = await coordinator._async_update_data()
+    assert first["scenes"]["running"] is None
+    assert api.get_scenes.await_count == 1
+    second = await coordinator._async_update_data()
+    assert second["scenes"]["running"] == "Movie night"
+    assert api.get_scenes.await_count == 2
+
 async def test_status_and_match_are_refreshed_as_read_only_snapshots(
     hass: HomeAssistant,
 ):
