@@ -62,7 +62,11 @@ def _numeric(value: Any) -> float | None:
     """Return a numeric value while excluding booleans and malformed values."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return float(value)
+    try:
+        numeric = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return numeric
 
 
 def _finite_numeric(value: Any) -> float | None:
