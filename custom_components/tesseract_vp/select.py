@@ -14,6 +14,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .api import TesseractVPError
 from .entity import TesseractVPEntity
 
+
 def _unsupported_scalar(value: Any, supported: bool) -> dict[str, Any]:
     """Expose an unsupported scalar value without publishing malformed payloads."""
     if supported or isinstance(value, bool) or value is None:
