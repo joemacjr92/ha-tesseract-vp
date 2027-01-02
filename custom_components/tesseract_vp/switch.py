@@ -8,7 +8,6 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import TesseractVPError
-
 from .entity import TesseractVPEntity
 from .helpers import api_bool
 
