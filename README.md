@@ -4,7 +4,6 @@ A native Home Assistant integration for monitoring and controlling a local **Tes
 
 The integration connects to the Tesseract VP HTTP API and exposes playback state, input/output signal information, tone-mapping telemetry, picture controls, saved profiles and scenes, synchronization diagnostics, and selected device controls as native Home Assistant entities and services.
 
-> **Current release:** 0.1.3.  
 > The Home Assistant Marketplace catalog listing is pending review and approval. The integration exposes selected documented Tesseract VP API capabilities; it is not a replacement for the Tesseract VP interface or a complete mirror of every processor feature.
 
 ## Features
