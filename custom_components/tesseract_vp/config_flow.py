@@ -200,7 +200,11 @@ class TesseractVPOptionsFlow(config_entries.OptionsFlow):
                         if (
                             not isinstance(verified_urls, list)
                             or old_url in verified_urls
-                            or (webhook_url and webhook_url not in verified_urls)
+                            or (
+                                old_was_registered
+                                and webhook_url
+                                and webhook_url not in verified_urls
+                            )
                         ):
                             raise TesseractVPError(
                                 "Cube did not confirm the updated webhook URL list"
