@@ -208,9 +208,13 @@ A malformed field is not permanently marked invalid. Each successful poll is par
 
 **Trade-off:** a malformed individual field is now represented as unknown rather than rejecting the entire signal snapshot. The malformed raw value remains in `raw_info`; it is not exposed as a sensor state.
 
-**Remaining selector review:** output configuration, aspect-ratio, mixed-film, and source-profile selectors still expose only documented write options. Unknown numeric selector values currently produce no selected option; source-profile selectors retain a mapped legacy name in their options. Do not add unknown values to writable options. The remaining review is whether any additional read-only diagnostic visibility is warranted and whether the current unknown-state behavior is clear enough. No selector write behavior is changed by this signal-parser update.
+**Selector unknown-value diagnostics:** output configuration, aspect-ratio, and mixed-film selectors continue to expose only documented write options. When a selector receives an unsupported scalar value, its state remains unknown and the raw scalar is exposed through the read-only `unsupported_value` attribute. Missing values, booleans, non-finite numbers, and compound malformed values are not copied into that attribute. Source-profile selectors retain their existing mapped-legacy-name behavior; they are not changed by this diagnostic improvement.
 
-**Validation status:** implementation and regression coverage committed to `feature-validation`; CI validation pending.
+**Regression coverage added:** supported values have no diagnostic attribute; unsupported integer, string, and numeric aspect values remain unknown and expose their raw scalar; list payloads and missing parameters remain unknown without copying malformed data; documented options remain unchanged.
+
+**Trade-off:** this improves diagnosis without implying that an unknown value is supported or allowing it to be written back. A future device/API value still requires explicit documentation and a deliberate supported-option update.
+
+**Validation status:** signal-field recovery implementation and HA recovery test passed CI run [#402](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53255065203). Selector diagnostic implementation is in commit [dcab755](https://github.com/joemacjr92/ha-tesseract-vp/commit/dcab755b68c9769feb50fb6191c051d53d14bd7d), with regression coverage in [ba56091](https://github.com/joemacjr92/ha-tesseract-vp/commit/ba56091e1c0c87730a1fcd24cbd65c1451f9f211). Final corrected CI run [#405?](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53255765530) passed all four jobs: tests, lint, Hassfest, and JSON validation.
 
 ## Investigation workflow
 
