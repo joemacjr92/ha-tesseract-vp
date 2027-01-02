@@ -121,3 +121,26 @@ In the next chat:
 ## Complete-preset selector cleanup implemented
 
 A config-entry migration now removes only the retired `select` entity with unique ID `<config_entry_id>_load_preset`. It does not remove or modify the five source-profile assignment selectors (Game, HDMI, Film, Video, SDR). The complete-preset `tesseract_vp.load_preset` service remains supported. Verify the migration tests and GitHub Actions before installing this branch.
+
+
+## Scene synchronization implementation completed
+
+Dynamic saved-scene button synchronization has been implemented on
+`feature-validation`. Validate the latest GitHub Actions run before asking the
+user to install it.
+
+- New scenes are added automatically after the next coordinator scene refresh.
+- Renamed scenes retire the old entity and add the new one.
+- Deleted scenes are removed from HA and their registry entries are cleaned up.
+- Malformed inventory snapshots do not trigger cleanup.
+- Only scene buttons created/tracked by this platform are eligible for removal.
+- The existing 60-second scene metadata refresh remains unchanged.
+- Scene editing stays in Tesseract's WebUI; no scene-list write API was added.
+- The optional Scene Status diagnostic entity is still a separate decision.
+- After validating dynamic synchronization, ask whether to add the compact
+  read-only Scene Status entity before moving on to the separate Rules API review.
+- The user intends to prepare release 0.1.0 after the Scenes work. The release
+  asset must be a ZIP containing only the `tesseract_vp/` integration folder
+  and its files, suitable for extraction into
+  `config/custom_components/`. Do not publish/tag/create the release until
+  the user explicitly approves the release step.
