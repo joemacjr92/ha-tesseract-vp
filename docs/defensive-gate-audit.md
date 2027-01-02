@@ -3,7 +3,7 @@
 **Working branch:** `feature-validation`  
 **Baseline:** `main` at `2224aed24db89370a72c51821a4b36af263ad8e0` (v0.1.1)  
 **Current working head:** see the live `feature-validation` branch; this document avoids pinning a moving commit.  
-**Last updated:** 2027-01-02 — signal-field recovery implemented; CI validation pending
+**Last updated:** 2027-01-02 — signal-field recovery and selector unknown-value diagnostics implemented; CI passed
 
 ## Purpose
 
@@ -22,7 +22,7 @@ Preserve checks that protect against transport failures, invalid JSON, explicit 
 | Setup validation | **Addressed on feature-validation** | Retain fallback and malformed-history tests; validate against supported device/API versions. |
 | Numeric controls | **API limit validation addressed on feature-validation; CI passed** | Live-device validation of entity ranges and writes; then continue the separate step/default/transform audit. |
 | API response shape | **Shared object-response gate retained; CI passed** | Retain regression coverage; no runtime change indicated by the documented endpoint contracts. |
-| Selectors and sensors | **Signal-field recovery implemented; selector review remains open** | Validate signal recovery in CI; separately review selector unknown-value presentation without exposing unsafe write options. |
+| Selectors and sensors | **Signal-field recovery and selector diagnostics implemented; CI passed** | Retain regression coverage; continue broader sensor/selector review only if a concrete unknown-state issue is identified. |
 
 ## Completed: Picture Delay refresh lifecycle
 
