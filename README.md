@@ -195,3 +195,8 @@ Entity names use functional prefixes so related items are easier to find on the 
 Home Assistant still separates entities by platform and entity category (Configuration, Diagnostic, or uncategorized). Functional prefixes provide consistent naming within those sections; they do not create custom Device-page folders. Input/output signal sensors remain Diagnostic, playback/session sensors and routine operational actions remain uncategorized, and persistent settings retain Configuration. No dashboard is included or prescribed.
 
 Names are presentation only. Entity unique IDs and API behavior are preserved, so existing entity-registry IDs remain stable on an installed Home Assistant instance. No entities are disabled or removed as part of this organization work.
+
+
+### Scenes
+
+Saved-scene buttons are named with the **Scenes** prefix and synchronize automatically when scenes are added, renamed, or deleted in Tesseract VP. The read-only **Scenes Status** Diagnostic sensor reports whether a scene is running and exposes the running scene, last-run name/result/message/age, and saved-scene count as attributes. A scene event refreshes this status immediately; the existing 60-second scene inventory refresh remains the fallback. Scene definitions are still edited in Tesseract's WebUI.
