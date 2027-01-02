@@ -1916,6 +1916,41 @@ async def test_changing_webhook_host_does_not_register_unlisted_old_url(hass):
     api.set_webhooks.assert_not_awaited()
 
 
+async def test_changing_webhook_host_explains_cube_unavailable(hass):
+    """Webhook changes fail clearly when remote registration cannot be verified."""
+    from custom_components.tesseract_vp.api import TesseractVPConnectionError
+
+    old_url = "http://192.0.2.50:8123/api/webhook/saved-id"
+    api = SimpleNamespace(
+        get_webhooks=AsyncMock(
+            side_effect=TesseractVPConnectionError("connection refused")
+        ),
+        set_webhooks=AsyncMock(),
+    )
+    entry = _entry(
+        options={
+            "webhook_host": "192.0.2.50",
+            "webhook_port": 8123,
+            "webhook_id": "saved-id",
+            "webhook_url": old_url,
+        }
+    )
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = SimpleNamespace(
+        webhook_url=old_url, api=api
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={"webhook_host": "", "webhook_port": 8123},
+    )
+
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "webhook_update_failed"}
+    api.set_webhooks.assert_not_awaited()
+
+
 async def test_changing_webhook_host_replaces_cube_registration(hass):
     """Changing the HA webhook address replaces only this integration URL."""
     old_url = "http://192.0.2.50:8123/api/webhook/saved-id"
