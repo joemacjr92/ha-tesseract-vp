@@ -3,7 +3,7 @@
 **Working branch:** `feature-validation`  
 **Baseline:** `main` at `2224aed24db89370a72c51821a4b36af263ad8e0` (v0.1.1)  
 **Current working head:** see the live `feature-validation` branch; this document avoids pinning a moving commit.  
-**Last updated:** 2027-01-01 — numeric API limit validation addressed
+**Last updated:** 2027-01-02 — numeric API limit validation CI passed; device validation pending
 
 ## Purpose
 
@@ -20,7 +20,7 @@ Preserve checks that protect against transport failures, invalid JSON, explicit 
 | Webhook fallback | **Addressed on feature-validation** | Retain fixed-cadence and webhook-refresh tests; validate delivery and request load on a live device. |
 | Scene inventory | **Addressed on feature-validation** | Retain mixed-inventory and reconciliation tests; validate against a live device. |
 | Setup validation | **Addressed on feature-validation** | Retain fallback and malformed-history tests; validate against supported device/API versions. |
-| Numeric controls | **API limit validation addressed on feature-validation** | Retain malformed/partial/reversed/non-finite limit regression tests; continue the separate step/default/transform audit. |
+| Numeric controls | **API limit validation addressed on feature-validation; CI passed** | Live-device validation of entity ranges and writes; then continue the separate step/default/transform audit. |
 | API response shape | Open | Determine whether every endpoint really guarantees an object response; keep endpoint-specific validation where required. |
 | Selectors and sensors | Open | Decide how unknown/future values should be represented without offering unsafe unsupported write options. |
 
@@ -147,6 +147,10 @@ The API reference documents `GET /api/status` as the source of `params`, `limits
 **Trade-off:** a malformed bound is not surfaced as an entity error; the corresponding known fallback is used. When both bounds conflict, the full fallback pair is used rather than attempting to guess which device bound is wrong. The raw `device_limits` attribute remains available on target-nits entities for diagnosis.
 
 **Regression coverage:** mapping/list/tuple formats; independently missing/invalid bounds; boolean, nonnumeric, NaN, positive/negative infinity and overflowing values; unsupported sequence shape; reversed ranges; target-nits entity behavior; dictionary-form picture limits; non-finite picture limits; and negative-scale display conversion.
+
+**Automated validation result (2027-01-02):** The complete GitHub Actions workflow passed on `feature-validation` at commit `25ef0db6dc044c50ec3e7b3d926de6b13d1f02ca` (workflow run [#53250840152](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53250840152)). All four jobs passed: pytest, Ruff, Hassfest, and Integration JSON validation. This confirms the automated validation for the implementation and regression tests; it does not replace testing against a live Tesseract VP device.
+
+**Current validation stage:** Ready for live-device testing on `feature-validation`. Check entity creation and reported ranges against `/api/status`, malformed/missing-limit fallback behavior where practical, reversible setting writes and device readback, and transformed controls (especially Highlights and scale/offset controls). Do not promote or release until device testing and the remaining review are complete.
 
 #### Remaining numeric-control audit
 
