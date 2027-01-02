@@ -287,7 +287,7 @@ At the start of release preparation, `feature-validation` was 67 commits ahead o
 ## Branch safety and provenance
 
 - main remains the release-ready baseline and has not been modified by the hardening work.
-- feature-validation contains the hardening delta directly on top of main; the current comparison count is 74 commits ahead and zero behind.
+- feature-validation contains the hardening delta directly on top of main; the branch remains a direct descendant of main; re-check the live comparison count immediately before promotion.
 - The former feature-validation tip was preserved at backup/feature-validation-2027-01-01 (commit 4d86dce723c686321e47a148db6d72415213f3cb).
 - Do not restore the old branch history or merge it wholesale. Its prior changes were superseded by the current branch structure.
 - GitHub remote is authoritative. Inspect the current remote branch and workflow results before each promotion step.
