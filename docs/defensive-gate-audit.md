@@ -3,7 +3,7 @@
 **Working branch:** `feature-validation`  
 **Baseline:** `main` at `2224aed24db89370a72c51821a4b36af263ad8e0` (v0.1.1)  
 **Current working head:** see the live `feature-validation` branch; this document avoids pinning a moving commit.  
-**Last updated:** 2027-01-02 — numeric API limit validation CI passed; device validation pending
+**Last updated:** 2027-01-02 — signal-field recovery implemented; CI validation pending
 
 ## Purpose
 
@@ -21,8 +21,8 @@ Preserve checks that protect against transport failures, invalid JSON, explicit 
 | Scene inventory | **Addressed on feature-validation** | Retain mixed-inventory and reconciliation tests; validate against a live device. |
 | Setup validation | **Addressed on feature-validation** | Retain fallback and malformed-history tests; validate against supported device/API versions. |
 | Numeric controls | **API limit validation addressed on feature-validation; CI passed** | Live-device validation of entity ranges and writes; then continue the separate step/default/transform audit. |
-| API response shape | **Shared object-response gate retained; regression coverage added** | Run CI; no runtime change indicated by the documented endpoint contracts. |
-| Selectors and sensors | Open | Decide how unknown/future values should be represented without offering unsafe unsupported write options. |
+| API response shape | **Shared object-response gate retained; CI passed** | Retain regression coverage; no runtime change indicated by the documented endpoint contracts. |
+| Selectors and sensors | **Signal-field recovery implemented; selector review remains open** | Validate signal recovery in CI; separately review selector unknown-value presentation without exposing unsafe write options. |
 
 ## Completed: Picture Delay refresh lifecycle
 
@@ -179,15 +179,38 @@ The shared `_request()` helper requires every successful JSON response to be a d
 
 **Trade-off:** valid downstream API objects remain protected from unexpected top-level shapes. The gate could reject a future undocumented endpoint response shape, but there is no current contract evidence that this happens. This is a deliberate conservative choice; no runtime behavior changed.
 
-**Validation status:** regression tests and audit documentation have been committed to `feature-validation`; CI validation is pending.
+**Automated validation result (2027-01-02):** GitHub Actions workflow [#53253524155](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53253524155) passed on `feature-validation` at commit `e530e49b8ed229851dcd2014507c6a180e0f29d1`. The shared response-shape gate and regression coverage are CI-verified; no runtime behavior changed.
 
-### 7. Selectors and sensors: unknown values
+### 7. Selectors and sensors — signal-field recovery implemented; selector review remains open
 
-**Relevant code:** `select.py`, `sensor.py`, entity tests.
+**Relevant code:** `custom_components/tesseract_vp/signal_parser.py`, `signal_state.py`, `sensor.py`; tests in `tests/test_signal_parser.py` and `tests/test_home_assistant.py`.
 
-Several selectors map only known API values to a displayed option and return `None` for unknown values. This avoids falsely representing an unsupported setting, but may leave a valid future device value invisible or confusing. Sensors generally pass through event state values, while some diagnostic parsers intentionally return `None` for values they cannot interpret.
+The previous `/api/info` parser rejected the entire signal snapshot when any one known scalar field contained a non-scalar value. The coordinator then retained the previous complete signal snapshot. A single malformed field could therefore leave otherwise valid input and output sensors stale.
 
-Investigate where preserving an unknown raw value is useful and safe. For selectors, Home Assistant requires the current option to be compatible with available options; do not expose an unknown value as a selectable write choice unless it is explicitly supported. Consider a read-only diagnostic attribute or an explicit `Unknown (raw value)` display strategy. Preserve the distinction between unknown state and a known default.
+The parser now isolates malformed values per field:
+
+- Known fields containing strings, integers, floats, booleans, or `None` retain their values. Unknown/future scalar strings and numbers are preserved rather than mapped to defaults.
+- A known field containing a list, object, or other non-scalar value becomes `None`; valid sibling fields in both sections continue to update.
+- A malformed `output.hdcp` value becomes `None` without discarding the rest of the signal snapshot.
+- The original payload remains available in `raw_info`, including malformed values, for diagnosis.
+- The top-level payload must still be an object, and both `input` and `output` sections must still be objects. Those structural failures continue to reject the snapshot, allowing the coordinator to retain its last known-good data.
+
+A malformed field is not permanently marked invalid. Each successful poll is parsed independently, so a later valid value automatically replaces the sensor's `unknown` state.
+
+**Why this is safe:** the signal sensors are read-only diagnostics. Invalid individual values cannot cause a setting write, and clearing only the affected field avoids presenting stale data as current while preserving usable sibling data. Strict envelope and section checks continue to protect against structurally unusable responses.
+
+**Regression coverage added:**
+- Preserve unfamiliar scalar values.
+- Isolate malformed input and output scalar fields while retaining valid siblings.
+- Isolate malformed `hdcp` data.
+- Retain strict rejection of invalid top-level and section shapes.
+- Home Assistant-level recovery sequence: valid decoder value → malformed decoder becomes `unknown` while resolution and output signal still update → next valid decoder value is published.
+
+**Trade-off:** a malformed individual field is now represented as unknown rather than rejecting the entire signal snapshot. The malformed raw value remains in `raw_info`; it is not exposed as a sensor state.
+
+**Remaining selector review:** output configuration, aspect-ratio, mixed-film, and source-profile selectors still expose only documented write options. Unknown numeric selector values currently produce no selected option; source-profile selectors retain a mapped legacy name in their options. Do not add unknown values to writable options. The remaining review is whether any additional read-only diagnostic visibility is warranted and whether the current unknown-state behavior is clear enough. No selector write behavior is changed by this signal-parser update.
+
+**Validation status:** implementation and regression coverage committed to `feature-validation`; CI validation pending.
 
 ## Investigation workflow
 
