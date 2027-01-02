@@ -233,19 +233,20 @@ async def test_picture_delay_failed_paired_hdmi_read_is_unavailable(
 
 
 
-async def test_webhook_receipt_confirms_delivery_and_coalesces_refresh(hass):
-    """A valid webhook confirms delivery and schedules one coalesced refresh."""
+async def test_webhook_receipts_keep_two_second_polling_and_coalesce_refresh(hass):
+    """Normal and test webhooks trigger refreshes without slowing event polling."""
     api = _api([_batch(1, [])])
     coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
 
     coordinator.async_handle_webhook({"id": 9, "type": "playing"})
-    assert coordinator._webhook_confirmed is True
     assert coordinator._webhook_receipt_count == 1
-    assert coordinator.update_interval.total_seconds() == 15
+    assert coordinator.update_interval.total_seconds() == 2
     assert await coordinator.async_wait_for_webhook(0, 0.1)
 
-    coordinator.async_handle_webhook({"id": 8, "type": "playing"})
+    coordinator.async_handle_webhook({"type": "test"})
     assert coordinator._webhook_receipt_count == 2
+    assert coordinator.update_interval.total_seconds() == 2
+    assert await coordinator.async_wait_for_webhook(1, 0.1)
     coordinator.async_stop_webhook_tasks()
 
 
@@ -338,40 +339,6 @@ async def test_picture_delay_status_failure_never_publishes_partial_pair(
     second = await coordinator._async_update_data()
     assert second["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
 
-
-
-async def test_missed_webhook_restores_fast_event_polling(hass: HomeAssistant):
-    """An event found by polling without a matching webhook restores fast polling."""
-    api = _api([_batch(2, [2])])
-    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
-    coordinator._last_event_id = 1
-    coordinator._first_refresh = False
-    coordinator._webhook_confirmed = True
-    coordinator._webhook_last_receipt = 0
-    coordinator._set_event_poll_interval(15)
-
-    await coordinator._async_update_data()
-
-    assert coordinator._webhook_confirmed is False
-    assert coordinator.update_interval.total_seconds() == 2
-
-
-async def test_removed_webhook_url_restores_fast_event_polling(hass: HomeAssistant):
-    """A missing URL in the periodic webhook-list check restores fast polling."""
-    api = _api([_batch(1, [])])
-    api.get_webhooks.return_value = {"urls": ["http://192.0.2.50/other"]}
-    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
-    coordinator.webhook_url = "http://192.0.2.50/api/webhook/ours"
-    coordinator._last_event_id = 1
-    coordinator._first_refresh = False
-    coordinator._webhook_confirmed = True
-    coordinator._last_webhook_check = None
-    coordinator._set_event_poll_interval(15)
-
-    await coordinator._async_update_data()
-
-    assert coordinator._webhook_confirmed is False
-    assert coordinator.update_interval.total_seconds() == 2
 
 
 
@@ -507,6 +474,7 @@ async def test_malformed_history_keeps_state_and_resynchronizes_without_dispatch
     assert second["last"] == 3
     assert second["gap_detected"] is True
     assert coordinator._last_event_id == 3
+    assert coordinator.update_interval.total_seconds() == 2
     assert received == []
 
     third = await coordinator._async_update_data()
@@ -531,6 +499,7 @@ async def test_cursor_gap_suppresses_partial_event_dispatch(hass: HomeAssistant)
     assert gap_data["state"]["playing"] == "yes"
     assert gap_data["gap_detected"] is True
     assert coordinator._last_event_id == 70
+    assert coordinator.update_interval.total_seconds() == 2
     assert received == []
 
     await coordinator._async_update_data()
