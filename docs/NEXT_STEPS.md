@@ -128,3 +128,8 @@ user to install it.
   and its files, suitable for extraction into
   `config/custom_components/`. Do not publish/tag/create the release until
   the user explicitly approves the release step.
+
+
+## Scene Status approved and implemented
+
+The **Scenes Status** Diagnostic sensor exposes running scene, last-run result, message, age, and saved-scene count. It uses the existing `/api/scenes` coordinator snapshot; `type: scene` events trigger an immediate snapshot refresh. No independent polling loop or device write is added. All scene run buttons continue to use the **Scenes** name prefix. See Section 26 of HANDOFF.md.
