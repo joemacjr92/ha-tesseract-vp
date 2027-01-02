@@ -60,23 +60,10 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.webhook_url: str | None = None
         self.webhook_endpoint_enabled = False
         self._webhook_receipt_count = 0
-        self._webhook_announced_ids: set[int] = set()
-        self._webhook_last_receipt: float | None = None
-        self._webhook_confirmed = False
-        self._last_webhook_check: float | None = None
         self._webhook_refresh_cancel = None
         self._picture_delay_signature: tuple[Any, ...] | None = None
         self._last_picture_delay_refresh: float | None = None
         self._picture_delay_refresh_requested = False
-
-    def _set_event_poll_interval(self, seconds: int) -> None:
-        """Change the coordinator's event polling cadence."""
-        from datetime import timedelta
-
-        self.update_interval = timedelta(seconds=seconds)
-        reschedule = getattr(self, "_schedule_refresh", None)
-        if callable(reschedule):
-            reschedule()
 
     def async_handle_webhook(self, event: dict[str, Any]) -> None:
         """Record a webhook receipt and coalesce its follow-up refresh."""
@@ -94,15 +81,6 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # paired /api/hdmi + /api/status refresh.
         if event_type != "test":
             self._picture_delay_refresh_requested = True
-        self._webhook_last_receipt = time.monotonic()
-        if (
-            isinstance(event_id, int)
-            and not isinstance(event_id, bool)
-            and event_id > self._last_event_id
-        ):
-            self._webhook_announced_ids.add(event_id)
-        self._webhook_confirmed = True
-        self._set_event_poll_interval(15)
         if self._webhook_refresh_cancel is not None:
             self._webhook_refresh_cancel()
         self._webhook_refresh_cancel = async_call_later(
@@ -159,27 +137,6 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             new_events = [event for event in events if event["id"] > previous_cursor]
             scene_event = any(event.get("type") == "scene" for event in new_events)
-            if self._webhook_confirmed and new_events:
-                unannounced = any(
-                    event["id"] not in self._webhook_announced_ids
-                    for event in new_events
-                )
-                if (
-                    unannounced
-                    and self._webhook_last_receipt is not None
-                    and now - self._webhook_last_receipt > 3.0
-                ):
-                    _LOGGER.warning(
-                        "Tesseract VP webhook delivery appears incomplete for %s; "
-                        "restoring two-second event polling",
-                        self.entry_id,
-                    )
-                    self._webhook_confirmed = False
-                    self._set_event_poll_interval(2)
-            self._webhook_announced_ids.difference_update(
-                event["id"] for event in new_events
-            )
-
             if gap_detected:
                 _LOGGER.warning(
                     "Tesseract VP event history gap or cursor reset for %s "
@@ -349,35 +306,6 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         self.entry_id,
                         err,
                     )
-
-            if (
-                self.webhook_url
-                and self._webhook_confirmed
-                and (
-                    self._last_webhook_check is None
-                    or now - self._last_webhook_check >= 180
-                )
-            ):
-                self._last_webhook_check = now
-                try:
-                    webhook_data = await self.api.get_webhooks()
-                    urls = webhook_data.get("urls", [])
-                    if self.webhook_url not in urls:
-                        _LOGGER.warning(
-                            "Tesseract VP webhook URL was removed for %s; "
-                            "restoring two-second event polling",
-                            self.entry_id,
-                        )
-                        self._webhook_confirmed = False
-                        self._set_event_poll_interval(2)
-                except TesseractVPError as err:
-                    _LOGGER.warning(
-                        "Unable to verify Tesseract VP webhook registration for %s: %s",
-                        self.entry_id,
-                        err,
-                    )
-                    self._webhook_confirmed = False
-                    self._set_event_poll_interval(2)
 
             if (
                 self._last_health is None
