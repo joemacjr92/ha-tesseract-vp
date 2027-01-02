@@ -295,8 +295,15 @@ class TesseractSceneStatusSensor(TesseractVPEntity, SensorEntity):
 
     @property
     def native_value(self):
-        running = self._scenes().get("running")
-        return "Running" if isinstance(running, str) and running.strip() else "Idle"
+        scenes = self._scenes()
+        if "running" not in scenes:
+            return None
+        running = scenes.get("running")
+        if running is None:
+            return "Idle"
+        if isinstance(running, str):
+            return "Running" if running.strip() else "Idle"
+        return None
 
     @property
     def extra_state_attributes(self):
@@ -304,18 +311,19 @@ class TesseractSceneStatusSensor(TesseractVPEntity, SensorEntity):
         running = scenes.get("running")
         last = _dict(scenes, "last")
         inventory = scenes.get("scenes")
-        saved = scenes.get("saved") is True
-        saved_count = (
-            sum(
+        saved = scenes.get("saved")
+        if type(saved) is not bool or not isinstance(inventory, list):
+            saved_count = None
+        elif not saved:
+            saved_count = 0
+        else:
+            saved_count = sum(
                 1
                 for item in inventory
                 if isinstance(item, dict)
                 and isinstance(item.get("name"), str)
                 and bool(item["name"].strip())
             )
-            if saved and isinstance(inventory, list)
-            else 0
-        )
         return {
             "running_scene": (
                 running.strip()
