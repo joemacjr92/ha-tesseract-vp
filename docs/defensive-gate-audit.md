@@ -3,7 +3,7 @@
 **Working branch:** `feature-validation`  
 **Baseline:** `main` at `2224aed24db89370a72c51821a4b36af263ad8e0` (v0.1.1)  
 **Current working head:** see the live `feature-validation` branch; this document avoids pinning a moving commit.  
-**Last updated:** 2027-01-01 — setup validation hardening documented
+**Last updated:** 2027-01-01 — numeric API limit validation addressed
 
 ## Purpose
 
@@ -20,7 +20,7 @@ Preserve checks that protect against transport failures, invalid JSON, explicit 
 | Webhook fallback | **Addressed on feature-validation** | Retain fixed-cadence and webhook-refresh tests; validate delivery and request load on a live device. |
 | Scene inventory | **Addressed on feature-validation** | Retain mixed-inventory and reconciliation tests; validate against a live device. |
 | Setup validation | **Addressed on feature-validation** | Retain fallback and malformed-history tests; validate against supported device/API versions. |
-| Numeric controls | Open | Compare hard-coded fallback ranges/steps and API-reported limits with upstream definitions and real device values. |
+| Numeric controls | **API limit validation addressed on feature-validation** | Retain malformed/partial/reversed/non-finite limit regression tests; continue the separate step/default/transform audit. |
 | API response shape | Open | Determine whether every endpoint really guarantees an object response; keep endpoint-specific validation where required. |
 | Selectors and sensors | Open | Decide how unknown/future values should be represented without offering unsafe unsupported write options. |
 
@@ -127,11 +127,36 @@ The retained `events` collection is now treated as optional history rather than 
 
 ### 5. Numeric controls
 
-**Relevant code:** `number.py`, `number_specs.py`, numeric-control tests.
+**Relevant code:** `custom_components/tesseract_vp/number.py`, `number_specs.py`; regression coverage in `tests/test_number_limits.py` and `tests/test_home_assistant.py`.
 
-The integration uses device-reported limits where available for some controls, but falls back to local min/max values when limits are missing or unrecognized. Picture adjustment controls also have fixed display ranges, steps, scale, and offset in `number_specs.py`. The target-nits controls require whole-number increments.
+#### API-reported limit validation — addressed on feature-validation
 
-Compare every fallback and transform with the upstream API documentation and actual `/api/status` responses. Check edge cases such as a valid device value outside a fallback range, reversed or malformed device limits, zero/default semantics, fractional values, and step alignment. Do not remove finite/type/range checks or send unvalidated values to the device.
+The target-nits and picture-adjustment entities now share `_validated_limits()` rather than parsing device limits independently.
+
+- Accepts a `{ "min": ..., "max": ... }` mapping or an exact two-item list/tuple.
+- Each missing, boolean, nonnumeric, non-finite, or overflowing bound falls back independently to its corresponding existing fallback.
+- If the response has an unsupported shape, both fallback bounds are used.
+- If the resulting minimum exceeds the maximum, both fallback bounds are used. This avoids publishing an inverted or internally inconsistent entity range.
+- Picture-control bounds are validated in API space before applying the existing scale/offset conversion. The displayed minimum and maximum are then ordered, including for negative-scale controls such as Highlights.
+- Existing fallback ranges, steps, precision, write validation, and zero/default semantics are unchanged.
+
+The API reference documents `GET /api/status` as the source of `params`, `limits`, and `defaults`, and `POST /api/params` as the settings write endpoint. The captured API discovery records device limits including target nits (20–10000), clip nits (0–10000), punch (0–10), film/HDMI lookahead (0–2), and the picture-control parameter ranges. The captured values agree with the integration's existing fallback ranges for the six target-nits/tone-mapping controls reviewed. The device's `defaults` map is separate from both current `params` and writable `limits`; in particular, the captured `target_nits_hdr` default is 0 while its reported minimum is 20. No change was made to that behavior.
+
+**Why this gate is necessary:** Home Assistant entity ranges must remain finite and ordered. Publishing NaN/infinity, accepting booleans as numbers, or exposing a reversed range can create invalid entity metadata or inconsistent write validation. Falling back per bound preserves usable device-provided information when only one bound is malformed.
+
+**Trade-off:** a malformed bound is not surfaced as an entity error; the corresponding known fallback is used. When both bounds conflict, the full fallback pair is used rather than attempting to guess which device bound is wrong. The raw `device_limits` attribute remains available on target-nits entities for diagnosis.
+
+**Regression coverage:** mapping/list/tuple formats; independently missing/invalid bounds; boolean, nonnumeric, NaN, positive/negative infinity and overflowing values; unsupported sequence shape; reversed ranges; target-nits entity behavior; dictionary-form picture limits; non-finite picture limits; and negative-scale display conversion.
+
+#### Remaining numeric-control audit
+
+The limit-validation issue is addressed, but the broader numeric-control audit remains open for separate review:
+
+- Compare all picture-control fallback ranges and transformations against captured device limits.
+- Verify endpoint and fractional round-trips for scale/offset controls.
+- Determine whether Home Assistant service calls enforce advertised step alignment before adding redundant setter checks.
+- Keep the HDR target zero/default semantics unresolved until the API or live-device behavior establishes whether zero is writable or a sentinel.
+- Do not change fallback ranges, steps, precision, transformations, or write behavior without separate evidence and approval.
 
 ### 6. API response shape
 
