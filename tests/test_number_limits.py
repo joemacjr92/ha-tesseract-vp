@@ -84,3 +84,118 @@ def test_picture_entity_falls_back_for_nonfinite_limits():
     # Keep the valid API max=4 and fall back only for the malformed min.
     assert entity.native_min_value == -4.0
     assert entity.native_max_value == 5.0
+
+
+@pytest.mark.parametrize("control", list(PICTURE_CONTROL_SPECS))
+async def test_picture_control_fallback_endpoints_round_trip(control):
+    """Every picture control writes both fallback endpoints in API units."""
+    from unittest.mock import AsyncMock
+
+    spec = PICTURE_CONTROL_SPECS[control]
+    api_endpoints = (
+        spec["min"] / spec["scale"] + spec["offset"],
+        spec["max"] / spec["scale"] + spec["offset"],
+    )
+    api_min, api_max = min(api_endpoints), max(api_endpoints)
+    coordinator = SimpleNamespace(
+        data={
+            "status": {
+                "params": {},
+                "limits": {spec["api_key"]: [api_min, api_max]},
+            }
+        },
+        api=SimpleNamespace(set_params=AsyncMock()),
+        async_refresh_status=AsyncMock(),
+    )
+    entity = object.__new__(TesseractPictureNumber)
+    entity.coordinator = coordinator
+    entity._spec = spec
+
+    assert entity.native_min_value == pytest.approx(spec["min"])
+    assert entity.native_max_value == pytest.approx(spec["max"])
+
+    for display_value in (spec["min"], spec["max"]):
+        await entity.async_set_native_value(display_value)
+
+        expected_api_value = display_value / spec["scale"] + spec["offset"]
+        coordinator.api.set_params.assert_awaited_with(
+            {spec["api_key"]: pytest.approx(expected_api_value)}
+        )
+        coordinator.async_refresh_status.assert_awaited()
+        coordinator.data["status"]["params"][spec["api_key"]] = expected_api_value
+        assert entity.native_value == pytest.approx(
+            round(display_value, spec["decimals"])
+        )
+        coordinator.api.set_params.reset_mock()
+        coordinator.async_refresh_status.reset_mock()
+
+
+@pytest.mark.parametrize(
+    ("control", "display_value"),
+    [
+        ("depth", 2.5),
+        ("scene_brightness", -0.35),
+        ("shadow_detail", 2.1),
+        ("deep_lift", 0.75),
+        ("black_floor_limit", 0.11),
+        ("black_floor_speed", 2.25),
+    ],
+)
+async def test_picture_control_fractional_values_round_trip(control, display_value):
+    """Fractional slider values retain their configured precision and mapping."""
+    from unittest.mock import AsyncMock
+
+    spec = PICTURE_CONTROL_SPECS[control]
+    api_endpoints = (
+        spec["min"] / spec["scale"] + spec["offset"],
+        spec["max"] / spec["scale"] + spec["offset"],
+    )
+    coordinator = SimpleNamespace(
+        data={
+            "status": {
+                "params": {},
+                "limits": {spec["api_key"]: [min(api_endpoints), max(api_endpoints)]},
+            }
+        },
+        api=SimpleNamespace(set_params=AsyncMock()),
+        async_refresh_status=AsyncMock(),
+    )
+    entity = object.__new__(TesseractPictureNumber)
+    entity.coordinator = coordinator
+    entity._spec = spec
+
+    await entity.async_set_native_value(display_value)
+
+    expected_api_value = display_value / spec["scale"] + spec["offset"]
+    coordinator.api.set_params.assert_awaited_once_with(
+        {spec["api_key"]: pytest.approx(expected_api_value)}
+    )
+    coordinator.data["status"]["params"][spec["api_key"]] = expected_api_value
+    assert entity.native_value == pytest.approx(
+        round(display_value, spec["decimals"])
+    )
+
+
+@pytest.mark.parametrize(
+    ("control", "api_value", "expected_display"),
+    [
+        ("highlights", 2.0, -2.0),
+        ("midtone_scaling", 0.5, 3.0),
+        ("midtone_contrast", 0.2, 20.0),
+        ("highlight_brightness", 0.2, 20.0),
+        ("highlight_dimming", 0.8, 80.0),
+        ("white_hot", 0.6, 60.0),
+        ("clip_guard", 0.65, 65.0),
+        ("shadow_depth", 0.183, 18.0),
+        ("shadow_detail", 2.06663, 2.1),
+    ],
+)
+def test_picture_control_api_values_use_expected_display_precision(
+    control, api_value, expected_display
+):
+    """Scale, offset, and display rounding stay stable for representative API values."""
+    spec = PICTURE_CONTROL_SPECS[control]
+    entity = object.__new__(TesseractPictureNumber)
+    entity._spec = spec
+
+    assert entity._api_to_display(api_value) == expected_display
