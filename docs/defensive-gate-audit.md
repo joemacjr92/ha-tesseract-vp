@@ -3,7 +3,7 @@
 **Working branch:** `feature-validation`  
 **Baseline:** `main` at `2224aed24db89370a72c51821a4b36af263ad8e0` (v0.1.1)  
 **Current working head:** see the live `feature-validation` branch; this document avoids pinning a moving commit.  
-**Last updated:** 2027-01-02 — defensive-gate code audit complete on feature-validation; pending live-device validation and release preparation
+**Last updated:** 2027-01-02 — defensive-gate audit complete; initial user device spot-check completed; preparing v0.1.2 promotion
 
 ## Purpose
 
@@ -257,11 +257,12 @@ All seven defensive-gate areas in this document have been investigated and imple
 6. Numeric controls, including API limits, transformations, round-trips, native-step enforcement, HDR target output-mode availability, and oversized numeric values.
 7. API response-shape validation and signal/selector unknown-value handling.
 
-The current feature-validation head is a904810e776c5ca73390140fffd211e2a45cc16e, 64 commits ahead of main with no commits behind it. The latest full validation workflow [#53260102852](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53260102852) passed all four jobs: pytest, Ruff, Hassfest, and Integration JSON validation.
+At the start of release preparation, `feature-validation` was 67 commits ahead of `main` and zero behind. Release-preparation commits have since been added; re-check the live comparison before promotion. The latest full code-validation workflow [#53260102852](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53260102852) and subsequent documentation validation [#53260808387](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53260808387) passed all four jobs: pytest, Ruff, Hassfest, and Integration JSON validation. These runs predate the current 0.1.2 documentation/version commits, so run CI again on the final head.
 
 ### Remaining before release
 
 **Live-device validation**
+- The user has installed and spot-checked the feature-validation build and reports that behavior looks better. This is an initial positive spot-check, not a recorded pass of every targeted scenario.
 - Confirm Picture Delay refresh and recovery during stable playback, input changes, and transient API failures.
 - Confirm event delivery/recovery and the operational impact of the fixed two-second /api/events polling cadence.
 - Confirm webhook registration, test receipt, prompt refresh, and polling fallback.
@@ -271,10 +272,8 @@ The current feature-validation head is a904810e776c5ca73390140fffd211e2a45cc16e,
 - Confirm selector unknown-value behavior and signal-field recovery if a suitable device/API response can be observed.
 
 **Release documentation and packaging**
-- The current README is not release-ready: it still describes the old adaptive webhook polling behavior (2-second polling lengthening to 15 seconds), while the implementation now polls events every 2 seconds continuously and uses webhooks as an additional prompt-refresh trigger.
-- README release banner still says 0.1.0; current main and latest published release are 0.1.1.
-- The manifest on both main and feature-validation is still version 0.1.1. Select the next version only after reviewing the complete feature delta and intended release scope.
-- Review the README, installation/update instructions, entity/service descriptions, and release notes against current code.
+- The README and feature-validation manifest have been updated for the agreed target release v0.1.2. The README now describes fixed two-second `/api/events` polling and webhooks as an additional prompt-refresh trigger. `main` and the latest published release remain v0.1.1 until promotion and publication.
+- Review the README, installation/update instructions, entity/service descriptions, and the new `docs/RELEASE-NOTES-0.1.2.md` against current code.
 - Validate the release ZIP and SHA256 asset workflow before publishing.
 
 **Promotion/release workflow**
