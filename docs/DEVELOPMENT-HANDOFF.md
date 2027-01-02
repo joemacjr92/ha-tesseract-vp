@@ -4,12 +4,12 @@
 **Handoff date:** 2027-01-02  
 **Working branch:** feature-validation  
 **Current feature branch head:** see the live `feature-validation` branch (release-preparation edits are in progress)  
-**Latest CI:** [Run #53260102852 — all four jobs passed](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53260102852)  
+**Latest pre-release-preparation code CI:** [Run #53260102852 — all four jobs passed](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53260102852)  
 **Release baseline:** main at 2224aed24db89370a72c51821a4b36af263ad8e0 (v0.1.1)
 
 ## 1. Current state
 
-The defensive-gate hardening audit is complete on feature-validation. The defensive-gate hardening is complete on `feature-validation`; release-preparation documentation and version metadata are now being aligned for v0.1.2.
+The defensive-gate hardening audit is complete on `feature-validation`; release-preparation documentation and version metadata are now aligned for v0.1.2.
 
 The latest full GitHub Actions workflow passed:
 - pytest
@@ -89,8 +89,6 @@ The current README needs release-preparation updates:
 - No merges, PRs, tags, releases, or manual release workflow dispatches without explicit approval.
 - Preserve existing fallbacks, conversions, steps, precision, and write behavior unless a concrete defect is demonstrated and approved.
 - Keep changes narrowly scoped and update the audit/handoff docs as work progresses.
-
-## 6. Suggested next-chat prompt
 
 ## 6. Suggested next-chat prompt
 
