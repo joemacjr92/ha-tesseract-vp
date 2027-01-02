@@ -3,9 +3,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-import pytest
-
 from homeassistant.exceptions import HomeAssistantError
+import pytest
 
 from custom_components.tesseract_vp.number import (
     TesseractPictureNumber,
@@ -201,7 +200,6 @@ def test_picture_control_api_values_use_expected_display_precision(
     entity._spec = spec
 
     assert entity._api_to_display(api_value) == expected_display
-
 
 
 @pytest.mark.parametrize("control", list(PICTURE_CONTROL_SPECS))
