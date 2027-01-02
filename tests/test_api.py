@@ -11,6 +11,7 @@ _API = module_from_spec(_SPEC)
 _SPEC.loader.exec_module(_API)
 TesseractVPApi = _API.TesseractVPApi
 TesseractVPError = _API.TesseractVPError
+TesseractVPConnectionError = _API.TesseractVPConnectionError
 
 
 class FakeResponse:
@@ -29,6 +30,8 @@ class FakeResponse:
         return None
 
     async def json(self, content_type=None):
+        if isinstance(self.payload, Exception):
+            raise self.payload
         return self.payload
 
 
@@ -220,13 +223,51 @@ async def test_webhook_list_posts_complete_newline_delimited_body():
 
 
 @pytest.mark.asyncio
-async def test_rejects_non_object_json_response():
-    session = FakeSession(["unexpected", "array"])
+@pytest.mark.parametrize("payload", [["unexpected", "array"], "unexpected", 42, None])
+async def test_rejects_non_object_json_response(payload):
+    session = FakeSession(payload)
     api = TesseractVPApi("cube.local", 8090, session)
 
-    with pytest.raises(TesseractVPError):
+    with pytest.raises(TesseractVPError, match="Expected a JSON object"):
         await api.get_name()
 
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        ({"ok": False, "error": "invalid setting"}, "invalid setting"),
+        ({"ok": False, "msg": "request rejected"}, "request rejected"),
+        ({"ok": False}, "API request failed"),
+    ],
+)
+async def test_explicit_api_failure_raises_with_documented_message(payload, message):
+    session = FakeSession(payload)
+    api = TesseractVPApi("cube.local", 8090, session)
+
+    with pytest.raises(TesseractVPError, match=message):
+        await api.get_name()
+
+
+@pytest.mark.asyncio
+async def test_malformed_json_response_raises_connection_error():
+    session = FakeSession(ValueError("invalid JSON"))
+    api = TesseractVPApi("cube.local", 8090, session)
+
+    with pytest.raises(TesseractVPConnectionError, match="invalid JSON"):
+        await api.get_name()
+
+
+@pytest.mark.asyncio
+async def test_successful_object_response_is_returned_unchanged():
+    payload = {"ok": True, "name": "Tesseract VP"}
+    session = FakeSession(payload)
+    api = TesseractVPApi("cube.local", 8090, session)
+
+    result = await api.get_name()
+
+    assert result == payload
+    assert result is payload
 
 
 @pytest.mark.asyncio
