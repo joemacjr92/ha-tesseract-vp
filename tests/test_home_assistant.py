@@ -1137,6 +1137,14 @@ async def test_scene_status_sensor_exposes_running_and_last_run_details(
     coordinator.async_set_updated_data(
         {
             **coordinator.data,
+            "scenes": {"saved": True, "scenes": [], "running": None, "last": {}},
+        }
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "Idle"
+    coordinator.async_set_updated_data(
+        {
+            **coordinator.data,
             "scenes": {
                 "saved": True,
                 "scenes": [
