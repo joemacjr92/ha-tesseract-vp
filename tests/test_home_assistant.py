@@ -1411,7 +1411,12 @@ async def test_disabling_webhook_endpoint_removes_cube_registration(hass):
     """Disabling the local listener first removes its old Cube URL."""
     saved_url = "http://192.0.2.50:8123/api/webhook/saved-id"
     api = SimpleNamespace(
-        get_webhooks=AsyncMock(return_value={"urls": [saved_url, "http://other/"]}),
+        get_webhooks=AsyncMock(
+            side_effect=[
+                {"urls": [saved_url, "http://other/"]},
+                {"urls": ["http://other/"]},
+            ]
+        ),
         set_webhooks=AsyncMock(return_value={"ok": True}),
     )
     entry = _entry(
