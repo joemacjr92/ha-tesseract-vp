@@ -44,16 +44,14 @@ OUTPUT_FIELDS = (
 
 
 def _parse_scalar_fields(
-    section: dict[str, Any], fields: tuple[str, ...], section_name: str
+    section: dict[str, Any], fields: tuple[str, ...]
 ) -> dict[str, SignalValue]:
-    """Validate known scalar fields while preserving unknown API additions."""
+    """Keep valid scalar fields and isolate malformed individual values."""
     values: dict[str, SignalValue] = {}
     for field in fields:
         value = section.get(field)
         if value is not None and not isinstance(value, (str, int, float, bool)):
-            raise ValueError(
-                f"Tesseract /api/info {section_name}.{field} must be a scalar value"
-            )
+            value = None
         values[field] = value
     return values
 
@@ -70,12 +68,12 @@ def parse_info(payload: Any) -> TesseractSignalState:
     if not isinstance(output_section, dict):
         raise ValueError("Tesseract /api/info output section must be a JSON object")
 
-    input_values = _parse_scalar_fields(input_section, INPUT_FIELDS, "input")
-    output_values = _parse_scalar_fields(output_section, OUTPUT_FIELDS, "output")
+    input_values = _parse_scalar_fields(input_section, INPUT_FIELDS)
+    output_values = _parse_scalar_fields(output_section, OUTPUT_FIELDS)
 
     hdcp = output_section.get("hdcp")
-    if hdcp is not None and not isinstance(hdcp, dict):
-        raise ValueError("Tesseract /api/info output.hdcp must be a JSON object")
+    if not isinstance(hdcp, dict):
+        hdcp = None
 
     return TesseractSignalState(
         input=InputSignalState(**input_values),
