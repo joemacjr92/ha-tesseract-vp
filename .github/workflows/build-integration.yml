@@ -1,34 +1,62 @@
-name: Build Integration ZIP
+name: Build and Publish Integration ZIP
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: release-assets-${{ github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   build:
     name: Package Home Assistant integration
     runs-on: ubuntu-latest
     steps:
-      - name: Check out selected release ref
+      - name: Check out release tag or selected test ref
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
 
-      - name: Restrict builds to the approved release ref
+      - name: Validate build trigger and release tag
+        id: release
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if [[ "${GITHUB_REF}" != "refs/heads/release/0.1.0-code" && "${GITHUB_REF}" != "refs/tags/v0.1.0" ]]; then
-            echo "::error::Builds are allowed only from release/0.1.0-code or the v0.1.0 tag."
-            exit 1
+          set -euo pipefail
+          if [[ "${EVENT_NAME}" == "release" ]]; then
+            if [[ -z "${RELEASE_TAG}" || "${REF_NAME}" != "${RELEASE_TAG}" ]]; then
+              echo "::error::Release event tag does not match the checked-out ref."
+              exit 1
+            fi
+            echo "tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+            echo "publish_assets=true" >> "$GITHUB_OUTPUT"
+          else
+            if [[ "${REF_NAME}" != "feature/release-asset-automation" && "${REF_NAME}" != "release/0.1.0-code" && "${REF_NAME}" != "v0.1.0" ]]; then
+              echo "::error::Manual test builds are allowed only from feature/release-asset-automation, release/0.1.0-code, or v0.1.0."
+              exit 1
+            fi
+            echo "publish_assets=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Read integration version
+      - name: Read integration version and verify release tag
         id: version
         shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          PUBLISH_ASSETS: ${{ steps.release.outputs.publish_assets }}
         run: |
+          set -euo pipefail
           VERSION="$(python -c 'import json; print(json.load(open("custom_components/tesseract_vp/manifest.json", encoding="utf-8"))["version"])')"
-          if [[ "${GITHUB_REF}" == "refs/tags/"* && "${GITHUB_REF_NAME}" != "v${VERSION}" ]]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match manifest version v${VERSION}."
+          if [[ "${PUBLISH_ASSETS}" == "true" && "${RELEASE_TAG}" != "v${VERSION}" ]]; then
+            echo "::error::Release tag ${RELEASE_TAG} does not match manifest version v${VERSION}."
             exit 1
           fi
           echo "value=${VERSION}" >> "$GITHUB_OUTPUT"
@@ -47,7 +75,7 @@ jobs:
             sha256sum "${PACKAGE}" > "${PACKAGE}.sha256"
           )
 
-      - name: Verify package structure
+      - name: Verify package structure and checksum
         shell: bash
         run: |
           set -euo pipefail
@@ -60,7 +88,22 @@ jobs:
             sha256sum --check "$(basename "${PACKAGE}").sha256"
           )
 
-      - name: Upload ZIP and checksum
+      - name: Attach ZIP and checksum to the published GitHub release
+        if: steps.release.outputs.publish_assets == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.value }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload "${RELEASE_TAG}" \
+            "dist/tesseract_vp-${VERSION}.zip" \
+            "dist/tesseract_vp-${VERSION}.zip.sha256" \
+            --clobber
+
+      - name: Upload ZIP and checksum as a test artifact
+        if: steps.release.outputs.publish_assets != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: tesseract-vp-ha-${{ steps.version.outputs.value }}
