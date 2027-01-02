@@ -69,6 +69,26 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "status": 0, "picture_delay": 0, "profiles": 0,
             "hdmi": 0, "scenes": 0,
         }
+        self._endpoint_failures = {
+            endpoint: 0
+            for endpoint in (
+                "info", "hdmi", "status", "match", "dtm_presets",
+                "presets", "profiles", "scenes", "health", "pjlink", "edid",
+            )
+        }
+        self._endpoint_failure_threshold = 3
+
+    def is_endpoint_available(self, endpoint: str) -> bool:
+        """Return whether an endpoint has fewer than three consecutive failures."""
+        return self._endpoint_failures.get(endpoint, 0) < self._endpoint_failure_threshold
+
+    def _record_endpoint_success(self, endpoint: str) -> None:
+        """Clear an endpoint's consecutive-failure count after a good read."""
+        self._endpoint_failures[endpoint] = 0
+
+    def _record_endpoint_failure(self, endpoint: str) -> None:
+        """Count one failed read for the named endpoint."""
+        self._endpoint_failures[endpoint] = self._endpoint_failures.get(endpoint, 0) + 1
 
     @property
     def webhook_receipt_count(self) -> int:
@@ -136,7 +156,12 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Refresh status immediately after a user-initiated setting change."""
         self._data_generations["status"] += 1
         self._data_generations["picture_delay"] += 1
-        status = await self.api.get_status()
+        try:
+            status = await self.api.get_status()
+        except TesseractVPError:
+            self._record_endpoint_failure("status")
+            raise
+        self._record_endpoint_success("status")
         data = dict(self.data or {})
         data["status"] = status
         self.async_set_updated_data(data)
@@ -145,7 +170,12 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_refresh_profiles(self) -> dict[str, Any]:
         """Refresh source-profile assignments immediately after a change."""
         self._data_generations["profiles"] += 1
-        profiles = await self.api.get_profiles()
+        try:
+            profiles = await self.api.get_profiles()
+        except TesseractVPError:
+            self._record_endpoint_failure("profiles")
+            raise
+        self._record_endpoint_success("profiles")
         data = dict(self.data or {})
         data["profiles"] = profiles
         self.async_set_updated_data(data)
@@ -154,7 +184,12 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_refresh_hdmi(self) -> dict[str, Any]:
         """Refresh HDMI switch state after a successful HDMI action."""
         self._data_generations["hdmi"] += 1
-        hdmi = await self.api.get_hdmi()
+        try:
+            hdmi = await self.api.get_hdmi()
+        except TesseractVPError:
+            self._record_endpoint_failure("hdmi")
+            raise
+        self._record_endpoint_success("hdmi")
         data = dict(self.data or {})
         data["hdmi"] = hdmi
         self.async_set_updated_data(data)
@@ -300,25 +335,37 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 refreshed_keys.add("picture_delay")
                 try:
                     paired_hdmi = await self.api.get_hdmi()
-                    paired_status = await self.api.get_status()
                 except TesseractVPError as err:
+                    self._record_endpoint_failure("hdmi")
                     _LOGGER.warning(
                         "Unable to read paired Tesseract VP picture delay for %s: %s",
                         self.entry_id,
                         err,
                     )
                 else:
-                    data["hdmi"] = paired_hdmi
-                    data["status"] = paired_status
-                    refreshed_keys.update({"hdmi", "status"})
-                    # The measured HDMI lag is valid independently of the
-                    # delay controller's state (for example, "held" or
-                    # "settling"). Do not gate publication on that state.
-                    data["picture_delay"] = {
-                        "hdmi": paired_hdmi,
-                        "status": paired_status,
-                        "signature": signature,
-                    }
+                    self._record_endpoint_success("hdmi")
+                    try:
+                        paired_status = await self.api.get_status()
+                    except TesseractVPError as err:
+                        self._record_endpoint_failure("status")
+                        _LOGGER.warning(
+                            "Unable to read paired Tesseract VP status for %s: %s",
+                            self.entry_id,
+                            err,
+                        )
+                    else:
+                        self._record_endpoint_success("status")
+                        data["hdmi"] = paired_hdmi
+                        data["status"] = paired_status
+                        refreshed_keys.update({"hdmi", "status"})
+                        # The measured HDMI lag is valid independently of the
+                        # delay controller's state (for example, "held" or
+                        # "settling"). Do not gate publication on that state.
+                        data["picture_delay"] = {
+                            "hdmi": paired_hdmi,
+                            "status": paired_status,
+                            "signature": signature,
+                        }
 
             # These endpoints are supplementary. A failure must not make the
             # event-backed playback entities unavailable.
@@ -331,8 +378,10 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     info = await self.api.get_info()
                     data["info"] = info
                     data["signal"] = parse_info(info)
+                    self._record_endpoint_success("info")
                     refreshed_keys.update({"info", "signal"})
                 except (TesseractVPError, ValueError) as err:
+                    self._record_endpoint_failure("info")
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP signal information for %s: %s",
                         self.entry_id,
@@ -346,8 +395,10 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_match = now
                 try:
                     data["match"] = await self.api.get_match()
+                    self._record_endpoint_success("match")
                     refreshed_keys.add("match")
                 except TesseractVPError as err:
+                    self._record_endpoint_failure("match")
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP audio match for %s: %s",
                         self.entry_id,
@@ -362,8 +413,10 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_dtm_presets = now
                 try:
                     data["dtm_presets"] = await self.api.get_dtm_presets()
+                    self._record_endpoint_success("dtm_presets")
                     refreshed_keys.add("dtm_presets")
                 except TesseractVPError as err:
+                    self._record_endpoint_failure("dtm_presets")
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP DTM presets for %s: %s",
                         self.entry_id,
@@ -378,8 +431,10 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_preset_data = now
                 try:
                     data["presets"] = await self.api.get_presets()
+                    self._record_endpoint_success("presets")
                     refreshed_keys.add("presets")
                 except TesseractVPError as err:
+                    self._record_endpoint_failure("presets")
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP saved presets for %s: %s",
                         self.entry_id,
@@ -387,8 +442,10 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     )
                 try:
                     data["profiles"] = await self.api.get_profiles()
+                    self._record_endpoint_success("profiles")
                     refreshed_keys.add("profiles")
                 except TesseractVPError as err:
+                    self._record_endpoint_failure("profiles")
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP source profiles for %s: %s",
                         self.entry_id,
@@ -404,8 +461,10 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_scenes = now
                 try:
                     data["scenes"] = await self.api.get_scenes()
+                    self._record_endpoint_success("scenes")
                     refreshed_keys.add("scenes")
                 except TesseractVPError as err:
+                    self._record_endpoint_failure("scenes")
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP saved scenes for %s: %s",
                         self.entry_id,
@@ -419,8 +478,10 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_health = now
                 try:
                     data["health"] = await self.api.get_health()
+                    self._record_endpoint_success("health")
                     refreshed_keys.add("health")
                 except TesseractVPError as err:
+                    self._record_endpoint_failure("health")
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP health for %s: %s",
                         self.entry_id,
@@ -436,8 +497,10 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_pjlink = now
                 try:
                     data["pjlink"] = await self.api.get_pjlink()
+                    self._record_endpoint_success("pjlink")
                     refreshed_keys.add("pjlink")
                 except TesseractVPError as err:
+                    self._record_endpoint_failure("pjlink")
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP PJLink diagnostics for %s: %s",
                         self.entry_id,
@@ -454,8 +517,10 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_edid = now
                 try:
                     data["edid"] = await self.api.get_edid()
+                    self._record_endpoint_success("edid")
                     refreshed_keys.add("edid")
                 except TesseractVPError as err:
+                    self._record_endpoint_failure("edid")
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP EDID diagnostics for %s: %s",
                         self.entry_id,
