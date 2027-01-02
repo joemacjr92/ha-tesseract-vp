@@ -192,7 +192,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             # The initial request may contain retained events. A reset cursor
             # establishes a new history baseline rather than replaying old events.
-            if not self._first_refresh and not device_restarted:
+            if not self._first_refresh and not device_restarted and not gap_detected:
                 for event in events:
                     if event["id"] > previous_cursor:
                         self.hass.bus.async_fire(
