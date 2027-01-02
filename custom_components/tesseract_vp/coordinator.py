@@ -6,7 +6,7 @@ import logging
 import time
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
@@ -64,14 +64,35 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._picture_delay_signature: tuple[Any, ...] | None = None
         self._last_picture_delay_refresh: float | None = None
         self._picture_delay_refresh_requested = False
+        # Protect action-triggered readbacks from polls that began earlier.
+        self._data_generations = {"status": 0, "picture_delay": 0, "profiles": 0}
+
+    @property
+    def webhook_receipt_count(self) -> int:
+        """Number of valid webhook deliveries received by this endpoint."""
+        return self._webhook_receipt_count
 
     def async_handle_webhook(self, event: dict[str, Any]) -> None:
         """Record a webhook receipt and coalesce its follow-up refresh."""
         event_type = event.get("type")
         event_id = event.get("id")
+        # The /api/webhooks?try=1 diagnostic delivery uses the documented
+        # rule-action shape rather than the event-history shape.
+        is_rule_delivery = (
+            isinstance(event.get("rule"), (str, int))
+            and not isinstance(event.get("rule"), bool)
+            and isinstance(event.get("cube"), str)
+            and isinstance(event.get("state"), dict)
+        )
+        if event_type is None and is_rule_delivery:
+            event_type = "rule"
         if not isinstance(event_type, str):
             return
-        if event_type != "test" and (
+        if event_type not in {"test", "rule"} and (
+            isinstance(event_id, bool) or not isinstance(event_id, int)
+        ):
+            return
+        if event_type == "rule" and not is_rule_delivery and (
             isinstance(event_id, bool) or not isinstance(event_id, int)
         ):
             return
@@ -83,10 +104,14 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._picture_delay_refresh_requested = True
         if self._webhook_refresh_cancel is not None:
             self._webhook_refresh_cancel()
+        @callback
+        def _schedule_refresh(_now) -> None:
+            """Schedule the refresh from Home Assistant's event-loop thread."""
+            self._webhook_refresh_cancel = None
+            self.hass.async_create_task(self.async_request_refresh())
+
         self._webhook_refresh_cancel = async_call_later(
-            self.hass,
-            0.2,
-            lambda _now: self.hass.async_create_task(self.async_request_refresh()),
+            self.hass, 0.2, _schedule_refresh
         )
 
     async def async_wait_for_webhook(self, previous_count: int, timeout: float) -> bool:
@@ -106,6 +131,8 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def async_refresh_status(self) -> dict[str, Any]:
         """Refresh status immediately after a user-initiated setting change."""
+        self._data_generations["status"] += 1
+        self._data_generations["picture_delay"] += 1
         status = await self.api.get_status()
         data = dict(self.data or {})
         data["status"] = status
@@ -114,6 +141,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def async_refresh_profiles(self) -> dict[str, Any]:
         """Refresh source-profile assignments immediately after a change."""
+        self._data_generations["profiles"] += 1
         profiles = await self.api.get_profiles()
         data = dict(self.data or {})
         data["profiles"] = profiles
@@ -123,6 +151,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch events and selectively refresh ancillary API data."""
         now = time.monotonic()
+        poll_generations = dict(self._data_generations)
         try:
             previous_cursor = self._last_event_id
             batch = parse_event_batch(
@@ -192,6 +221,8 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "scenes": previous.get("scenes", {}),
             }
 
+            refreshed_keys: set[str] = set()
+
             # The live lag value and its diagnostic context are published as
             # one snapshot. Refresh it on input changes, webhook notifications,
             # and the regular HDMI refresh cadence. Webhooks are a fast trigger;
@@ -200,6 +231,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._picture_delay_refresh_requested = False
                 self._last_picture_delay_refresh = now
                 data["picture_delay"] = None
+                refreshed_keys.add("picture_delay")
                 try:
                     paired_hdmi = await self.api.get_hdmi()
                     paired_status = await self.api.get_status()
@@ -212,6 +244,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 else:
                     data["hdmi"] = paired_hdmi
                     data["status"] = paired_status
+                    refreshed_keys.update({"hdmi", "status"})
                     # The measured HDMI lag is valid independently of the
                     # delay controller's state (for example, "held" or
                     # "settling"). Do not gate publication on that state.
@@ -232,6 +265,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     info = await self.api.get_info()
                     data["info"] = info
                     data["signal"] = parse_info(info)
+                    refreshed_keys.update({"info", "signal"})
                 except (TesseractVPError, ValueError) as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP signal information for %s: %s",
@@ -246,6 +280,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_match = now
                 try:
                     data["match"] = await self.api.get_match()
+                    refreshed_keys.add("match")
                 except TesseractVPError as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP audio match for %s: %s",
@@ -261,6 +296,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_dtm_presets = now
                 try:
                     data["dtm_presets"] = await self.api.get_dtm_presets()
+                    refreshed_keys.add("dtm_presets")
                 except TesseractVPError as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP DTM presets for %s: %s",
@@ -276,6 +312,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_preset_data = now
                 try:
                     data["presets"] = await self.api.get_presets()
+                    refreshed_keys.add("presets")
                 except TesseractVPError as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP saved presets for %s: %s",
@@ -284,6 +321,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     )
                 try:
                     data["profiles"] = await self.api.get_profiles()
+                    refreshed_keys.add("profiles")
                 except TesseractVPError as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP source profiles for %s: %s",
@@ -300,6 +338,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_scenes = now
                 try:
                     data["scenes"] = await self.api.get_scenes()
+                    refreshed_keys.add("scenes")
                 except TesseractVPError as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP saved scenes for %s: %s",
@@ -314,6 +353,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_health = now
                 try:
                     data["health"] = await self.api.get_health()
+                    refreshed_keys.add("health")
                 except TesseractVPError as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP health for %s: %s",
@@ -330,6 +370,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_pjlink = now
                 try:
                     data["pjlink"] = await self.api.get_pjlink()
+                    refreshed_keys.add("pjlink")
                 except TesseractVPError as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP PJLink diagnostics for %s: %s",
@@ -347,6 +388,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._last_edid = now
                 try:
                     data["edid"] = await self.api.get_edid()
+                    refreshed_keys.add("edid")
                 except TesseractVPError as err:
                     _LOGGER.warning(
                         "Unable to refresh Tesseract VP EDID diagnostics for %s: %s",
@@ -354,6 +396,16 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         err,
                     )
 
-            return data
+            # Merge refreshed fields into the latest published snapshot. The
+            # generation check prevents an older poll from replacing a newer
+            # action-triggered readback that completed while this poll awaited IO.
+            latest_data = dict(self.data or {})
+            latest_data.update(
+                {"state": state, "last": self._last_event_id, "gap_detected": gap_detected}
+            )
+            for key in refreshed_keys:
+                if self._data_generations.get(key, 0) == poll_generations.get(key, 0):
+                    latest_data[key] = data[key]
+            return latest_data
         except (TesseractVPError, TypeError, ValueError) as err:
             raise UpdateFailed(f"Error communicating with Tesseract VP: {err}") from err

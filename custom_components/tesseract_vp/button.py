@@ -184,7 +184,6 @@ class TesseractDtmPresetButton(TesseractVPEntity, ButtonEntity):
                 self._slot,
                 err,
             )
-            self.coordinator._last_status = None
 
 
 
@@ -288,4 +287,3 @@ class TesseractAspectShapeButton(TesseractVPEntity, ButtonEntity):
                 self.name,
                 err,
             )
-            self.coordinator._last_status = None

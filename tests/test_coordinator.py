@@ -1,6 +1,7 @@
 """Coordinator tests using a Home Assistant event bus and mocked API."""
 from __future__ import annotations
 
+import asyncio
 import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -505,3 +506,72 @@ async def test_cursor_gap_suppresses_partial_event_dispatch(hass: HomeAssistant)
     await coordinator._async_update_data()
     await hass.async_block_till_done()
     assert [item["event"]["id"] for item in received] == [71]
+
+
+async def test_webhook_timer_executes_refresh_on_event_loop(hass: HomeAssistant):
+    """The delayed webhook callback actually schedules a coordinator refresh."""
+    api = _api([_batch(1, [])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    coordinator.async_request_refresh = AsyncMock()
+
+    coordinator.async_handle_webhook({"id": 9, "type": "playing"})
+    await asyncio.sleep(0.3)
+    await hass.async_block_till_done()
+
+    coordinator.async_request_refresh.assert_awaited_once()
+    coordinator.async_stop_webhook_tasks()
+
+
+async def test_try_webhook_rule_payload_is_counted_and_requests_refresh(
+    hass: HomeAssistant,
+):
+    """The documented rule-action delivery used by ?try=1 is accepted."""
+    api = _api([_batch(1, [])])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    coordinator.async_handle_webhook(
+        {
+            "rule": "Webhook test",
+            "cube": "Living room Cube",
+            "state": {"source": "org.xbmc.kodi", "playing": "yes"},
+        }
+    )
+
+    assert coordinator.webhook_receipt_count == 1
+    assert coordinator._picture_delay_refresh_requested is True
+
+
+async def test_poll_does_not_overwrite_newer_action_status_readback(
+    hass: HomeAssistant,
+):
+    """A poll begun before a service readback cannot publish its older status."""
+    api = _api([_batch(1, [])])
+    info_started = asyncio.Event()
+    release_info = asyncio.Event()
+
+    async def delayed_info():
+        info_started.set()
+        await release_info.wait()
+        return {
+            "input": {"width": 3840, "height": 2160},
+            "output": {"width": 3840, "height": 2160},
+        }
+
+    api.get_info = AsyncMock(side_effect=delayed_info)
+    api.get_status = AsyncMock(
+        side_effect=[
+            {"curve_peak": 100},
+            {"curve_peak": 200},
+        ]
+    )
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+    coordinator.async_set_updated_data({"status": {"curve_peak": 50}})
+
+    poll = hass.async_create_task(coordinator._async_update_data())
+    await info_started.wait()
+    refreshed = await coordinator.async_refresh_status()
+    assert refreshed["curve_peak"] == 200
+    release_info.set()
+    result = await poll
+
+    assert result["status"]["curve_peak"] == 200

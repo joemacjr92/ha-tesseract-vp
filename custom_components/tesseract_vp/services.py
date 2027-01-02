@@ -134,7 +134,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             raise HomeAssistantError(
                 "Register this webhook URL on the Cube before testing delivery"
             )
-        previous_receipts = coordinator._webhook_receipt_count
+        previous_receipts = coordinator.webhook_receipt_count
         try:
             result = await coordinator.api.test_webhook(url)
         except TesseractVPError as err:
