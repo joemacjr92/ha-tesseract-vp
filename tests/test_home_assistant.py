@@ -1067,6 +1067,12 @@ async def test_saved_scene_buttons_reconcile_add_rename_delete_and_invalid_data(
                 "scenes": [
                     {"name": "Movie night", "steps": []},
                     {"name": "Intermission", "steps": []},
+                    {"name": " Intermission ", "steps": ["duplicate"]},
+                    {"steps": []},
+                    None,
+                    {"name": ""},
+                    {"name": "   "},
+                    {"name": 42},
                 ],
             },
         }
@@ -1089,16 +1095,17 @@ async def test_saved_scene_buttons_reconcile_add_rename_delete_and_invalid_data(
     assert registry.async_get(original_id) is None
     assert registry.async_get(added_id) is None
 
-    # A malformed snapshot must not be interpreted as a deletion.
+    # A malformed top-level snapshot must not be interpreted as deletion.
     coordinator.async_set_updated_data(
         {
             **coordinator.data,
-            "scenes": {"saved": True, "scenes": [{"steps": []}]},
+            "scenes": {"saved": True, "scenes": None},
         }
     )
     await hass.async_block_till_done()
     assert hass.states.get(renamed_id) is not None
 
+    # A valid empty inventory is distinct from malformed top-level data.
     coordinator.async_set_updated_data(
         {
             **coordinator.data,
@@ -1108,6 +1115,45 @@ async def test_saved_scene_buttons_reconcile_add_rename_delete_and_invalid_data(
     await hass.async_block_till_done()
     assert hass.states.get(renamed_id) is None
     assert registry.async_get(renamed_id) is None
+
+
+async def test_saved_scene_inventory_recovers_after_invalid_initial_entries(
+    hass, monkeypatch
+):
+    """A later valid scene inventory creates buttons after bad initial entries."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_scenes",
+        AsyncMock(
+            return_value={
+                "saved": True,
+                "scenes": [None, {"steps": []}, {"name": "  "}],
+            }
+        ),
+    )
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    scene_id = "button.theater_tesseract_scenes_run_scene_later_scene"
+    assert hass.states.get(scene_id) is None
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator.async_set_updated_data(
+        {
+            **coordinator.data,
+            "scenes": {
+                "saved": True,
+                "scenes": [{"name": "Later scene", "steps": []}],
+            },
+        }
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(scene_id) is not None
 
 
 async def test_scene_status_sensor_exposes_running_and_last_run_details(
