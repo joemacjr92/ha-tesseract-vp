@@ -66,9 +66,14 @@ tip still needs a completed Actions run. HACS compliance is intentionally deferr
 - `out_gamut` and `low_latency` are not exposed yet: the current status
   snapshot supplies numeric ranges but the API reference does not define the
   meaning of each enum value, so the integration does not guess labels.
-- Preset and scene actions: one button per saved scene. Complete saved presets
+- Preset and scene actions: one button per saved scene discovered during
+  integration setup. The coordinator refreshes scene metadata every 60 seconds,
+  but button entities are currently created only at setup; reload the integration
+  after adding, renaming, or deleting a saved scene. Complete saved presets
   remain available through the `tesseract_vp.load_preset` service; no standalone
   selector is created because the API cannot report which complete preset is active.
+  `/api/scenes` also reports the running scene and last-run result, but those fields
+  are not currently exposed as HA entities.
 - HA device-page organization: Playback, Input, Output, Tone Mapping, Tone Mapping Adjustment, Synchronization, Navigation, Profiles, Presets, Scenes, Projector, and Device Health prefixes organize related names. Persistent settings use Configuration; technical signal/processing/health telemetry uses Diagnostic. Routine operational actions (Navigation, DTM preset recall, scene execution) and the HDMI video-layer switch are uncategorized. No dashboard is created or modified automatically.
 - Binary sensors: playing, paused, watching, ALLM, dynamic tone mapping, DTM
   Held, and device health problems.
