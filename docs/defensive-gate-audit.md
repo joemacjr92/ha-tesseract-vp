@@ -2,7 +2,7 @@
 
 **Working branch:** `feature-validation`  
 **Baseline:** `main` at `2224aed24db89370a72c51821a4b36af263ad8e0` (v0.1.1)  
-**Current working head:** `9156244535ddbec4b1395e9ad1560fab52a5453a`  
+**Current working head:** see the live `feature-validation` branch; this document avoids pinning a moving commit.  
 **Last updated:** 2027-01-01
 
 ## Purpose
@@ -16,8 +16,8 @@ Preserve checks that protect against transport failures, invalid JSON, explicit 
 | Area | Current status | Next step |
 |---|---|---|
 | Picture Delay refresh lifecycle | **Addressed on feature-validation** | Retain tests; verify behavior on a live device before considering promotion. |
-| Event handling | Open — highest priority | Make malformed individual history records non-fatal when current state and cursor remain usable; define safe cursor/event dispatch behavior. |
-| Webhook fallback | Open | Determine whether switching event polling from 2s to 15s after webhook confirmation creates noticeable latency or missed updates. |
+| Event handling | **Addressed on feature-validation** | Retain recovery and dispatch-suppression tests; validate on a live device. |
+| Webhook fallback | **Addressed on feature-validation** | Retain fixed-cadence and webhook-refresh tests; validate delivery and request load on a live device. |
 | Scene inventory | Open | Inspect inventory parsing and entity/service behavior when one scene entry is malformed. |
 | Setup validation | Open | Determine which checks are essential for identifying and operating a device; test partial API availability. |
 | Numeric controls | Open | Compare hard-coded fallback ranges/steps and API-reported limits with upstream definitions and real device values. |
@@ -59,13 +59,26 @@ The coordinator advances its cursor to that `last` value as a new baseline and s
 
 **Trade-off:** when history is unreliable or a retention gap occurs, events in that batch are intentionally not replayed. Current-state entities still update, and the next valid batch resumes event delivery from the new cursor baseline.
 
-### 2. Webhook fallback and event polling cadence
+### 2. Webhook fallback and event polling cadence — fixed on feature-validation
 
-**Relevant code:** `coordinator.py`, webhook setup/management code, webhook tests.
+**Relevant code:** `custom_components/tesseract_vp/coordinator.py`, `services.py`, `webhooks.py`; tests in `tests/test_coordinator.py` and `tests/test_home_assistant.py`.
 
-The coordinator starts at `EVENT_POLL_INTERVAL = 2s`. On a valid webhook receipt it marks webhook delivery confirmed and changes event polling to 15 seconds. It restores 2-second polling when an unannounced new event is observed after the grace period, when the configured webhook URL disappears during periodic verification, or when webhook verification fails.
+Event polling now remains at `EVENT_POLL_INTERVAL = 2s` for the lifetime of the coordinator. A valid webhook receipt never changes that interval. The adaptive 2s → 15s → 2s state machine has been removed, including webhook/event-ID correlation, the three-second mismatch grace, and the 180-second registration-presence check that existed solely to restore fast polling.
 
-Investigate whether this policy is worth the responsiveness trade-off. Confirm how webhook event IDs are correlated with polled history, whether confirmation is sufficiently strong, how the three-second mismatch grace behaves under normal timing, and whether the 180-second registration check leaves a meaningful failure window. Do not assume webhooks are reliable merely because one test notification arrived. Consider retaining 2-second polling while still using webhooks for immediate refresh if that is simpler and measurably safer.
+Webhooks remain useful as a low-latency trigger:
+
+- A valid playback/picture-state notification increments the receipt counter, requests a paired `/api/hdmi` + `/api/status` refresh, and schedules a coalesced coordinator refresh after 200 ms.
+- A `type="test"` notification is accepted as a test receipt and increments the counter, but does not request a Picture Delay refresh.
+- The explicit test service still waits for an actual local endpoint receipt. Registration and unregistration services still verify the Cube's URL list and preserve unrelated webhook destinations.
+- The normal two-second `/api/events` poll remains active as an independent fallback even when webhook delivery is working.
+
+**Why the previous gate was too broad:** one successful webhook (including a test-only notification) was treated as sufficient evidence to reduce polling to 15 seconds. A webhook could then stop arriving while the integration continued to wait up to 15 seconds for the next event poll. The registration check only verified that the URL remained listed on the Cube; it did not prove that event notifications were still being delivered. Correlating polled event IDs with webhook IDs also added state and timing edge cases without improving the reliable polling path.
+
+**Trade-off:** the integration makes one `/api/events` request every two seconds even when webhooks are healthy. This increases request frequency compared with the former 15-second mode, but bounds event-discovery latency independently of webhook reliability. Webhooks still provide the faster refresh path; polling is not disabled or slowed.
+
+**Regression coverage:** normal and test webhook receipts leave the interval at two seconds; webhook receipts continue to trigger coalesced refreshes; webhook-triggered Picture Delay refresh remains intact; malformed history and cursor gaps retain the two-second interval; registration/test/unregistration services retain their receipt and URL-management behavior.
+
+**Remaining validation:** CI can verify the scheduling policy and mocked service behavior, but only live-device testing can establish actual webhook delivery behavior and whether a two-second event request cadence is a reasonable load for the Cube/API.
 
 ### 3. Scene inventory validation
 
