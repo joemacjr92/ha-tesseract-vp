@@ -92,4 +92,34 @@ The current README needs release-preparation updates:
 
 ## 6. Suggested next-chat prompt
 
-Use the prompt below to continue with release preparation. Start with live-device validation planning and a fresh remote-state check; do not make release actions until explicitly approved.
+## 6. Suggested next-chat prompt
+
+Continue the native Home Assistant Tesseract VP integration project with the goal of preparing the completed defensive-gate hardening work for a release.
+
+**Repository:** https://github.com/joemacjr92/ha-tesseract-vp
+
+**Starting state to verify from GitHub:**
+- Working branch: feature-validation.
+- Last known feature branch head before this documentation update: a904810e776c5ca73390140fffd211e2a45cc16e.
+- Last known full CI run: #53260102852, all four jobs passed.
+- main remains at v0.1.1 / 2224aed24db89370a72c51821a4b36af263ad8e0.
+- The defensive-gate audit and development handoff have just been updated on feature-validation. Fetch the live branch head and verify the documentation commits before proceeding.
+
+**First objective: finish validation and prepare the release.**
+
+1. Read docs/defensive-gate-audit.md and docs/DEVELOPMENT-HANDOFF.md from the current remote feature-validation branch. Inspect the current code, README, manifest, release workflow, tags, and releases; do not rely on this prompt if the remote has changed.
+2. Confirm whether the user has performed any live-device validation since the handoff. If not, work through a concise, staged test plan for the actual Home Assistant / Tesseract VP installation. Prioritize Picture Delay, event polling/recovery, webhook behavior, setup recovery, scene inventory, numeric controls, and selector/signal recovery. Distinguish observed device results from CI results.
+3. Update README and release-facing documentation to match actual behavior. In particular, the README currently describes the old adaptive 2-second-to-15-second event polling behavior; the implementation now polls /api/events every two seconds continuously and uses webhooks as an additional prompt-refresh trigger. Correct the release banner (latest published release is v0.1.1), and verify all feature, entity, service, installation, and troubleshooting descriptions against code.
+4. Review the complete feature-validation delta (currently 64 commits ahead of main, zero behind) and recommend the next semantic version based on actual scope. Do not assume patch vs minor. Prepare release notes and verify the integration package workflow.
+5. Keep all development changes on feature-validation. Run focused checks as appropriate and then the full validation workflow. Do not claim a check passed unless the actual GitHub run confirms it.
+6. Present the exact promotion plan: review/PR to main, merge, manifest version alignment, tag creation on the approved main commit, GitHub release publication, and automatic ZIP plus SHA256 asset generation. Verify the release workflow's tag/version checks and ensure the tag points to the intended main commit.
+
+**Branch and action rules:**
+- GitHub remote is authoritative. Inspect remote files and branch heads before acting.
+- main is release-ready and must remain untouched until the user explicitly approves promotion.
+- Do not merge, open a PR, create or move tags, publish a release, or manually dispatch the release workflow without explicit user approval.
+- The published-release event is the intended packaging trigger. The workflow's manual-dispatch path is restricted to legacy test refs; do not use it as a release shortcut.
+- Work one issue at a time, explain proposed changes before implementation, and preserve existing fallback ranges, conversions, precision, steps, and write behavior unless a concrete defect is demonstrated and approved.
+- CI validation and live-device validation are separate.
+
+Start by checking the current remote state and then ask for or organize the next live-device validation step. Do not perform release actions yet.
