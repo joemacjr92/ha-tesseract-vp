@@ -905,3 +905,16 @@ device automation configuration.
 
 No scene changes have been approved or implemented as a result of this review.
 The findings and options above are for user review in the next chat.
+
+
+## 24. Retired complete-preset selector registry cleanup — 2027-01-01
+
+The user approved a narrowly scoped config-entry migration to clean up the orphaned **Presets Load Preset** entity left by its removal in Section 21.
+
+- Config-flow version advances from 1 to 2 so existing entries run the migration.
+- Migration looks up only the legacy Select unique ID `<config_entry_id>_load_preset` in the Tesseract VP integration domain and removes that exact entity-registry entry if present.
+- All other entity-registry entries are left untouched, including the five working source-profile assignment Select entities (Game, HDMI, Film, Video, SDR).
+- The `tesseract_vp.load_preset` service and API method remain available; DTM preset recall buttons are unchanged.
+- Migration performs no Tesseract API request and makes no device-setting or preset changes.
+- Tests cover exact legacy-entry removal, preservation of source-profile entries, and safe migration when the legacy entry is absent.
+
