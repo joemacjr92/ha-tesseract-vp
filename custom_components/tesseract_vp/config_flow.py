@@ -50,6 +50,8 @@ class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 device_name = (
                     device.get("name") if isinstance(device, dict) else None
                 )
+                if not isinstance(device_name, str) or not device_name.strip():
+                    device_name = None
                 title = str(device_name or f"Tesseract VP ({host})")
                 return self.async_create_entry(
                     title=title,

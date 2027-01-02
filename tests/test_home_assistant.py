@@ -660,6 +660,31 @@ async def test_config_flow_accepts_unavailable_event_history_collection(
     assert result["type"] == "create_entry"
 
 
+async def test_config_flow_still_requires_event_endpoint(hass, monkeypatch):
+    """An unavailable event snapshot remains a real connectivity failure."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    monkeypatch.setattr(
+        TesseractVPApi, "get_name", AsyncMock(return_value={"name": "Tesseract"})
+    )
+    monkeypatch.setattr(
+        TesseractVPApi,
+        "get_events",
+        AsyncMock(side_effect=TesseractVPConnectionError("events unavailable")),
+    )
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_HOST: "192.0.2.20", CONF_PORT: 8090},
+    )
+
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "cannot_connect"}
+
+
 async def test_config_flow_reports_invalid_event_payload(hass, monkeypatch):
     """An invalid event cursor is rejected rather than creating an entry."""
     from custom_components.tesseract_vp.api import TesseractVPApi
