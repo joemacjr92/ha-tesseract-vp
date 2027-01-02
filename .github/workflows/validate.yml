@@ -2,9 +2,9 @@ name: Validate
 
 on:
   push:
-    branches: [feature-validation, tests-and-docs]
+    branches: [feature-validation, tests-and-docs, 'release/**']
   pull_request:
-    branches: [main, feature-validation]
+    branches: [main, feature-validation, 'release/**']
   workflow_dispatch:
 
 jobs:
