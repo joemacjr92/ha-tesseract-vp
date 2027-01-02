@@ -19,7 +19,7 @@ from .events import parse_event_batch
 class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Tesseract VP."""
 
-    VERSION = 1
+    VERSION = 2
 
     @staticmethod
     def async_get_options_flow(config_entry):
