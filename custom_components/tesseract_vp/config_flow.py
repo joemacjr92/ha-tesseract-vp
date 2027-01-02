@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import logging
 import secrets
 
 import voluptuous as vol
@@ -14,6 +15,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import TesseractVPApi, TesseractVPError
 from .const import DEFAULT_PORT, DOMAIN
 from .events import parse_event_batch
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -121,8 +124,16 @@ class TesseractVPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             remaining = [item for item in urls if item != old_url]
                             if remaining != urls:
                                 await coordinator.api.set_webhooks(remaining)
-                        except TesseractVPError:
-                            errors["base"] = "cannot_connect"
+                        except TesseractVPError as err:
+                            # Reconfiguration should not be blocked by an
+                            # offline old Cube; the obsolete URL is then a
+                            # best-effort cleanup item for the user.
+                            _LOGGER.warning(
+                                "Unable to remove the old Tesseract VP webhook "
+                                "during reconfiguration of %s: %s",
+                                config_entry.entry_id,
+                                err,
+                            )
                     if not errors:
                         device_name = (
                             device.get("name") if isinstance(device, dict) else None
