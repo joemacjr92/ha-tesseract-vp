@@ -3,13 +3,13 @@
 **Repository:** https://github.com/joemacjr92/ha-tesseract-vp  
 **Handoff date:** 2027-01-02  
 **Working branch:** feature-validation  
-**Current feature branch head:** a904810e776c5ca73390140fffd211e2a45cc16e  
+**Current feature branch head:** see the live `feature-validation` branch (release-preparation edits are in progress)  
 **Latest CI:** [Run #53260102852 — all four jobs passed](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53260102852)  
 **Release baseline:** main at 2224aed24db89370a72c51821a4b36af263ad8e0 (v0.1.1)
 
 ## 1. Current state
 
-The defensive-gate hardening audit is complete on feature-validation. The latest commit is a904810 (test: cover oversized numeric API values), following runtime commit 113a8e6 (fix: handle oversized numeric API values).
+The defensive-gate hardening audit is complete on feature-validation. The defensive-gate hardening is complete on `feature-validation`; release-preparation documentation and version metadata are now being aligned for v0.1.2.
 
 The latest full GitHub Actions workflow passed:
 - pytest
@@ -17,10 +17,10 @@ The latest full GitHub Actions workflow passed:
 - Home Assistant Hassfest
 - Integration JSON validation
 
-No live-device validation has been completed as part of this final CI run. Do not treat CI as proof of device behavior.
+The user has installed the feature-validation build and performed an initial device spot-check, reporting that behavior looks better. This is encouraging but is not a substitute for recording the targeted live checks below. Do not treat CI as proof of device behavior.
 
 The branch comparison was checked against the remote:
-- feature-validation is 64 commits ahead of main.
+- feature-validation was 67 commits ahead of main at the start of release preparation; re-check the live comparison before promotion.
 - feature-validation is 0 commits behind main.
 - Merge base is the current main head, 2224aed24db89370a72c51821a4b36af263ad8e0.
 - No changes have been made to main.
@@ -64,16 +64,16 @@ Record actual device observations separately from CI results. If an unexpected b
 ### B. Documentation corrections
 
 The current README needs release-preparation updates:
-- Its release banner still says 0.1.0; latest published release and main manifest are 0.1.1.
-- Its webhook section is stale: it describes adaptive 2-second to 15-second polling and a return-to-fast-polling mechanism. Current behavior is a fixed two-second /api/events poll, with webhooks as a low-latency refresh trigger.
+- The README release banner now identifies 0.1.2 as the next release, pending promotion and publication.
+- The README webhook section has been corrected: `/api/events` polling remains fixed at two seconds, and webhooks are an additional prompt-refresh trigger.
 - Recheck all feature, entity, service, setup, and troubleshooting descriptions against current code.
 - Prepare release notes describing the hardening and functional changes without overstating live-device validation.
 
 ### C. Version, promotion, and packaging
 
-- Current manifest version on main and feature-validation is 0.1.1.
-- Review the full 64-commit delta and decide the next semantic version based on release scope; do not assume a patch/minor version without review.
-- Update manifest.json and README release metadata on feature-validation only after the version is agreed.
+- The feature-validation manifest is now 0.1.2; `main` remains at 0.1.1 until the promotion is approved and merged.
+- The agreed target version is 0.1.2 (patch release), reflecting reliability, defensive validation, and recovery improvements without an intended breaking change.
+- The feature-validation manifest and README release metadata have been updated for 0.1.2. Do not change `main` before approval.
 - Review the release workflow .github/workflows/build-integration.yml: a published release triggers packaging; the workflow requires tag v<manifest version>, builds tesseract_vp-<version>.zip, verifies the package and checksum, and attaches ZIP plus SHA256 assets.
 - Its manual-dispatch path is limited to legacy test refs. Do not manually dispatch it for release.
 - Promotion to main, tag creation, and release publication each require explicit user approval. Verify the tag targets the approved main commit before publishing.
@@ -122,4 +122,4 @@ Continue the native Home Assistant Tesseract VP integration project with the goa
 - Work one issue at a time, explain proposed changes before implementation, and preserve existing fallback ranges, conversions, precision, steps, and write behavior unless a concrete defect is demonstrated and approved.
 - CI validation and live-device validation are separate.
 
-Start by checking the current remote state and then ask for or organize the next live-device validation step. Do not perform release actions yet.
+The user has agreed to target v0.1.2 and has installed/spot-checked the feature build. Continue final documentation/code review, verify CI on the final feature branch head, and prepare the promotion PR only after explicit approval. Do not merge, tag, or publish without explicit approval.
