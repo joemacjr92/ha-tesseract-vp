@@ -661,6 +661,7 @@ async def test_signal_entity_availability_tracks_info_endpoint(
     from custom_components.tesseract_vp.sensor import TesseractSignalSensor
 
     api = _api([_batch(index, []) for index in range(1, 4)])
+    api.base_url = "http://192.0.2.20:8090"
     coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
     coordinator.async_set_updated_data({"signal": None, "state": {}})
     entity = TesseractSignalSensor(
