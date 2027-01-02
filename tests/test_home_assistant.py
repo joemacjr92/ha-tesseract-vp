@@ -1654,3 +1654,42 @@ async def test_osd_button_refuses_unknown_visibility(hass, monkeypatch):
             {"entity_id": "button.theater_tesseract_navigation_osd"}, blocking=True
         )
     TesseractVPApi.set_osd.assert_not_awaited()
+
+async def test_signal_sensor_recovers_after_malformed_field(hass, monkeypatch):
+    """A malformed signal field becomes unknown and recovers on the next poll."""
+    from custom_components.tesseract_vp.api import TesseractVPApi
+
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    entity_id = "sensor.theater_tesseract_input_decoder"
+    assert hass.states.get(entity_id).state == "HEVC"
+
+    TesseractVPApi.get_info.side_effect = [
+        {
+            "input": {"width": 3840, "decoder": []},
+            "output": {"width": 3840, "signal": "HDR10"},
+        },
+        {
+            "input": {"width": 3840, "decoder": "AV1"},
+            "output": {"width": 3840, "signal": "HDR10"},
+        },
+    ]
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+
+    coordinator._last_info = None
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "unknown"
+    assert hass.states.get("sensor.theater_tesseract_input_resolution").state == (
+        "3840x2160"
+    )
+    assert hass.states.get("sensor.theater_tesseract_output_signal").state == "HDR10"
+
+    coordinator._last_info = None
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "AV1"
