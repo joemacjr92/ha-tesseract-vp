@@ -227,6 +227,7 @@ async def test_picture_delay_failed_paired_hdmi_read_is_unavailable(
 
     first = await coordinator._async_update_data()
     assert first["picture_delay"] is None
+    coordinator._last_picture_delay_refresh = time.monotonic() - 15
     second = await coordinator._async_update_data()
     assert second["picture_delay"] is not None
 
@@ -273,6 +274,26 @@ async def test_picture_delay_refreshes_during_stable_playback(
     assert api.get_status.await_count == 2
 
 
+async def test_input_signature_change_refreshes_picture_delay_immediately(
+    hass: HomeAssistant,
+):
+    """An input signature change refreshes the pair without waiting 15 seconds."""
+    changed = _batch(2, [])
+    changed["state"]["fps"] = "23.976"
+    api = _api([_batch(1, []), changed])
+    coordinator = TesseractVPCoordinator(hass, api, "entry-id", "Test Tesseract")
+
+    first = await coordinator._async_update_data()
+    coordinator.async_set_updated_data(first)
+    api.get_hdmi.return_value = {"on": True, "lag_us": 180000}
+
+    second = await coordinator._async_update_data()
+
+    assert second["picture_delay"]["hdmi"]["lag_us"] == 180000
+    assert api.get_hdmi.await_count == 2
+    assert api.get_status.await_count == 2
+
+
 async def test_webhook_triggers_fresh_picture_delay_pair(
     hass: HomeAssistant,
 ):
@@ -313,6 +334,7 @@ async def test_picture_delay_status_failure_never_publishes_partial_pair(
     first = await coordinator._async_update_data()
     assert first["picture_delay"] is None
 
+    coordinator._last_picture_delay_refresh = time.monotonic() - 15
     second = await coordinator._async_update_data()
     assert second["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
 
@@ -367,10 +389,11 @@ async def test_periodic_hdmi_failure_invalidates_previously_held_picture_delay(
         TesseractVPConnectionError("periodic HDMI read failed"),
         {"on": True, "lag_us": 151586},
     ]
-    coordinator._last_hdmi = -1000
+    coordinator._last_picture_delay_refresh = time.monotonic() - 15
     second = await coordinator._async_update_data()
     assert second["picture_delay"] is None
 
+    coordinator._last_picture_delay_refresh = time.monotonic() - 15
     third = await coordinator._async_update_data()
     assert third["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
 
@@ -390,10 +413,11 @@ async def test_periodic_status_failure_invalidates_previously_held_picture_delay
         TesseractVPConnectionError("periodic status read failed"),
         {"hdmi_delay": {"state": "held", "us": 149773}},
     ]
-    coordinator._last_status = -1000
+    coordinator._last_picture_delay_refresh = time.monotonic() - 15
     second = await coordinator._async_update_data()
     assert second["picture_delay"] is None
 
+    coordinator._last_picture_delay_refresh = time.monotonic() - 15
     third = await coordinator._async_update_data()
     assert third["picture_delay"]["status"]["hdmi_delay"]["state"] == "held"
 
