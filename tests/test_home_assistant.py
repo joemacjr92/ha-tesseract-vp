@@ -1060,6 +1060,14 @@ async def test_saved_scene_buttons_reconcile_add_rename_delete_and_invalid_data(
     coordinator.async_set_updated_data(
         {
             **coordinator.data,
+            "scenes": {"saved": True, "scenes": [], "running": None, "last": {}},
+        }
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "Idle"
+
+    coordinator.async_set_updated_data(        {
+            **coordinator.data,
             "scenes": {
                 "saved": True,
                 "scenes": [
@@ -1121,7 +1129,7 @@ async def test_scene_status_sensor_exposes_running_and_last_run_details(
     entity_id = "sensor.theater_tesseract_scenes_status"
     state = hass.states.get(entity_id)
     assert state is not None
-    assert state.state == "Idle"
+    assert state.state == "unknown"
     registry = er.async_get(hass)
     assert registry.async_get(entity_id).entity_category == EntityCategory.DIAGNOSTIC
 
