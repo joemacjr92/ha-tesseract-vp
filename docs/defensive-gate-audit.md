@@ -278,7 +278,7 @@ At the start of release preparation, `feature-validation` was 67 commits ahead o
 
 **Promotion/release workflow**
 - main is currently 2224aed24db89370a72c51821a4b36af263ad8e0 (v0.1.1).
-- feature-validation is a direct descendant of main (67 commits ahead at the start of release preparation; 72 commits ahead after the release-preparation updates, zero behind at the latest comparison). No changes have been made to main.
+- feature-validation is a direct descendant of main (67 commits ahead at the start of release preparation; 74 commits ahead after the release-preparation updates, zero behind at the latest comparison). No changes have been made to main.
 - The release workflow .github/workflows/build-integration.yml runs on a published GitHub release, checks that the tag is v<manifest version>, packages custom_components/tesseract_vp, verifies package structure/checksum, and uploads the ZIP and SHA256 file to that release.
 - The workflow's manual-dispatch path is restricted to legacy test refs; do not use it as a release shortcut. A real published release event is the intended asset-publication path.
 - Before release, promote the reviewed feature branch to main through the agreed GitHub process, ensure the version in manifest.json matches the intended release tag, and verify that the release tag points to the intended main commit.
@@ -287,7 +287,7 @@ At the start of release preparation, `feature-validation` was 67 commits ahead o
 ## Branch safety and provenance
 
 - main remains the release-ready baseline and has not been modified by the hardening work.
-- feature-validation contains the 64-commit hardening delta directly on top of main.
+- feature-validation contains the hardening delta directly on top of main; the current comparison count is 74 commits ahead and zero behind.
 - The former feature-validation tip was preserved at backup/feature-validation-2027-01-01 (commit 4d86dce723c686321e47a148db6d72415213f3cb).
 - Do not restore the old branch history or merge it wholesale. Its prior changes were superseded by the current branch structure.
 - GitHub remote is authoritative. Inspect the current remote branch and workflow results before each promotion step.
