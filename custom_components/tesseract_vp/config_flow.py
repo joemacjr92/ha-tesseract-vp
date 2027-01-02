@@ -182,8 +182,16 @@ class TesseractVPOptionsFlow(config_entries.OptionsFlow):
                             raise TesseractVPError(
                                 "Cube returned an invalid webhook URL list"
                             )
+                        # Replace the destination only when the previous
+                        # URL is actually registered on the Cube. Merely having
+                        # a saved HA webhook configuration must not register it.
+                        old_was_registered = old_url in urls
                         remaining = [item for item in urls if item != old_url]
-                        if webhook_url and webhook_url not in remaining:
+                        if (
+                            old_was_registered
+                            and webhook_url
+                            and webhook_url not in remaining
+                        ):
                             remaining.append(webhook_url)
                         if remaining != urls:
                             await coordinator.api.set_webhooks(remaining)
