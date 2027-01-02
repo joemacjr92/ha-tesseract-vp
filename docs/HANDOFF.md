@@ -932,10 +932,11 @@ The user approved dynamic synchronization of saved-scene buttons. Implemented on
   name's button. The scene button unique-ID scheme remains SHA-1-derived from
   the exact scene name; unchanged names retain their existing unique IDs.
 - Deleted scenes are removed from Home Assistant and their entity-registry
-  entries are removed using the entity's own `async_remove(force_remove=True)`
-  lifecycle. The cleanup operates only on the scene entities tracked by this
-  button-platform instance; it does not search or remove arbitrary registry
-  entries and does not touch navigation, DTM, or other buttons.
+  entries are explicitly removed from the entity registry, then the entity is
+  removed from its platform with `async_remove(force_remove=True)`. The cleanup
+  operates only on the scene entities tracked by this button-platform instance;
+  it does not search or remove arbitrary registry entries and does not touch
+  navigation, DTM, or other buttons.
 - The inventory parser requires a boolean `saved` flag, a list-valued
   `scenes` field, and a valid non-empty string name for every scene item.
   Invalid/malformed snapshots are ignored and existing scene buttons are kept.
