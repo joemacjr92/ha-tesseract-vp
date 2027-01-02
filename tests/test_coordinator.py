@@ -175,6 +175,7 @@ async def test_scene_event_refreshes_scene_snapshot_immediately(hass: HomeAssist
     assert second["scenes"]["running"] == "Movie night"
     assert api.get_scenes.await_count == 2
 
+
 async def test_status_and_match_are_refreshed_as_read_only_snapshots(
     hass: HomeAssistant,
 ):
