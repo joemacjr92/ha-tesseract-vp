@@ -56,3 +56,46 @@ def test_event_batch_rejects_invalid_state_values():
     payload["state"]["playing"] = []
     with pytest.raises(ValueError, match="playing"):
         parse_event_batch(payload)
+
+
+
+@pytest.mark.parametrize(
+    "bad_event",
+    [
+        None,
+        {"type": "playing"},
+        {"id": -1, "type": "playing"},
+        {"id": True, "type": "playing"},
+        {"id": "2", "type": "playing"},
+    ],
+)
+def test_malformed_history_does_not_discard_valid_state(bad_event):
+    payload = _payload(3, [1, 2, 3])
+    payload["events"][1] = bad_event
+
+    batch = parse_event_batch(payload, previous_cursor=0)
+
+    assert batch.state["playing"] == "yes"
+    assert batch.last == 3
+    assert batch.events == ()
+    assert batch.gap_detected is True
+
+
+@pytest.mark.parametrize("event_ids", [[1, 1], [2, 1], [1, 4]])
+def test_inconsistent_history_is_suppressed_without_rejecting_state(event_ids):
+    batch = parse_event_batch(_payload(3, event_ids), previous_cursor=0)
+
+    assert batch.state["playing"] == "yes"
+    assert batch.last == 3
+    assert batch.events == ()
+    assert batch.gap_detected is True
+
+
+def test_unknown_event_type_with_valid_id_is_preserved():
+    payload = _payload(1, [1])
+    payload["events"][0]["type"] = "future_event_type"
+
+    batch = parse_event_batch(payload, previous_cursor=0)
+
+    assert batch.events[0]["type"] == "future_event_type"
+    assert batch.gap_detected is False
