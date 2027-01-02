@@ -1042,6 +1042,72 @@ async def test_options_flow_rejects_non_ipv4_webhook_host(hass):
 
 
 
+async def test_saved_scene_buttons_reconcile_add_rename_delete_and_invalid_data(
+    hass, monkeypatch
+):
+    """Scene buttons track valid inventory changes and safely ignore bad data."""
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    original_id = "button.theater_tesseract_scenes_run_scene_movie_night"
+    assert hass.states.get(original_id) is not None
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator.async_set_updated_data(
+        {
+            **coordinator.data,
+            "scenes": {
+                "saved": True,
+                "scenes": [
+                    {"name": "Movie night", "steps": []},
+                    {"name": "Intermission", "steps": []},
+                ],
+            },
+        }
+    )
+    await hass.async_block_till_done()
+    added_id = "button.theater_tesseract_scenes_run_scene_intermission"
+    assert hass.states.get(added_id) is not None
+
+    coordinator.async_set_updated_data(
+        {
+            **coordinator.data,
+            "scenes": {"saved": True, "scenes": [{"name": "Cinema", "steps": []}]},
+        }
+    )
+    await hass.async_block_till_done()
+    renamed_id = "button.theater_tesseract_scenes_run_scene_cinema"
+    assert hass.states.get(renamed_id) is not None
+    assert hass.states.get(original_id) is None
+    assert hass.states.get(added_id) is None
+    assert registry.async_get(original_id) is None
+    assert registry.async_get(added_id) is None
+
+    # A malformed snapshot must not be interpreted as a deletion.
+    coordinator.async_set_updated_data(
+        {
+            **coordinator.data,
+            "scenes": {"saved": True, "scenes": [{"steps": []}]},
+        }
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(renamed_id) is not None
+
+    coordinator.async_set_updated_data(
+        {
+            **coordinator.data,
+            "scenes": {"saved": True, "scenes": []},
+        }
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(renamed_id) is None
+    assert registry.async_get(renamed_id) is None
+
+
 async def test_unsaved_default_scenes_do_not_create_saved_scene_buttons(
     hass, monkeypatch
 ):
