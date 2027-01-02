@@ -1108,7 +1108,9 @@ async def test_saved_scene_buttons_reconcile_add_rename_delete_and_invalid_data(
     assert registry.async_get(renamed_id) is None
 
 
-async def test_scene_status_sensor_exposes_running_and_last_run_details(hass, monkeypatch):
+async def test_scene_status_sensor_exposes_running_and_last_run_details(
+    hass, monkeypatch
+):
     """Scene status is read-only diagnostic data with compact attributes."""
     await _patch_api(monkeypatch)
     entry = _entry()
@@ -1124,15 +1126,25 @@ async def test_scene_status_sensor_exposes_running_and_last_run_details(hass, mo
     assert registry.async_get(entity_id).entity_category == EntityCategory.DIAGNOSTIC
 
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    coordinator.async_set_updated_data({
-        **coordinator.data,
-        "scenes": {
-            "saved": True,
-            "scenes": [{"name": "Movie night", "steps": []}, {"name": "Off", "steps": []}],
-            "running": "Movie night",
-            "last": {"name": "Off", "ok": False, "msg": "CEC device unavailable", "ago": 12},
-        },
-    })
+    coordinator.async_set_updated_data(
+        {
+            **coordinator.data,
+            "scenes": {
+                "saved": True,
+                "scenes": [
+                    {"name": "Movie night", "steps": []},
+                    {"name": "Off", "steps": []},
+                ],
+                "running": "Movie night",
+                "last": {
+                    "name": "Off",
+                    "ok": False,
+                    "msg": "CEC device unavailable",
+                    "ago": 12,
+                },
+            },
+        }
+    )
     await hass.async_block_till_done()
 
     state = hass.states.get(entity_id)
@@ -1143,6 +1155,7 @@ async def test_scene_status_sensor_exposes_running_and_last_run_details(hass, mo
     assert state.attributes["last_run_message"] == "CEC device unavailable"
     assert state.attributes["last_run_ago_seconds"] == 12
     assert state.attributes["saved_scene_count"] == 2
+
 
 async def test_unsaved_default_scenes_do_not_create_saved_scene_buttons(
     hass, monkeypatch
