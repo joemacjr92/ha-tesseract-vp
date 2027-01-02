@@ -108,6 +108,7 @@ def _validated_limits(
 
 class TesseractTargetNitsNumber(TesseractVPEntity, NumberEntity):
     """A numeric processing parameter read back from /api/status."""
+    _availability_endpoints = ("status",)
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_native_unit_of_measurement = "nits"
@@ -235,6 +236,7 @@ class TesseractTargetNitsNumber(TesseractVPEntity, NumberEntity):
 
 class TesseractPictureNumber(TesseractVPEntity, NumberEntity):
     """UC-parity picture adjustment backed by /api/status and /api/params."""
+    _availability_endpoints = ("status",)
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_mode = NumberMode.SLIDER

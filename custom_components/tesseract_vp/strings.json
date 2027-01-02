@@ -8,13 +8,22 @@
           "host": "Host",
           "port": "Port"
         }
+      },
+      "reconfigure": {
+        "title": "Update Tesseract VP address",
+        "description": "Change the IP address or port of the configured Tesseract VP device.",
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        }
       }
     },
     "error": {
       "cannot_connect": "Unable to connect to Tesseract VP. Check the host, port, and device availability."
     },
     "abort": {
-      "already_configured": "This Tesseract VP is already configured."
+      "already_configured": "This Tesseract VP is already configured.",
+      "reconfigure_successful": "Tesseract VP address updated successfully."
     }
   },
   "entity": {
@@ -50,7 +59,8 @@
       }
     },
     "error": {
-      "invalid_ip": "Enter a valid IPv4 address, or leave the field blank."
+      "invalid_ip": "Enter a valid IPv4 address, or leave the field blank.",
+      "webhook_update_failed": "Unable to update the Cube's webhook list. The Cube must be reachable so the integration can verify and safely replace or remove the existing URL. No webhook settings were saved."
     }
   }
 }

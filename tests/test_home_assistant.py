@@ -1,6 +1,7 @@
 """Home Assistant-level tests for the Tesseract VP integration."""
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, call
 
 import pytest
@@ -42,6 +43,7 @@ async def _patch_api(monkeypatch, *, event_response: dict | None = None) -> None
     from custom_components.tesseract_vp.api import TesseractVPApi
 
     responses = {
+        "get_name": {"name": "Tesseract"},
         "get_events": event_response or _event_payload(),
         "get_info": {
             "input": {
@@ -1405,9 +1407,18 @@ async def test_unsaved_default_scenes_do_not_create_saved_scene_buttons(
 
 
 
-async def test_disabling_webhook_endpoint_retains_url_for_cube_removal(hass):
-    """Disabling the local listener does not lose the URL needed for cleanup."""
+async def test_disabling_webhook_endpoint_removes_cube_registration(hass):
+    """Disabling the local listener first removes its old Cube URL."""
     saved_url = "http://192.0.2.50:8123/api/webhook/saved-id"
+    api = SimpleNamespace(
+        get_webhooks=AsyncMock(
+            side_effect=[
+                {"urls": [saved_url, "http://other/"]},
+                {"urls": ["http://other/"]},
+            ]
+        ),
+        set_webhooks=AsyncMock(return_value={"ok": True}),
+    )
     entry = _entry(
         options={
             "webhook_host": "192.0.2.50",
@@ -1415,6 +1426,9 @@ async def test_disabling_webhook_endpoint_retains_url_for_cube_removal(hass):
             "webhook_id": "saved-id",
             "webhook_url": saved_url,
         }
+    )
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = SimpleNamespace(
+        webhook_url=saved_url, api=api
     )
     entry.add_to_hass(hass)
 
@@ -1425,7 +1439,8 @@ async def test_disabling_webhook_endpoint_retains_url_for_cube_removal(hass):
     )
 
     assert result["type"] == "create_entry"
-    assert result["data"]["webhook_url"] == saved_url
+    assert result["data"]["webhook_url"] is None
+    api.set_webhooks.assert_awaited_once_with(["http://other/"])
 
 
 
@@ -1834,3 +1849,141 @@ async def test_selectors_expose_unsupported_scalar_values_safely(hass, monkeypat
 def test_numeric_rejects_integers_outside_float_range(value):
     """Unrepresentably large API integers are treated as invalid values."""
     assert _numeric(value) is None
+
+
+async def test_reconfigure_updates_address_without_replacing_entry(
+    hass, monkeypatch
+):
+    """Reconfigure changes host/port and unique ID while retaining entry ID."""
+    await _patch_api(monkeypatch)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        entry, unique_id="192.0.2.20:8090"
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": "reconfigure", "entry_id": entry.entry_id},
+    )
+    assert result["type"] == "form"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_HOST: "192.0.2.21", CONF_PORT: 8091},
+    )
+
+    assert result["type"] == "abort"
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_HOST] == "192.0.2.21"
+    assert entry.data[CONF_PORT] == 8091
+    assert entry.unique_id == "192.0.2.21:8091"
+    assert entry.entry_id in hass.data[DOMAIN]
+
+
+async def test_changing_webhook_host_does_not_register_unlisted_old_url(hass):
+    """A saved but unregistered URL must not cause a new Cube registration."""
+    old_url = "http://192.0.2.50:8123/api/webhook/saved-id"
+    new_url = "http://192.0.2.51:8123/api/webhook/saved-id"
+    other_url = "http://other/"
+    api = SimpleNamespace(
+        get_webhooks=AsyncMock(return_value={"urls": [other_url]}),
+        set_webhooks=AsyncMock(),
+    )
+    entry = _entry(
+        options={
+            "webhook_host": "192.0.2.50",
+            "webhook_port": 8123,
+            "webhook_id": "saved-id",
+            "webhook_url": old_url,
+        }
+    )
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = SimpleNamespace(
+        webhook_url=old_url, api=api
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={"webhook_host": "192.0.2.51", "webhook_port": 8123},
+    )
+
+    assert result["type"] == "create_entry"
+    assert result["data"]["webhook_url"] == new_url
+    assert api.get_webhooks.await_count == 2
+    api.set_webhooks.assert_not_awaited()
+
+
+async def test_changing_webhook_host_explains_cube_unavailable(hass):
+    """Webhook changes fail clearly when remote registration cannot be verified."""
+    from custom_components.tesseract_vp.api import TesseractVPConnectionError
+
+    old_url = "http://192.0.2.50:8123/api/webhook/saved-id"
+    api = SimpleNamespace(
+        get_webhooks=AsyncMock(
+            side_effect=TesseractVPConnectionError("connection refused")
+        ),
+        set_webhooks=AsyncMock(),
+    )
+    entry = _entry(
+        options={
+            "webhook_host": "192.0.2.50",
+            "webhook_port": 8123,
+            "webhook_id": "saved-id",
+            "webhook_url": old_url,
+        }
+    )
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = SimpleNamespace(
+        webhook_url=old_url, api=api
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={"webhook_host": "", "webhook_port": 8123},
+    )
+
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "webhook_update_failed"}
+    api.set_webhooks.assert_not_awaited()
+
+
+async def test_changing_webhook_host_replaces_cube_registration(hass):
+    """Changing the HA webhook address replaces only this integration URL."""
+    old_url = "http://192.0.2.50:8123/api/webhook/saved-id"
+    new_url = "http://192.0.2.51:8123/api/webhook/saved-id"
+    other_url = "http://other/"
+    api = SimpleNamespace(
+        get_webhooks=AsyncMock(
+            side_effect=[
+                {"urls": [old_url, other_url]},
+                {"urls": [other_url, new_url]},
+            ]
+        ),
+        set_webhooks=AsyncMock(return_value={"ok": True}),
+    )
+    entry = _entry(
+        options={
+            "webhook_host": "192.0.2.50",
+            "webhook_port": 8123,
+            "webhook_id": "saved-id",
+            "webhook_url": old_url,
+        }
+    )
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = SimpleNamespace(
+        webhook_url=old_url, api=api
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={"webhook_host": "192.0.2.51", "webhook_port": 8123},
+    )
+
+    assert result["type"] == "create_entry"
+    assert result["data"]["webhook_url"] == new_url
+    api.set_webhooks.assert_awaited_once_with([other_url, new_url])

@@ -98,6 +98,7 @@ class TesseractVPBinarySensor(TesseractVPEntity, BinarySensorEntity):
 
 class TesseractDTMHeldBinarySensor(TesseractVPEntity, BinarySensorEntity):
     """Report whether the DTM processor is holding its current scene state."""
+    _availability_endpoints = ("status",)
 
     _attr_name = "Tone Mapping DTM Held"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -115,6 +116,7 @@ class TesseractDTMHeldBinarySensor(TesseractVPEntity, BinarySensorEntity):
 
 class TesseractVPProblemSensor(TesseractVPEntity, BinarySensorEntity):
     """Report active problems from the Tesseract VP health endpoint."""
+    _availability_endpoints = ("health",)
 
     _attr_name = "Device Health Problem"
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
