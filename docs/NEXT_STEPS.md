@@ -1,135 +1,114 @@
-# Next chat: validate Home Assistant Device page organization
+# Next chat: review release scope and prepare the 0.1.0 build
 
-## Current goal
+## User's immediate goal
 
-Improve the native Tesseract VP integration's entity organization on the Home Assistant **Device page**. The previous Keep/Disable inventory exercise is superseded. The user does not want a dashboard built or dashboard design advice; Tesseract VP already has its own WebUI.
+The user is installing the latest `feature-validation` integration. The next development phase is to prepare a controlled initial build/release. The user wants to choose exactly what goes into `main`, then make the README public/user-facing, then build from the approved `main` baseline using a version tag and a manually triggered workflow.
 
-## Repository and workflow
+This is a review and preparation task first. Do not promote or release automatically.
 
-- Repository: joemacjr92/ha-tesseract-vp
-- Work on feature-validation only. Fetch the latest remote branch before every new work session.
-- Remote GitHub is authoritative.
+## Repository and hard guardrails
+
+- Repository: `joemacjr92/ha-tesseract-vp`.
+- Development branch: `feature-validation` ONLY until the user approves promotion.
+- GitHub remote is authoritative. Fetch the latest remote state at the start.
+- `main` must remain untouched until the user chooses the exact feature/commit scope and explicitly approves the promotion operation.
+- Do not create a PR, merge, update `main`, tag, dispatch a workflow, publish an asset, create a GitHub Release, or otherwise release without explicit approval.
 - HACS remains deferred.
-- Do not change main, create PRs, merge, tag, release, publish, or manually dispatch workflows without explicit approval.
-- Do not perform live device writes, HDMI switching, PJLink commands, CEC scans/controls, webhook actions, calibration/LUT operations, or other device-state changes without explicit approval.
+- Do not change the separate Unfolded Circle integration.
+- No live Tesseract device writes, webhook register/test/unregister, HDMI switching, PJLink commands, CEC operations, or calibration/LUT operations unless separately approved.
 
-## Organization implemented in the current branch
+## Recorded state to verify, not assume
 
-Entity display names have functional prefixes across platforms:
+- Last recorded `feature-validation` code tip: `83a12fe0c77151ccda05d125ebefa9db89871710`.
+- User-confirmed green CI: [Actions run #346](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53224335477).
+- Manifest version: `0.1.0`.
+- Scenes Status and dynamic saved-scene buttons are implemented.
+- The user is currently installing/testing the branch; ask for their result only if it is needed to decide release readiness.
+- HACS compliance is not part of this initial build unless the user changes scope.
 
-- **Playback**: event-backed source, HDR format, output mode, aspect ratio, source resolution, frame rate, and playback binary sensors.
-- **Input**: /api/info input signal sensors (resolution, frame rate, codec, decoder, FEL, processing, HDR, colour, gamut) and ALLM.
-- **Output**: /api/info output signal sensors (HDMI mode, format, signal, colour, gamut, refresh, VIC, TMDS clock, trim, PQ sink, mapping) and EDID status.
-- **Tone Mapping**: DTM state, DTM metrics/reason/held, scene cuts, detected bars, black-floor estimate, global target/clip/punch/lookahead controls, and DTM preset recall buttons.
-- **Tone Mapping Adjustment**: all 18 picture-adjustment sliders, kept distinct from global tone-mapping controls.
-- **Synchronization**: picture delay, audio-match delay, and HDMI lookahead.
-- **Navigation**: OSD, Up, Down, Left, Right, Select, Back.
-- **Profiles**, **Presets**, **Scenes**: related profile assignment, preset loading, and saved-scene actions.
-- **Projector**: PJLink connection diagnostics.
-- **Device Health**: health problem sensor.
-- The HDMI input switch is named Input HDMI Video Layer and is an uncategorized operational control, distinct from read-only Input signal diagnostics.
+## Start by inspecting the remote repository
 
-Home Assistant still separates entities by platform and entity category. Prefixes make names consistent and sortable within the Device page; they do not create custom folders. Input/output signal sensors remain Diagnostic. Playback sensors and routine operational actions remain uncategorized. Persistent settings remain Configuration. No dashboard changes.
+1. Fetch current `feature-validation` and `main` branch heads.
+2. Inspect latest Actions runs and job results for both relevant tips.
+3. Read `docs/HANDOFF.md`, this file, README, manifest, all integration platform files, tests, and workflow YAML.
+4. Compare `feature-validation` against `main` (commit list and changed files).
+5. Verify actual feature status from code and tests; do not rely solely on this prompt or stale documentation.
+6. Inspect the workflow triggers, permissions, tag filters, package steps, and artifact naming. Determine whether a manually dispatched workflow already exists and what a version tag does today.
 
-## Important compatibility behavior
+## Phase 1 — user chooses what enters main
 
-- Preserve every entity's existing unique ID and API behavior.
-- Renaming display names does not change the unique ID; an existing Home Assistant entity registry retains its current entity_id.
-- A fresh HA installation may derive a different entity_id from a newly prefixed name. Tests should validate unique IDs and friendly names, and use the current expected generated IDs for new installs.
-- Do not disable or remove entities.
-- Do not change polling intervals, endpoint behavior, or device settings as part of this task.
+Prepare a concise, structured review for the user:
+- Group changes by feature area (playback/telemetry, tone mapping and picture controls, profiles/output configuration, aspect/mixed-film/masking support, scenes, PJLink/EDID, webhook, migrations/cleanup, docs/tests/CI).
+- For each feature, explain what it adds and any important dependencies.
+- Distinguish production functionality from diagnostics, experimental/low-value features, development infrastructure, and docs.
+- Identify any features that should not be released or that need further validation.
+- Show the exact commits/files each selection depends on.
+- Let the user decide what is included. Do not infer approval from a general statement like “looks good”; get explicit confirmation of the selected scope.
 
-## Next steps
+Do not change branches or files during the initial inventory unless the user separately asks for a specific change.
 
-1. Fetch the latest remote feature-validation branch and inspect the latest GitHub Actions run.
-2. Review the naming changes in all platform files and translations. Look for inconsistent prefixes, duplicate friendly names, awkward labels, and names that are too long or unclear on the Device page.
-3. Category refinement is complete: operational actions are uncategorized, persistent settings use Configuration, and technical telemetry uses Diagnostic. Preserve this semantic distinction when reviewing new entities.
-4. Verify that entity unique IDs are unchanged and existing registry entries will retain their entity_id. Add regression tests for representative names and unique IDs across sensor, binary sensor, number, select, button, and switch platforms.
-5. Update README, HANDOFF, NEXT_STEPS, tests, and any stale entity counts.
-6. Run the full validation workflow and inspect failures/logs until it passes.
-7. Report the exact naming/category changes and any Home Assistant Device-page limitations. Do not add dashboards or disable entities.
+## Phase 2 — promotion plan
 
-## Explicitly out of scope
+After the user selects features:
+1. Build an explicit promotion manifest: selected commits/features, required dependent files, tests, translations, docs, and any excluded work.
+2. Identify whether cherry-picking, a curated merge, or another safe approach best preserves dependencies and branch policy. Explain the plan before executing it.
+3. Run validation on the exact candidate commit intended for `main`.
+4. Ask for explicit approval to update `main`. No merge/promotion until approval.
 
-- Building or modifying Lovelace dashboards.
-- Asking the user to curate Keep/Disable choices.
-- Removing entities or changing entity enablement defaults.
-- Adding new API endpoints or entities.
-- Any live Tesseract device-state changes.
-- HACS packaging/release work.
+## Phase 3 — public-facing README
 
+Only after the release scope is selected, update README to describe the actual selected `main` baseline, not everything left on `feature-validation`.
 
-## Category policy confirmed
+The README should be written for Home Assistant users and cover:
+- What the integration does and supported Tesseract VP connection requirements.
+- Features and entities actually included in the release, grouped clearly.
+- Available services and practical examples where useful.
+- Optional webhook setup: what it improves, what remains fully functional without it, how to configure the HA IP/port, register/test/unregister, and network reachability requirements.
+- Manual installation: exact folder/ZIP layout, copying `tesseract_vp` into `config/custom_components/`, restart, and adding the integration through Settings > Devices & services.
+- Any limitations and safe-use notes.
+- Avoid developer-only branch status, stale run numbers, internal process details, or features not included in the release.
+- Keep detailed development/architecture history in `docs/HANDOFF.md`, not the user-facing README.
 
-- **Uncategorized:** primary playback/session entities and routine operational actions (OSD/navigation, DTM preset recall, scene execution, HDMI video-layer switch, service-only complete preset recall).
-- **Configuration:** persistent device settings and configuration selectors (picture/tone-mapping numbers, source-profile assignments, output configuration, aspect-ratio override).
-- **Diagnostic:** read-only signal, timing, processing, projector, EDID, and health telemetry.
+Webhook explanation must be precise: the default 2-second event polling works without it. After a confirmed webhook receipt, the integration refreshes promptly and reduces polling from 2 seconds to 15 seconds; event polling remains the source of truth and returns to 2 seconds if delivery appears incomplete. Do not claim webhooks are required or guarantee a particular latency.
 
-Do not put an entity in Configuration merely because it can write to the device. Classify it by whether it changes a persistent setting or performs a routine operation.
+## Phase 4 — tagged manual build
 
+The user wants the build to be driven by a version tag and a manually triggered workflow. Inspect the existing workflows first; do not assume the trigger/package behavior.
 
-## Aspect and screen-masking automation support implemented
+Target package requirements:
+- ZIP root contains exactly the integration folder `tesseract_vp/`.
+- It contains only the files needed for the Home Assistant custom integration (including `manifest.json`, Python modules, translations/strings, and any required package resources).
+- No repository root wrapper, tests, docs, CI files, caches, or unrelated files.
+- Extracting the ZIP into `config/custom_components/` produces `config/custom_components/tesseract_vp/`.
+- Validate ZIP listing, manifest version, tag/version consistency, and a clean install layout.
 
-The user has no physical masking hardware, but approved useful integration support for users who do. The first hardware-agnostic feature set is implemented on feature-validation; verify tests and CI before treating it as complete.
+Propose a workflow with explicit `workflow_dispatch` and version-tag validation, but first check the current workflow and discuss whether the tag or manual dispatch supplies the version. Ensure the build runs from the approved `main` commit/tag, not `feature-validation`. A manual dispatch should not silently package an arbitrary branch or overwrite an existing release asset.
 
-Potential scope to validate against the API and current coordinator:
-- A compact Diagnostic aspect/masking status entity, if it adds information beyond the existing Playback Aspect Ratio and detected-bar sensors. Prefer attributes for retained shape/reason and bar measurements rather than many separate entities.
-- Operational controls for mixed-film shape behavior (follow, lock, toggle) only where the API semantics and readback are confirmed.
-- Keep physical motor commands out of this integration. HA automations should consume the aspect/bar state and operate the user's chosen masking integration/device.
-- Prefer event-driven updates from `/api/events` plus existing status snapshots; do not introduce a new high-frequency poll.
-- Test API parameter encoding, status readback, unsupported/missing values, and no-write setup behavior.
-- Update README, HANDOFF, NEXT_STEPS, translations, and tests with any approved entities.
+Before any irreversible/release action, obtain separate explicit approval:
+- creating/pushing the version tag;
+- manually dispatching the build;
+- publishing/uploading the build artifact or GitHub Release.
 
+## Current implementation facts to verify against code
 
-## Scenes and Automation Rules follow-up
+Per configured device, recorded inventory is:
+- 41 sensors, 7 binary sensors, 1 HDMI video-layer switch;
+- 24 Number controls;
+- 11 Select entities;
+- 13 fixed buttons plus one button per saved scene.
 
-Dynamic saved-scene button synchronization has been approved and implemented;
-see the implementation notes below and Section 25 of `docs/HANDOFF.md`.
-Validate the latest GitHub Actions run before asking the user to install.
+Saved-scene buttons reconcile add/rename/delete from valid inventory snapshots. The read-only Scenes Status Diagnostic sensor reports Running/Idle and run metadata; `type: scene` events refresh it immediately, with the 60-second inventory refresh as fallback. Scene editing remains in Tesseract's WebUI.
 
-Remaining Scenes work:
-1. Validate the new read-only **Scenes Status** Diagnostic sensor and
-   event-triggered refresh with the full GitHub Actions workflow.
-2. Keep scene editing exclusively in Tesseract's WebUI. Do not expose the
-   whole-list `POST /api/scenes` editor or a second scene execution mechanism.
+Optional webhook support:
+- options configure a local-only HA endpoint using the HA IPv4 address and port;
+- setup does not write/register the URL on the Cube;
+- register preserves other webhook destinations;
+- test requires actual HA receipt;
+- unregister removes only this integration's URL;
+- confirmed webhook use changes event polling from 2 seconds to 15 seconds, with fallback to 2 seconds if delivery is incomplete.
 
-After Scenes are complete, review `GET /api/rules` read-only as a separate
-opportunity. Do not expose rule editing, testing, or pause operations without
-explicit approval.
+The manifest currently reports `0.1.0`, but no tag/release should be assumed to exist.
 
-The user intends to prepare release 0.1.0 after the Scenes work. The release
-asset must be a ZIP containing only the `tesseract_vp/` integration folder and
-its files, suitable for extraction into `config/custom_components/`. Do not
-publish/tag/create the release until the user explicitly approves that step.
+## Expected outcome of this chat
 
-## Complete-preset selector cleanup implemented
-
-A config-entry migration now removes only the retired `select` entity with unique ID `<config_entry_id>_load_preset`. It does not remove or modify the five source-profile assignment selectors (Game, HDMI, Film, Video, SDR). The complete-preset `tesseract_vp.load_preset` service remains supported. Verify the migration tests and GitHub Actions before installing this branch.
-
-
-## Scene synchronization implementation completed
-
-Dynamic saved-scene button synchronization has been implemented on
-`feature-validation`. Validate the latest GitHub Actions run before asking the
-user to install it.
-
-- New scenes are added automatically after the next coordinator scene refresh.
-- Renamed scenes retire the old entity and add the new one.
-- Deleted scenes are removed from HA and their registry entries are cleaned up.
-- Malformed inventory snapshots do not trigger cleanup.
-- Only scene buttons created/tracked by this platform are eligible for removal.
-- The existing 60-second scene metadata refresh remains unchanged.
-- Scene editing stays in Tesseract's WebUI; no scene-list write API was added.
-- The optional Scene Status diagnostic entity is still a separate decision.
-- After validating dynamic synchronization, ask whether to add the compact
-  read-only Scene Status entity before moving on to the separate Rules API review.
-- The user intends to prepare release 0.1.0 after the Scenes work. The release
-  asset must be a ZIP containing only the `tesseract_vp/` integration folder
-  and its files, suitable for extraction into
-  `config/custom_components/`. Do not publish/tag/create the release until
-  the user explicitly approves the release step.
-
-
-## Scene Status approved and implemented
-
-The **Scenes Status** Diagnostic sensor exposes running scene, last-run result, message, age, and saved-scene count. It uses the existing `/api/scenes` coordinator snapshot; `type: scene` events trigger an immediate snapshot refresh. No independent polling loop or device write is added. All scene run buttons continue to use the **Scenes** name prefix. See Section 26 of HANDOFF.md.
+First deliver a feature/commit inclusion review and ask the user to choose the release scope. Then, only as authorized, prepare the promotion, README, workflow, and ZIP build. Do not merge, tag, dispatch, publish, or release by assumption.
