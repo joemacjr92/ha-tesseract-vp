@@ -1,0 +1,71 @@
+name: Build Integration ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Package Home Assistant integration
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out selected release ref
+        uses: actions/checkout@v4
+
+      - name: Restrict builds to the approved release ref
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" != "refs/heads/release/0.1.0-code" && "${GITHUB_REF}" != "refs/tags/v0.1.0" ]]; then
+            echo "::error::Builds are allowed only from release/0.1.0-code or the v0.1.0 tag."
+            exit 1
+          fi
+
+      - name: Read integration version
+        id: version
+        shell: bash
+        run: |
+          VERSION="$(python -c 'import json; print(json.load(open("custom_components/tesseract_vp/manifest.json", encoding="utf-8"))["version"])')"
+          if [[ "${GITHUB_REF}" == "refs/tags/"* && "${GITHUB_REF_NAME}" != "v${VERSION}" ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match manifest version v${VERSION}."
+            exit 1
+          fi
+          echo "value=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Create integration ZIP and SHA256 checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.version.outputs.value }}"
+          PACKAGE="tesseract_vp-${VERSION}.zip"
+          mkdir -p dist
+          zip -qr "dist/${PACKAGE}" custom_components/tesseract_vp \
+            -x '*/__pycache__/*' '*.pyc' '*.pyo'
+          (
+            cd dist
+            sha256sum "${PACKAGE}" > "${PACKAGE}.sha256"
+          )
+
+      - name: Verify package structure
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE="dist/tesseract_vp-${{ steps.version.outputs.value }}.zip"
+          unzip -Z1 "${PACKAGE}" | grep -Fx 'custom_components/tesseract_vp/manifest.json'
+          unzip -p "${PACKAGE}" custom_components/tesseract_vp/manifest.json \
+            | python -c 'import json, sys; manifest=json.load(sys.stdin); assert manifest["domain"] == "tesseract_vp"; assert manifest["version"] == "${{ steps.version.outputs.value }}"'
+          (
+            cd dist
+            sha256sum --check "$(basename "${PACKAGE}").sha256"
+          )
+
+      - name: Upload ZIP and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: tesseract-vp-ha-${{ steps.version.outputs.value }}
+          path: |
+            dist/tesseract_vp-${{ steps.version.outputs.value }}.zip
+            dist/tesseract_vp-${{ steps.version.outputs.value }}.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
