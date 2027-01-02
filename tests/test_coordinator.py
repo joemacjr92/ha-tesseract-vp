@@ -539,6 +539,7 @@ async def test_try_webhook_rule_payload_is_counted_and_requests_refresh(
 
     assert coordinator.webhook_receipt_count == 1
     assert coordinator._picture_delay_refresh_requested is True
+    coordinator.async_stop_webhook_tasks()
 
 
 async def test_poll_does_not_overwrite_newer_action_status_readback(
