@@ -5,6 +5,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import TesseractVPApi
@@ -16,6 +17,22 @@ from .webhooks import async_register_endpoint, async_unregister_endpoint
 type TesseractVPConfigEntry = ConfigEntry[TesseractVPCoordinator]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_migrate_entry(
+    hass: HomeAssistant, entry: TesseractVPConfigEntry
+) -> bool:
+    """Remove the retired action-only complete-preset selector."""
+    if entry.version < 2:
+        registry = er.async_get(hass)
+        legacy_unique_id = f"{entry.entry_id}_load_preset"
+        entity_id = registry.async_get_entity_id(
+            "select", DOMAIN, legacy_unique_id
+        )
+        if entity_id is not None:
+            registry.async_remove(entity_id)
+        hass.config_entries.async_update_entry(entry, version=2)
+    return True
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
