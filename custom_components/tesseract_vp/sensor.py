@@ -317,13 +317,22 @@ class TesseractSceneStatusSensor(TesseractVPEntity, SensorEntity):
             else 0
         )
         return {
-            "running_scene": running.strip() if isinstance(running, str) and running.strip() else None,
-            "last_run_name": last.get("name") if isinstance(last.get("name"), str) else None,
+            "running_scene": (
+                running.strip()
+                if isinstance(running, str) and running.strip()
+                else None
+            ),
+            "last_run_name": (
+                last.get("name") if isinstance(last.get("name"), str) else None
+            ),
             "last_run_success": _api_bool(last.get("ok")),
-            "last_run_message": last.get("msg") if isinstance(last.get("msg"), str) else None,
+            "last_run_message": (
+                last.get("msg") if isinstance(last.get("msg"), str) else None
+            ),
             "last_run_ago_seconds": _number(last.get("ago")),
             "saved_scene_count": saved_count,
         }
+
 
 class TesseractPJLinkSensor(TesseractVPEntity, SensorEntity):
     """Read-only projector connection and full-black diagnostics."""
