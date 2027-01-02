@@ -961,3 +961,17 @@ approved or implemented. The API's `running` and `last` fields remain unused
 by HA. Decide separately whether that read-only visibility adds enough value
 and whether event-triggered refresh is warranted; do not add another polling
 loop. Automation Rules remain a separate follow-up review.
+
+
+## 26. Read-only Scene Status sensor — 2027-01-01
+
+The user approved a compact Scene Status entity, with all scene controls grouped under the **Scenes** name prefix.
+
+- Added Diagnostic sensor **Scenes Status** (`scenes_status`).
+- State is **Running** when `/api/scenes.running` contains a non-empty scene name, otherwise **Idle**.
+- Attributes: `running_scene`, `last_run_name`, `last_run_success`, `last_run_message`, `last_run_ago_seconds`, and `saved_scene_count`.
+- The sensor consumes the coordinator's existing `/api/scenes` snapshot; it adds no independent polling or API endpoint.
+- New `type: scene` events trigger an immediate `/api/scenes` refresh through the existing event stream. The existing 60-second refresh remains the fallback for inventory changes and missed events.
+- Existing saved-scene run buttons retain their **Scenes** prefix and behavior. Dynamic addition/rename/deletion and entity-registry cleanup remain intact.
+- Scene editing remains in Tesseract's WebUI. No scene-definition write API, duplicate run mechanism, or device-side action was added by sensor setup.
+- Tests cover sensor state/attributes/category and event-triggered snapshot refresh. Validate full GitHub Actions before installation.
