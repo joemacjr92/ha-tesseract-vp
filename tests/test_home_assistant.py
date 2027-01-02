@@ -971,12 +971,14 @@ async def test_webhook_registration_preserves_other_urls_and_removes_only_own(
         DOMAIN, "test_webhook", {"device_id": device.id}, blocking=True
     )
     assert coordinator._webhook_receipt_count == 1
+    assert coordinator.update_interval.total_seconds() == 2
     coordinator.async_stop_webhook_tasks()
 
     await hass.services.async_call(
         DOMAIN, "unregister_webhook", {"device_id": device.id}, blocking=True
     )
     assert urls == ["http://192.0.2.99:8123/api/webhook/other"]
+    assert coordinator.update_interval.total_seconds() == 2
 
 
 
