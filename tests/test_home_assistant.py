@@ -1,6 +1,7 @@
 """Home Assistant-level tests for the Tesseract VP integration."""
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, call
 
 import pytest
@@ -1405,9 +1406,16 @@ async def test_unsaved_default_scenes_do_not_create_saved_scene_buttons(
 
 
 
-async def test_disabling_webhook_endpoint_retains_url_for_cube_removal(hass):
-    """Disabling the local listener does not lose the URL needed for cleanup."""
+async def test_disabling_webhook_endpoint_removes_cube_registration(hass):
+    """Disabling the local listener first removes its old Cube URL."""
     saved_url = "http://192.0.2.50:8123/api/webhook/saved-id"
+    api = SimpleNamespace(
+        get_webhooks=AsyncMock(return_value={"urls": [saved_url, "http://other/"]}),
+        set_webhooks=AsyncMock(return_value={"ok": True}),
+    )
+    hass.data.setdefault(DOMAIN, {})["entry-id"] = SimpleNamespace(
+        webhook_url=saved_url, api=api
+    )
     entry = _entry(
         options={
             "webhook_host": "192.0.2.50",
@@ -1425,7 +1433,8 @@ async def test_disabling_webhook_endpoint_retains_url_for_cube_removal(hass):
     )
 
     assert result["type"] == "create_entry"
-    assert result["data"]["webhook_url"] == saved_url
+    assert result["data"]["webhook_url"] is None
+    api.set_webhooks.assert_awaited_once_with(["http://other/"])
 
 
 

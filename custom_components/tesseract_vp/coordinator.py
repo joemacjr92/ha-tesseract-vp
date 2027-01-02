@@ -466,6 +466,8 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # generation check prevents an older poll from replacing a newer
             # action-triggered readback that completed while this poll awaited IO.
             latest_data = dict(self.data or {})
+            for key, value in data.items():
+                latest_data.setdefault(key, value)
             latest_data.update(
                 {
                     "state": state,
