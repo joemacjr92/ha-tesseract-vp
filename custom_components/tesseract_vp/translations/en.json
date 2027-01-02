@@ -13,8 +13,8 @@
         "title": "Update Tesseract VP address",
         "description": "Change the IP address or port of the configured Tesseract VP device.",
         "data": {
-          "host": "Host",
-          "port": "Port"
+          "host": "[%key:component::tesseract_vp::config::step::user::data::host%]",
+          "port": "[%key:component::tesseract_vp::config::step::user::data::port%]"
         }
       }
     },
