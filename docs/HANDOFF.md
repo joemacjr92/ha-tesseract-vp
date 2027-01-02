@@ -903,8 +903,10 @@ device automation configuration.
 
 ### Current decision status
 
-No scene changes have been approved or implemented as a result of this review.
-The findings and options above are for user review in the next chat.
+Dynamic saved-scene button synchronization has since been explicitly approved
+and implemented; see Section 25. The optional read-only Scene Status entity is
+still undecided. Scene editing remains in Tesseract's WebUI. Automation Rules
+remain a separate follow-up review.
 
 
 ## 24. Retired complete-preset selector registry cleanup — 2027-01-01
