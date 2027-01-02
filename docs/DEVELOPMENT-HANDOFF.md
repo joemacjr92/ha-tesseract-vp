@@ -1,92 +1,95 @@
 # Development Handoff — Tesseract VP Home Assistant Integration
 
 **Repository:** https://github.com/joemacjr92/ha-tesseract-vp  
-**Working branch:** `feature-validation`  
-**Handoff date:** 2027-01-01  
-**Code revision validated by CI:** `45c82f0b11e4f957487f16d2fb87a7391e3f5e69`  
-**Current branch head (handoff documentation commit):** `f241b196132fc4940f6260237adc2c5e86224ea1`  
-**Latest CI:** [Run 53248595578 — all jobs passed](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53248595578)
+**Handoff date:** 2027-01-02  
+**Working branch:** feature-validation  
+**Current feature branch head:** a904810e776c5ca73390140fffd211e2a45cc16e  
+**Latest CI:** [Run #53260102852 — all four jobs passed](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53260102852)  
+**Release baseline:** main at 2224aed24db89370a72c51821a4b36af263ad8e0 (v0.1.1)
 
 ## 1. Current state
 
-The defensive-gate hardening work is continuing on `feature-validation`. The latest setup-validation changes have passed the complete GitHub Actions validation workflow:
+The defensive-gate hardening audit is complete on feature-validation. The latest commit is a904810 (test: cover oversized numeric API values), following runtime commit 113a8e6 (fix: handle oversized numeric API values).
 
-- pytest — passed
-- Ruff — passed
-- Home Assistant Hassfest — passed
-- Integration JSON validation — passed
+The latest full GitHub Actions workflow passed:
+- pytest
+- Ruff
+- Home Assistant Hassfest
+- Integration JSON validation
 
-The latest commit is `45c82f0` (`Use host fallback for blank device names`), following `af690b2` (`Harden setup validation and tolerate unavailable event history`). No changes were made to `main`; no PR, merge, tag, or release was created.
+No live-device validation has been completed as part of this final CI run. Do not treat CI as proof of device behavior.
 
-## 2. Recently completed hardening
+The branch comparison was checked against the remote:
+- feature-validation is 64 commits ahead of main.
+- feature-validation is 0 commits behind main.
+- Merge base is the current main head, 2224aed24db89370a72c51821a4b36af263ad8e0.
+- No changes have been made to main.
 
-### Setup validation
+## 2. Completed defensive-gate work
 
-The config flow no longer requires `GET /api/name`. That endpoint provides display metadata only. If it fails, returns no usable name, or returns a blank/whitespace-only name, the entry title falls back to `Tesseract VP (<host>)`. Unique identity remains based on host and port.
+The detailed rationale and regression coverage are in [docs/defensive-gate-audit.md](defensive-gate-audit.md). Completed areas:
 
-The initial `GET /api/events?since=0` remains required as the meaningful connectivity and initial-state capability check.
+1. **Picture Delay lifecycle:** paired HDMI/status snapshots, periodic refresh, input-change refresh, webhook-triggered refresh, and unavailable/recovery behavior.
+2. **Event handling:** malformed retained history no longer discards valid current state; unreliable batches and cursor gaps suppress partial dispatch and resynchronize safely.
+3. **Webhook fallback:** fixed two-second event polling remains active; webhooks trigger prompt refresh but do not slow or replace polling. Registration/test/unregistration and preservation of unrelated URLs remain.
+4. **Scene inventory:** malformed individual entries are skipped while valid names remain usable; malformed top-level inventory does not destructively reconcile.
+5. **Setup validation:** name lookup is optional metadata with host-based fallback; valid state can initialize even when retained event history is unavailable/unreliable.
+6. **Numeric controls:** validated API limits; reviewed all 18 picture-control ranges/transforms; tested endpoints and fractional round-trips; enforced native-step alignment; gated HDR target nits by output mode; protected selector/numeric parsing from oversized integer overflow.
+7. **API response shape and selectors/sensors:** retained strict successful-object API responses; added per-field signal recovery and read-only diagnostics for unsupported selector values without offering unsupported write choices.
 
-The event parser now tolerates a missing or non-list `events` history collection when the response still contains a valid non-negative `last` cursor and valid `state` object. It returns the state and cursor, suppresses the entire unreliable history batch, and sets `gap_detected=True`. The coordinator can establish a new cursor baseline; a subsequent valid contiguous batch resumes normal event dispatch.
+## 3. Latest numeric-control details
 
-The following remain strict:
-- Event endpoint transport/API failure.
-- Invalid/missing/negative/non-integer cursor.
-- Missing or malformed state object.
-- Invalid recognized state-field values.
-- Existing event-record ordering and ID checks.
+- Picture-control conversions remain Display = (API - Offset) * Scale and inverse API = Display / Scale + Offset.
+- Negative-scale Highlights bounds are correctly ordered; no fallback/scale/offset defect was demonstrated.
+- Home Assistant's number service checks min/max but does not enforce native-step alignment. The integration now explicitly rejects off-step picture-control writes before API calls.
+- HDR target nits is active only for out_hdr modes 1 and 3; unavailable in modes 0 and 2 or unknown modes. The setter also blocks writes while inactive.
+- The captured API reference reports target_nits_hdr default 0 with a minimum writable limit of 20. The meaning of zero is not documented; the integration does not allow a zero write.
+- _numeric() now safely returns None for integers that cannot be converted to float. Regression coverage includes oversized positive and negative values.
 
-Regression coverage includes optional name lookup failure, missing/blank names, malformed/missing history collections, state preservation, suppression of unreliable events, recovery on a subsequent valid batch, invalid cursor rejection, and event-endpoint transport failure.
+## 4. Remaining before release
 
-### Other completed defensive-gate areas
+### A. Live-device validation
 
-The audit document `docs/defensive-gate-audit.md` records the investigations and changes for:
-- Picture Delay refresh lifecycle.
-- Event handling and malformed individual history records.
-- Webhook fallback and polling cadence.
-- Saved scene inventory parsing.
-- Setup validation.
+Run targeted checks on the actual Tesseract VP / Home Assistant installation:
+- Picture Delay stable-playback refresh, input changes, transient failure and recovery.
+- Event delivery/recovery and request load with continuous two-second event polling.
+- Webhook register/test/unregister, prompt refresh, and fallback when webhooks are absent.
+- Scene inventory refresh and reconciliation.
+- Setup with optional name lookup failure and valid state plus unreliable history.
+- Numeric ranges, transformed setting writes/readback, off-step rejection, and HDR target entity availability as output mode changes.
+- Unknown selector values and signal-field recovery where a suitable device/API response is available.
 
-For scene inventory specifically, malformed individual entries are skipped while valid entries remain usable; malformed top-level structure still preserves the existing inventory rather than destructively reconciling from invalid data. A valid empty inventory is still allowed to remove obsolete scene buttons.
+Record actual device observations separately from CI results. If an unexpected behavior appears, isolate it as a new issue and do not broaden scope without approval.
 
-See `docs/defensive-gate-audit.md` for implementation rationale and regression coverage.
+### B. Documentation corrections
 
-## 3. Remaining audit work
+The current README needs release-preparation updates:
+- Its release banner still says 0.1.0; latest published release and main manifest are 0.1.1.
+- Its webhook section is stale: it describes adaptive 2-second to 15-second polling and a return-to-fast-polling mechanism. Current behavior is a fixed two-second /api/events poll, with webhooks as a low-latency refresh trigger.
+- Recheck all feature, entity, service, setup, and troubleshooting descriptions against current code.
+- Prepare release notes describing the hardening and functional changes without overstating live-device validation.
 
-Continue one item at a time. Recommended next item is **Numeric controls**.
+### C. Version, promotion, and packaging
 
-1. **Numeric controls**
-   - Review hard-coded fallback ranges, steps, and defaults.
-   - Compare them with API-reported limits, upstream documentation/API definitions, and observed device values.
-   - Identify where conservative fallback values could unnecessarily restrict legitimate controls.
-   - Preserve validation that prevents unsafe or unsupported writes.
-   - Propose the smallest change and tests before implementation.
+- Current manifest version on main and feature-validation is 0.1.1.
+- Review the full 64-commit delta and decide the next semantic version based on release scope; do not assume a patch/minor version without review.
+- Update manifest.json and README release metadata on feature-validation only after the version is agreed.
+- Review the release workflow .github/workflows/build-integration.yml: a published release triggers packaging; the workflow requires tag v<manifest version>, builds tesseract_vp-<version>.zip, verifies the package and checksum, and attaches ZIP plus SHA256 assets.
+- Its manual-dispatch path is limited to legacy test refs. Do not manually dispatch it for release.
+- Promotion to main, tag creation, and release publication each require explicit user approval. Verify the tag targets the approved main commit before publishing.
 
-2. **API response shape**
-   - Review assumptions that endpoint responses must always be dictionaries/objects.
-   - Distinguish endpoints where an object is essential from endpoints where partial/empty responses can safely be handled.
-   - Keep endpoint-specific validation; do not globally weaken API response validation.
+## 5. Working rules
 
-3. **Selectors and sensors**
-   - Review handling of unknown, future, empty, and temporarily unavailable values.
-   - Determine whether unknown values should remain visible as state, map to an explicit fallback, or affect availability.
-   - Do not offer unsupported values as selectable write options.
+- GitHub remote is authoritative; inspect actual remote code, branch heads, docs, and CI before making assumptions.
+- Work only on feature-validation until the user explicitly approves promotion.
+- main is release-ready and must not be modified during development.
+- One issue at a time; investigate before editing and propose the smallest change first.
+- Do not claim tests, CI, or live-device checks passed unless verified.
+- CI validation and live-device validation are separate.
+- No merges, PRs, tags, releases, or manual release workflow dispatches without explicit approval.
+- Preserve existing fallbacks, conversions, steps, precision, and write behavior unless a concrete defect is demonstrated and approved.
+- Keep changes narrowly scoped and update the audit/handoff docs as work progresses.
 
-4. **Live-device validation**
-   - Validate the completed Picture Delay, event handling, webhook, scene inventory, and setup-validation behavior against supported Tesseract VP versions/hardware.
-   - In particular, confirm setup and event recovery when retained history is absent or malformed, and confirm subsequent event delivery resumes correctly.
+## 6. Suggested next-chat prompt
 
-## 4. Working rules — must preserve
-
-- Work only on `feature-validation`.
-- `main` is release-ready and must remain untouched unless explicitly authorized.
-- GitHub remote is authoritative; inspect the actual remote branch before making changes.
-- Investigate one issue at a time.
-- Explain what each defensive gate protects and what valid behavior it may reject.
-- Before implementation, present the smallest proposed change and regression tests, then wait for explicit approval.
-- Keep changes narrowly scoped; run focused tests and the full validation workflow.
-- Update `docs/defensive-gate-audit.md` as each audit item is completed.
-- No merge, PR, tag, release, or manual release action without explicit approval.
-
-## 5. Suggested next action
-
-Start with the **Numeric controls** section of `docs/defensive-gate-audit.md`. Inspect the current remote implementation, tests, API usage, and available upstream documentation. Produce an investigation-only report identifying each range/step/default gate, what it protects, what valid values it might reject, and the smallest safe proposal. Do not change code until approved.
+Use the prompt below to continue with release preparation. Start with live-device validation planning and a fresh remote-state check; do not make release actions until explicitly approved.
