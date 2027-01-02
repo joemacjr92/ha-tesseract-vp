@@ -128,10 +128,7 @@ class TesseractVPCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def async_refresh_status(self) -> dict[str, Any]:
         """Refresh status immediately after a user-initiated setting change."""
-        try:
-            status = await self.api.get_status()
-        except TesseractVPError:
-            raise
+        status = await self.api.get_status()
         data = dict(self.data or {})
         data["status"] = status
         self.async_set_updated_data(data)
