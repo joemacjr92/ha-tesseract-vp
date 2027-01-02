@@ -123,3 +123,35 @@ Continue the native Home Assistant Tesseract VP integration project with the goa
 - CI validation and live-device validation are separate.
 
 The user has agreed to target v0.1.2 and has installed/spot-checked the feature build. Continue final documentation/code review, verify CI on the final feature branch head, and prepare the promotion PR only after explicit approval. Do not merge, tag, or publish without explicit approval.
+
+
+## 7. Follow-up release-readiness work — 2027-01-02
+
+The additional feedback items have been addressed on `feature-validation`:
+
+- **Webhook host changes:** the Cube receives a new URL only if the previously saved URL was actually present in its registered URL list. The resulting list is read back and verified. Regression coverage includes the previously unregistered URL case.
+- **Offline webhook edits:** replacing or clearing an existing URL requires a reachable Cube. If the Cube cannot be queried, the options flow stays open with the translated `webhook_update_failed` explanation and does not save partial local options.
+- **Translations:** both `strings.json` and `translations/en.json` now include the reconfigure step, successful reconfigure message, and webhook-update failure explanation.
+- **Stale supplementary data:** endpoint failures are tracked independently for info, HDMI, status, match, DTM presets, saved presets, profiles, scenes, health, PJLink, and EDID. An entity becomes unavailable after three consecutive failed reads of its own endpoint and recovers after a successful read. Event-backed playback remains independent. Picture Delay remains a paired HDMI/status snapshot and is unavailable when either half fails.
+- **Documentation:** README troubleshooting and optional-webhook guidance have been updated; release notes and this handoff now include the additional behavior.
+
+### CI and Marketplace validation
+
+- The validation workflow now includes the official HACS / Home Assistant Marketplace action with category `integration`, alongside pytest, Ruff, Hassfest, and JSON validation.
+- Latest observed full run at the time of this handoff update: [run #491](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53303336571). Ruff and JSON validation passed; pytest, Hassfest, and HACS validation were still running. Re-check the final conclusion before promotion.
+- HACS validation [run #488](https://github.com/joemacjr92/ha-tesseract-vp/actions/runs/53303188371) completed with 4 of 10 checks failing:
+  - GitHub repository description is missing.
+  - GitHub repository topics are missing.
+  - HACS cannot detect the MIT license on the default branch; the `LICENSE` file exists on `feature-validation`, but not yet on `main`.
+  - No brand icon exists at `custom_components/tesseract_vp/brand/icon.png`, and the integration is not yet listed in the Home Assistant brands repository.
+- HACS information, integration manifest, `hacs.json`, issues, and archived checks passed. The integration manifest emitted a non-fatal warning that categories are not defined.
+- Before Marketplace catalog submission, set a repository description and relevant topics in GitHub repository settings, provide a brand icon (or add the integration to the Home Assistant brands repository), and ensure the MIT LICENSE is on the default branch after approved promotion. Do not suppress these HACS checks merely to obtain a green result.
+
+### Remaining live-device and publication work
+
+- Still required on the actual Cube: capture the request body from Tesseract VP's webhook test and verify receipt of the documented `rule`, `cube`, and `state` payload; confirm HDMI input/video-layer switching retains the expected state. CI does not establish either hardware behavior.
+- Keep event polling at two seconds until live webhook delivery is proven.
+- Keep Picture Delay publication during settling; AVR automation should wait for a stable value or `delay_state: held`.
+- The Load Preset dropdown remains intentionally removed.
+- Home Assistant 2026.11 and newer include the Marketplace in Home Assistant itself; the catalog still uses the `hacs/default` repository. A public catalog listing requires a separate submission PR to `hacs/default` after the repository checks and branding requirements are satisfied. A custom-repository install remains possible before catalog inclusion.
+- No changes have been made to `main`. No PR, merge, tag, or release has been created.
