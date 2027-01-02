@@ -47,15 +47,17 @@ The exact implementation commit is `9156244535ddbec4b1395e9ad1560fab52a5453a`. G
 
 ## Open investigation items
 
-### 1. Event handling — next item
+### 1. Event handling — recovery implemented on feature-validation
 
-**Relevant code:** `custom_components/tesseract_vp/events.py`, `custom_components/tesseract_vp/coordinator.py`, `tests/test_events.py`.
+**Relevant code:** `custom_components/tesseract_vp/events.py`, `custom_components/tesseract_vp/coordinator.py`.
 
-Current `parse_event_batch()` validates the response envelope, current-state object, and every retained event record in one pass. A single non-object event, invalid event ID, non-increasing ID, or event ID beyond `last` raises `ValueError`. The coordinator catches that at the outer update level and raises `UpdateFailed`, so otherwise usable current state is not published for that update.
+The parser validates the response envelope and current-state snapshot independently from retained event history. A malformed record, invalid/missing ID, duplicate or out-of-order ID, or event ID beyond `last` marks the history batch unreliable rather than failing the coordinator update. The parser returns no events from an unreliable batch while preserving the valid state and authoritative `last` cursor.
 
-Investigate whether the API contract allows malformed/unknown individual history entries while still providing a trustworthy `last` cursor and `state` snapshot. A possible direction is to validate the envelope and state independently, skip only unusable history entries, log the issue, and retain strict monotonic/cursor safeguards for accepted events. Do not silently advance the cursor past events in a way that can cause duplicate dispatch or hide a real gap. Define behavior for malformed IDs and ordering before implementing.
+The coordinator advances its cursor to that `last` value as a new baseline and suppresses all HA event dispatch for the unreliable batch. It also suppresses dispatch when a cursor gap is detected, rather than firing a partial retained sequence. A subsequent valid contiguous batch is dispatched normally. Valid unknown event types remain generic events and are not rejected solely because the integration does not recognize their type. Invalid envelope fields, invalid current-state values, and invalid prior cursors remain fatal.
 
-**Required tests:** valid state plus one malformed history record; unknown event type; malformed ID; duplicate/out-of-order IDs; cursor gap/reset; all-history-invalid but valid state; ensure no unsafe or duplicate Home Assistant event dispatch.
+**Regression coverage:** mixed malformed history with valid state; missing/invalid IDs; duplicate/out-of-order IDs; IDs beyond `last`; unknown event type; cursor-gap suppression; cursor resynchronization; subsequent exactly-once dispatch; existing reset behavior; invalid state remains fatal.
+
+**Trade-off:** when history is unreliable or a retention gap occurs, events in that batch are intentionally not replayed. Current-state entities still update, and the next valid batch resumes event delivery from the new cursor baseline.
 
 ### 2. Webhook fallback and event polling cadence
 
