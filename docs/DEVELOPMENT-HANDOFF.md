@@ -11,11 +11,13 @@
 
 The defensive-gate hardening audit is complete on `feature-validation`; release-preparation documentation and version metadata are now aligned for v0.1.2.
 
-The latest full GitHub Actions workflow passed:
+The last completed full validation workflows before the 0.1.2 release-preparation edits passed all four jobs:
 - pytest
 - Ruff
 - Home Assistant Hassfest
 - Integration JSON validation
+
+A fresh validation run is queued/running for the release-preparation commits; verify its final conclusion before promotion.
 
 The user has installed the feature-validation build and performed an initial device spot-check, reporting that behavior looks better. This is encouraging but is not a substitute for recording the targeted live checks below. Do not treat CI as proof of device behavior.
 
