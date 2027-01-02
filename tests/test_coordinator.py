@@ -602,7 +602,7 @@ async def test_action_refresh_updates_scene_profile_and_hdmi_snapshots(
     assert coordinator.data["profiles"]["map"]["film"] == "Updated"
 
 
-async def test_supplementary_endpoint_becomes_unavailable_after_three_failures_and_recovers(
+async def test_supplementary_endpoint_becomes_unavailable_and_recovers(
     hass: HomeAssistant,
 ):
     """Three consecutive /api/info failures hide only its dependent entities."""
@@ -654,7 +654,9 @@ async def test_endpoint_failure_counters_are_independent(hass: HomeAssistant):
     assert coordinator.is_endpoint_available("info") is True
 
 
-async def test_signal_entity_availability_tracks_only_info_endpoint(hass: HomeAssistant):
+async def test_signal_entity_availability_tracks_info_endpoint(
+    hass: HomeAssistant,
+):
     """The signal entity follows its own endpoint failure counter."""
     from custom_components.tesseract_vp.sensor import TesseractSignalSensor
 
