@@ -5,6 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from homeassistant.exceptions import HomeAssistantError
+
 from custom_components.tesseract_vp.number import (
     TesseractPictureNumber,
     TesseractTargetNitsNumber,
@@ -199,3 +201,79 @@ def test_picture_control_api_values_use_expected_display_precision(
     entity._spec = spec
 
     assert entity._api_to_display(api_value) == expected_display
+
+
+
+@pytest.mark.parametrize("control", list(PICTURE_CONTROL_SPECS))
+async def test_picture_control_rejects_values_off_native_step(control):
+    """In-range values between advertised slider increments never reach the API."""
+    from unittest.mock import AsyncMock
+
+    spec = PICTURE_CONTROL_SPECS[control]
+    minimum = spec["min"]
+    maximum = spec["max"]
+    coordinator = SimpleNamespace(
+        data={"status": {"params": {}, "limits": {}}},
+        api=SimpleNamespace(set_params=AsyncMock()),
+        async_refresh_status=AsyncMock(),
+    )
+    entity = object.__new__(TesseractPictureNumber)
+    entity.coordinator = coordinator
+    entity._spec = spec
+
+    off_step_value = minimum + spec["step"] / 2
+    assert minimum < off_step_value < maximum
+
+    with pytest.raises(HomeAssistantError, match="increments"):
+        await entity.async_set_native_value(off_step_value)
+
+    coordinator.api.set_params.assert_not_awaited()
+    coordinator.async_refresh_status.assert_not_awaited()
+
+
+@pytest.mark.parametrize("control", list(PICTURE_CONTROL_SPECS))
+async def test_picture_control_accepts_first_native_step(control):
+    """The first valid increment above minimum remains writable for every control."""
+    from unittest.mock import AsyncMock
+
+    spec = PICTURE_CONTROL_SPECS[control]
+    minimum = spec["min"]
+    value = minimum + spec["step"]
+    coordinator = SimpleNamespace(
+        data={"status": {"params": {}, "limits": {}}},
+        api=SimpleNamespace(set_params=AsyncMock()),
+        async_refresh_status=AsyncMock(),
+    )
+    entity = object.__new__(TesseractPictureNumber)
+    entity.coordinator = coordinator
+    entity._spec = spec
+
+    await entity.async_set_native_value(value)
+
+    expected_api_value = value / spec["scale"] + spec["offset"]
+    coordinator.api.set_params.assert_awaited_once_with(
+        {spec["api_key"]: pytest.approx(expected_api_value)}
+    )
+    coordinator.async_refresh_status.assert_awaited_once()
+
+
+async def test_picture_control_rejects_nonfinite_value():
+    """NaN and infinities cannot bypass the picture-control range gate."""
+    from unittest.mock import AsyncMock
+
+    spec = PICTURE_CONTROL_SPECS["scene_brightness"]
+    coordinator = SimpleNamespace(
+        data={"status": {"params": {}, "limits": {}}},
+        api=SimpleNamespace(set_params=AsyncMock()),
+        async_refresh_status=AsyncMock(),
+    )
+    entity = object.__new__(TesseractPictureNumber)
+    entity.coordinator = coordinator
+    entity._spec = spec
+
+    for value in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(HomeAssistantError):
+            await entity.async_set_native_value(value)
+
+    coordinator.api.set_params.assert_not_awaited()
+    coordinator.async_refresh_status.assert_not_awaited()
