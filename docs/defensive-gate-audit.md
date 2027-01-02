@@ -3,7 +3,7 @@
 **Working branch:** `feature-validation`  
 **Baseline:** `main` at `2224aed24db89370a72c51821a4b36af263ad8e0` (v0.1.1)  
 **Current working head:** see the live `feature-validation` branch; this document avoids pinning a moving commit.  
-**Last updated:** 2027-01-01
+**Last updated:** 2027-01-01 — webhook polling hardening documented
 
 ## Purpose
 
@@ -43,7 +43,7 @@ The feature-validation implementation now:
 
 Tests were added/updated for stable-playback refresh, immediate refresh on input changes, webhook-triggered refresh, pair failure/recovery, and publication independent of the delay-controller state.
 
-The exact implementation commit is `9156244535ddbec4b1395e9ad1560fab52a5453a`. GitHub validation for this commit previously passed (pytest, Ruff, Hassfest, and JSON validation) in the PR workflow. Live-device validation is still distinct from CI validation.
+The implementation originated in commit `9156244535ddbec4b1395e9ad1560fab52a5453a`. The latest CI run for the subsequent webhook hardening is tracked separately below. Live-device validation is still distinct from CI validation.
 
 ## Open investigation items
 
